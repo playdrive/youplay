@@ -1,0 +1,1213 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>YouPlay</title>
+<meta name="theme-color" content="#07070e">
+<meta name="description" content="YouPlay — เครื่องเล่น YouTube คาราโอเกะสำหรับงานสังสรรค์ รองรับ multi-monitor">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="YouPlay">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAzMiAzMiI+PGRlZnM+PGxpbmVhckdyYWRpZW50IGlkPSJnIiB4MT0iMCIgeTE9IjAiIHgyPSIxIiB5Mj0iMSI+PHN0b3Agb2Zmc2V0PSIwJSIgc3RvcC1jb2xvcj0iI2ZmNGQ2ZCIvPjxzdG9wIG9mZnNldD0iMTAwJSIgc3RvcC1jb2xvcj0iI2M5MTg0YSIvPjwvbGluZWFyR3JhZGllbnQ+PC9kZWZzPjxyZWN0IHdpZHRoPSIzMiIgaGVpZ2h0PSIzMiIgcng9IjgiIGZpbGw9InVybCgjZykiLz48cG9seWdvbiBwb2ludHM9IjEzLDEwIDEzLDIyIDIyLDE2IiBmaWxsPSIjZmZmIi8+PC9zdmc+">
+<link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root {
+  --bg:#07070e; --s1:#0d0d1a; --s2:#13132a; --s3:#1a1a36;
+  --bdr:#2a2a55; --bdr2:#3a3a70;
+  --r:#ff4d6d; --g:#2dd4bf; --g2:#34d399; --p:#a78bfa; --y:#fbbf24;
+  --txt:#dde8ff; --txt2:#7788bb; --txt3:#3a3a70;
+  --gR:0 0 24px rgba(255,77,109,.35);
+  --rad:12px; --rad2:8px;
+}
+*{margin:0;padding:0;box-sizing:border-box;}
+body{font-family:'Sarabun',sans-serif;background:var(--bg);color:var(--txt);height:100vh;display:flex;flex-direction:column;overflow:hidden;}
+
+/* TOPBAR */
+.topbar{display:flex;align-items:center;gap:10px;padding:10px 16px;background:var(--s1);border-bottom:1px solid var(--bdr);flex-shrink:0;z-index:30;position:relative;}
+.topbar::after{content:'';position:absolute;bottom:-1px;left:0;right:0;height:1px;background:linear-gradient(90deg,transparent,var(--r),var(--g),transparent);opacity:.5;}
+.logo{font-family:'Sarabun',sans-serif;font-weight:700;font-size:18px;letter-spacing:-1.5px;white-space:nowrap;}
+.logo em{color:var(--r);font-style:normal;}.logo span{color:var(--g);}
+.url-row{flex:1;display:flex;gap:7px;max-width:720px;}
+.url-row input{flex:1;background:var(--s2);border:1px solid var(--bdr);border-radius:var(--rad2);color:var(--txt);font-family:'Sarabun',sans-serif;font-size:13px;padding:8px 13px;outline:none;transition:border-color .2s;}
+.url-row input:focus{border-color:var(--r);box-shadow:0 0 0 2px rgba(255,77,109,.15);}
+.url-row input::placeholder{color:var(--txt3);}
+.btn{background:linear-gradient(135deg,var(--r),#c9184a);border:none;border-radius:var(--rad2);color:#fff;cursor:pointer;font-family:'Sarabun',sans-serif;font-size:13px;font-weight:600;padding:8px 16px;white-space:nowrap;box-shadow:var(--gR);transition:opacity .15s,transform .1s;}
+.btn:hover{opacity:.88;}.btn:active{transform:scale(.97);}
+.btn.teal{background:linear-gradient(135deg,var(--g),#0d9488);box-shadow:0 0 20px rgba(45,212,191,.3);}
+.btn-sm{background:var(--s2);border:1px solid var(--bdr);border-radius:var(--rad2);color:var(--txt2);cursor:pointer;font-family:'Sarabun',sans-serif;font-size:12px;padding:6px 11px;transition:all .2s;white-space:nowrap;}
+.btn-sm:hover{border-color:var(--bdr2);color:var(--txt);}
+.btn-sm.on{border-color:var(--p);color:var(--p);}
+
+/* HOWTO */
+.howto{background:linear-gradient(135deg,rgba(45,212,191,.05),rgba(167,139,250,.05));border-bottom:1px solid var(--bdr);padding:5px 16px;font-size:11px;color:var(--txt2);display:flex;align-items:center;gap:6px;flex-shrink:0;flex-wrap:wrap;}
+.howto strong{color:var(--g);}
+.sep{color:var(--bdr2);}
+.kb{background:var(--s3);border:1px solid var(--bdr);border-radius:4px;font-family:'Sarabun',sans-serif;font-size:10px;padding:1px 5px;color:var(--txt2);}
+
+/* MAIN LAYOUT */
+.main{display:flex;flex:1;overflow:hidden;min-height:0;}
+
+/* LEFT: PLAYLIST */
+.panel-pl{width:290px;flex-shrink:0;display:flex;flex-direction:column;background:var(--s1);border-left:1px solid var(--bdr);}
+.pl-head{padding:10px 12px;border-bottom:1px solid var(--bdr);display:flex;align-items:center;gap:7px;flex-shrink:0;}
+.pl-head-info{flex:1;min-width:0;}
+.pl-lbl{font-size:9px;font-family:'Sarabun',sans-serif;color:var(--txt3);text-transform:uppercase;letter-spacing:1.2px;}
+.pl-name-txt{font-size:14px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer;}
+.pl-name-txt:hover{color:var(--r);}
+.pl-cnt{font-size:10px;color:var(--txt3);margin-top:1px;}
+.pl-acts{display:flex;gap:4px;}
+.pl-list{flex:1;overflow-y:auto;padding:5px;}
+.pl-list::-webkit-scrollbar{width:3px;}
+.pl-list::-webkit-scrollbar-thumb{background:var(--bdr);border-radius:2px;}
+.pl-item{display:flex;align-items:center;gap:7px;padding:6px 8px;border-radius:8px;cursor:pointer;transition:background .15s;border:1.5px solid transparent;user-select:none;}
+.pl-item:hover{background:var(--s2);}
+.pl-item.active{background:rgba(255,77,109,.09);border-color:rgba(255,77,109,.28);}
+.pl-item.drag-ov{border-top:2px solid var(--r);}
+.pl-num{font-family:'Sarabun',sans-serif;font-size:10px;color:var(--txt3);width:16px;text-align:center;flex-shrink:0;}
+.pl-thumb{width:54px;height:34px;border-radius:4px;overflow:hidden;flex-shrink:0;background:var(--s3);}
+.pl-thumb img{width:100%;height:100%;object-fit:cover;}
+.pl-info{flex:1;min-width:0;}
+.pl-title{font-size:11.5px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--txt);}
+.pl-ch{font-size:10px;color:var(--txt3);}
+.pl-ctrls{display:flex;flex-direction:column;gap:2px;opacity:0;flex-shrink:0;}
+.pl-item:hover .pl-ctrls{opacity:1;}
+.icbtn{background:var(--s3);border:none;border-radius:4px;color:var(--txt2);cursor:pointer;font-size:10px;width:22px;height:20px;display:flex;align-items:center;justify-content:center;transition:all .15s;}
+.icbtn:hover{background:var(--bdr2);color:var(--txt);}
+.icbtn.del:hover{background:var(--r);color:#fff;}
+.pl-empty{display:flex;flex-direction:column;align-items:center;justify-content:center;height:100%;gap:10px;color:var(--txt3);font-size:13px;padding:20px;text-align:center;line-height:1.8;}
+.pl-name-inp{background:none;border:none;border-bottom:1px solid var(--r);color:var(--txt);font-family:'Sarabun',sans-serif;font-size:14px;font-weight:700;outline:none;width:100%;}
+
+/* CENTER: INLINE PLAYER + QUEUE */
+.panel-center{flex:1;display:flex;flex-direction:column;min-width:0;overflow:hidden;}
+
+/* INLINE PLAYER (default view before pop-out) */
+.inline-player{
+  flex-shrink:0;
+  background:#000;
+  position:relative;
+  display:flex;
+  flex-direction:column;
+  border-bottom:1px solid var(--bdr);
+  transition:height .3s ease;
+}
+.inline-player.hidden{height:0!important;overflow:hidden;visibility:hidden;border:none;}
+.inline-player .aspect-wrap{
+  position:relative;
+  width:100%;
+  flex:1;
+  min-height:0;
+  background:#000;
+}
+.inline-player iframe{
+  position:absolute;inset:0;
+  width:100%;height:100%;
+  border:none;
+}
+.player-topbar{
+  display:flex;align-items:center;
+  padding:5px 10px;gap:8px;
+  background:var(--s1);
+  border-bottom:1px solid var(--bdr);
+  flex-shrink:0;
+}
+.player-topbar .ptitle{
+  flex:1;font-size:11px;font-weight:600;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+  color:var(--txt2);
+}
+.player-topbar button{
+  background:var(--s2);border:1px solid var(--bdr);
+  border-radius:6px;color:var(--txt2);cursor:pointer;
+  font-size:11px;font-family:'Sarabun',sans-serif;
+  padding:3px 9px;transition:all .15s;white-space:nowrap;
+}
+.player-topbar button:hover{border-color:var(--bdr2);color:var(--txt);}
+.player-topbar button.popout-go{
+  background:linear-gradient(135deg,var(--r),#c9184a);
+  border:none;color:#fff;
+  box-shadow:var(--gR);
+}
+.player-topbar button.popout-go:hover{opacity:.88;}
+
+/* SCREEN 2 indicator */
+.scr2-badge{display:none;background:linear-gradient(135deg,var(--g),#0d9488);color:#000;font-size:10px;font-weight:700;padding:2px 8px;border-radius:20px;white-space:nowrap;}
+.scr2-badge.show{display:inline-block;}
+
+/* QUEUE AREA */
+.queue-area{flex:1;overflow-y:auto;padding:10px;display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:9px;align-content:start;}
+.queue-area::-webkit-scrollbar{width:5px;}
+.queue-area::-webkit-scrollbar-thumb{background:var(--bdr);border-radius:3px;}
+
+/* VIDEO CARD */
+.vcard{background:var(--s1);border:1px solid var(--bdr);border-radius:var(--rad);overflow:hidden;cursor:pointer;transition:transform .2s,border-color .2s,box-shadow .2s;position:relative;}
+.vcard:hover{transform:translateY(-2px);border-color:var(--r);box-shadow:var(--gR);}
+.vcard-thumb{position:relative;aspect-ratio:16/9;background:var(--s3);overflow:hidden;}
+.vcard-thumb img{width:100%;height:100%;object-fit:cover;transition:transform .3s;}
+.vcard:hover .vcard-thumb img{transform:scale(1.05);}
+.vcard-overlay{position:absolute;inset:0;background:rgba(255,77,109,0);display:flex;align-items:center;justify-content:center;transition:background .2s;}
+.vcard:hover .vcard-overlay{background:rgba(255,77,109,.14);}
+.vcard-play{width:34px;height:34px;background:rgba(255,255,255,.93);border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:13px;opacity:0;transform:scale(.5);transition:opacity .2s,transform .2s;}
+.vcard:hover .vcard-play{opacity:1;transform:scale(1);}
+.vcard-addbtn{position:absolute;top:5px;right:5px;background:var(--r);border:none;border-radius:5px;color:#fff;cursor:pointer;font-size:14px;width:24px;height:24px;display:flex;align-items:center;justify-content:center;opacity:0;transition:opacity .2s,background .15s;z-index:2;}
+.vcard:hover .vcard-addbtn{opacity:1;}
+.vcard-addbtn.done{background:var(--g2);opacity:1;pointer-events:none;}
+.vcard-body{padding:8px;}
+.vcard-title{font-size:12px;font-weight:600;color:var(--txt);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;line-height:1.4;margin-bottom:2px;}
+.vcard-meta{font-size:10px;color:var(--txt3);}
+.ktag{display:inline-block;background:linear-gradient(135deg,#7c3aed,#db2777);color:#fff;font-size:8px;font-weight:700;padding:1px 4px;border-radius:3px;margin-left:3px;vertical-align:middle;}
+
+/* EMPTY / SPINNER */
+.queue-empty{grid-column:1/-1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:40px 20px;color:var(--txt3);text-align:center;}
+.queue-empty .big{font-size:46px;}
+.queue-empty h3{font-size:14px;color:var(--txt2);font-weight:600;}
+.queue-empty .tip{background:var(--s2);border:1px solid var(--bdr);border-radius:var(--rad2);padding:11px 14px;font-size:11.5px;color:var(--txt2);max-width:380px;text-align:left;line-height:1.9;}
+.queue-empty .tip b{color:var(--g);}
+.spin-wrap{grid-column:1/-1;display:none;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:50px;color:var(--txt2);font-size:13px;}
+.spin-wrap.show{display:flex;}
+.ring{width:36px;height:36px;border:3px solid var(--bdr);border-top-color:var(--r);border-radius:50%;animation:spin .65s linear infinite;}
+@keyframes spin{to{transform:rotate(360deg);}}
+
+/* STATUS */
+.status-bar{padding:4px 12px;border-top:1px solid var(--bdr);font-size:11px;color:var(--txt3);display:flex;align-items:center;gap:8px;flex-shrink:0;min-height:24px;}
+.dot{width:6px;height:6px;border-radius:50%;flex-shrink:0;}
+.dot-ok{background:var(--g2);box-shadow:0 0 5px var(--g2);}
+.dot-err{background:var(--r);}
+.dot-idle{background:var(--txt3);}
+
+/* PLAYER BAR */
+.pbar{background:var(--s1);border-top:1px solid var(--bdr);flex-shrink:0;position:relative;}
+.pbar::before{content:'';position:absolute;top:0;left:0;right:0;height:1px;background:linear-gradient(90deg,transparent,var(--r),var(--g),transparent);opacity:.45;}
+.pbar-inner{display:flex;align-items:center;gap:12px;padding:8px 14px;}
+.now-wrap{display:flex;align-items:center;gap:9px;width:200px;flex-shrink:0;min-width:0;}
+.now-thumb{width:46px;height:29px;border-radius:4px;background:var(--s3);overflow:hidden;flex-shrink:0;}
+.now-thumb img{width:100%;height:100%;object-fit:cover;}
+.now-info{min-width:0;}
+.now-title{font-size:11px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.now-ch{font-size:10px;color:var(--txt3);}
+.ctrl-center{flex:1;display:flex;flex-direction:column;align-items:center;gap:5px;}
+.ctrl-btns{display:flex;align-items:center;gap:7px;}
+.cbtn{background:var(--s2);border:1px solid var(--bdr);border-radius:50%;color:var(--txt2);cursor:pointer;font-size:12px;width:30px;height:30px;display:flex;align-items:center;justify-content:center;transition:all .2s;}
+.cbtn:hover{background:var(--s3);color:var(--txt);}
+.cbtn.pp{background:linear-gradient(135deg,var(--r),#c9184a);border:none;color:#fff;width:38px;height:38px;font-size:14px;box-shadow:var(--gR);}
+.cbtn.pp:hover{opacity:.88;}
+.prog-row{display:flex;align-items:center;gap:7px;width:100%;max-width:460px;}
+.t-lbl{font-family:'Sarabun',sans-serif;font-size:10px;color:var(--txt3);white-space:nowrap;}
+.progbar{flex:1;height:4px;background:var(--s3);border-radius:2px;cursor:pointer;}
+.progfill{height:100%;background:linear-gradient(90deg,var(--r),var(--p));border-radius:2px;width:0%;pointer-events:none;}
+.ctrl-right{display:flex;align-items:center;gap:9px;flex-shrink:0;}
+.vol-wrap{display:flex;align-items:center;gap:6px;}
+.vol-ico{font-size:14px;cursor:pointer;color:var(--txt2);background:none;border:none;transition:color .2s;}
+.vol-ico:hover{color:var(--txt);}
+input[type=range].vslider{-webkit-appearance:none;width:76px;height:4px;background:var(--s3);border-radius:2px;outline:none;cursor:pointer;}
+input[type=range].vslider::-webkit-slider-thumb{-webkit-appearance:none;width:12px;height:12px;background:var(--r);border-radius:50%;box-shadow:0 0 7px rgba(255,77,109,.55);}
+/* TOASTS */
+.toasts{position:fixed;bottom:76px;right:14px;display:flex;flex-direction:column-reverse;gap:6px;z-index:999;pointer-events:none;}
+.toast{background:var(--s1);border:1px solid var(--bdr);border-radius:8px;color:var(--txt);font-size:12px;padding:8px 12px;box-shadow:0 4px 20px rgba(0,0,0,.55);animation:tin .2s ease;display:flex;align-items:center;gap:7px;max-width:280px;}
+.toast.ok{border-color:var(--g2);}.toast.err{border-color:var(--r);}
+@keyframes tin{from{opacity:0;transform:translateX(12px)}to{opacity:1;transform:none}}
+
+/* ═══════════════════════════════════════════
+   ACCESSIBILITY — ตัวอักษรใหญ่ขึ้น (สำหรับคนสายตาไม่ปกติ)
+   ปรับค่าที่นี่จุดเดียวเพื่อเปลี่ยนขนาดทั้งแอป
+   ═══════════════════════════════════════════ */
+.logo{font-size:22px;}
+.url-row input{font-size:16px;padding:10px 14px;}
+.btn{font-size:16px;padding:10px 18px;}
+.btn.teal{font-size:16px;}
+.btn-sm{font-size:15px;padding:8px 13px;}
+.howto{font-size:15px;}
+.kb{font-size:14px;}
+.pl-lbl{font-size:13px;}
+.pl-name-txt,.pl-name-inp{font-size:19px;}
+.pl-cnt{font-size:14px;}
+.pl-num{font-size:14px;width:22px;}
+.pl-thumb{width:66px;height:41px;}
+.pl-title{font-size:16px;}
+.pl-ch{font-size:14px;}
+.pl-empty{font-size:16px;}
+.icbtn{font-size:15px;width:28px;height:24px;}
+.player-topbar .ptitle{font-size:16px;}
+.player-topbar button{font-size:15px;padding:6px 12px;}
+.scr2-badge{font-size:14px;}
+.vcard-title{font-size:16px;}
+.vcard-meta{font-size:14px;}
+.ktag{font-size:13px;padding:2px 6px;}
+.queue-empty h3{font-size:19px;}
+.queue-empty .tip{font-size:16px;line-height:2;max-width:680px;white-space:nowrap;}
+.spin-wrap{font-size:16px;}
+.status-bar{font-size:15px;}
+.now-wrap{width:240px;}
+.now-title{font-size:16px;}
+.now-ch{font-size:14px;}
+.t-lbl{font-size:14px;}
+.cbtn{font-size:16px;width:36px;height:36px;}
+.cbtn.pp{font-size:18px;width:46px;height:46px;}
+.vol-ico{font-size:18px;}
+.toast{font-size:16px;padding:10px 14px;}
+</style>
+</head>
+<body>
+
+<!-- TOPBAR -->
+<div class="topbar">
+  <div class="logo"><em>▶ You</em><span>Play</span></div>
+  <div class="url-row">
+    <input id="urlInput" type="text"
+      placeholder="วาง YouTube URL หรือ Video ID (หลายอันคั่นด้วย Enter)"
+      onkeydown="if(event.key==='Enter')handleInput()">
+    <button class="btn" onclick="handleInput()">+ เพิ่ม</button>
+    <button class="btn teal" onclick="openYT()">🔍 YouTube</button>
+  </div>
+  <button class="btn-sm" id="modeBtn" onclick="toggleMode()">🎤 คาราโอเกะ</button>
+  <button class="btn-sm" id="scr2PermBtn" onclick="requestMultiScreen()" title="ขอสิทธิ์อ่านข้อมูลหน้าจอทั้งหมด เพื่อให้ Pop Out ไปจอที่ 2 ได้อัตโนมัติ">🖥 อนุญาตใช้ Multi-Screen</button>
+  <button class="btn-sm" onclick="savePl()">💾</button>
+  <button class="btn-sm" onclick="document.getElementById('loadFile').click()">📂</button>
+  <input id="loadFile" type="file" accept=".json" style="display:none" onchange="handleLoad(event)">
+</div>
+
+<!-- HOWTO -->
+<div class="howto">
+  <strong>วิธีใช้:</strong>
+  <span>① กด <kbd class="kb">🔍 YouTube</kbd></span><span class="sep">·</span>
+  <span>② Copy URL</span><span class="sep">·</span>
+  <span>③ วาง URL → กด <kbd class="kb">+ เพิ่ม</kbd></span><span class="sep">·</span>
+  <span>④ คลิกรายการเพื่อเล่น</span><span class="sep">·</span>
+  <span>⑤ กด <kbd class="kb">🖥 อนุญาตใช้ Multi-Screen</kbd> → กด <kbd class="kb">⧉ Pop Out</kbd></span>
+  <span class="scr2-badge" id="scr2Badge" style="display:none">🖥 จอที่ 2 พร้อม</span>
+</div>
+
+<!-- MAIN -->
+<div class="main">
+
+  <!-- CENTER: PLAYER + QUEUE -->
+  <div class="panel-center">
+
+    <!-- INLINE PLAYER (แสดงก่อน pop out) -->
+    <div class="inline-player hidden" id="inlinePlayer" style="height:300px;">
+      <div class="player-topbar">
+        <span class="ptitle" id="inlineTitle">▶ YouPlay</span>
+        <button onclick="resizeInline(-60)" title="เล็กลง">▲</button>
+        <button onclick="resizeInline(60)"  title="ใหญ่ขึ้น">▼</button>
+        <button class="popout-go" onclick="isPopped?doPopIn():doPopOut()" id="popOutGo">⧉ Pop Out → จอ 2</button>
+        <button onclick="resetPlayerState('ปิด player แล้ว')" title="หยุดและซ่อน player">✕</button>
+      </div>
+      <div class="aspect-wrap">
+        <div id="inlineFrame" style="position:absolute;inset:0;width:100%;height:100%;"></div>
+      </div>
+    </div>
+
+    <!-- QUEUE -->
+    <div class="queue-area" id="queueArea">
+      <div class="queue-empty" id="queueHint">
+        <div class="big">🎬</div>
+        <h3>เพิ่มวิดีโอใน Queue</h3>
+        <div class="tip">
+          <b>วิธีที่ 1:</b> กด <b>🔍 YouTube</b> → ค้นหา → copy URL → วางแล้วกด <b>+ เพิ่ม</b><br>
+          <b>วิธีที่ 2:</b> วาง Video ID เช่น <b>dQw4w9WgXcQ</b><br>
+          <b>วิธีที่ 3:</b> วาง URL หลายอัน (คั่นด้วย Enter)<br>
+          <b>💡 เล่น:</b> คลิกการ์ดหรือรายการใน playlist — player จะแสดงใน main window<br>
+          <b>🖥 Pop Out:</b> กด ⧉ เพื่อส่งไปหน้าจอที่ 2 แบบเต็มจอ
+        </div>
+      </div>
+      <div class="spin-wrap" id="spinner">
+        <div class="ring"></div>
+        <span id="spinTxt">กำลังดึงข้อมูล...</span>
+      </div>
+    </div>
+
+    <div class="status-bar">
+      <div class="dot dot-idle" id="stDot"></div>
+      <span id="stTxt">พร้อมใช้งาน</span>
+    </div>
+  </div>
+
+  <!-- PLAYLIST (ฝั่งขวา) -->
+  <div class="panel-pl">
+    <div class="pl-head">
+      <div class="pl-head-info">
+        <div class="pl-lbl">PLAYLIST</div>
+        <div class="pl-name-txt" id="plNameTxt" ondblclick="editPlName()">Playlist</div>
+        <div class="pl-cnt" id="plCnt">0 วิดีโอ</div>
+      </div>
+      <div class="pl-acts">
+        <button class="btn-sm" onclick="shufflePl()" title="สุ่ม">🔀</button>
+        <button class="btn-sm" onclick="clearPl()"   title="ล้าง">🗑</button>
+      </div>
+    </div>
+    <div class="pl-list" id="plList">
+      <div class="pl-empty">
+        <span style="font-size:36px">📋</span>
+        <span>วาง URL แล้วกด <strong>+ เพิ่ม</strong><br>หรือดับเบิลคลิกจาก Queue</span>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<!-- PLAYER BAR -->
+<div class="pbar">
+  <div class="pbar-inner">
+    <div class="now-wrap">
+      <div class="now-thumb"><img id="nowImg" src="" alt="" style="display:none"></div>
+      <div class="now-info">
+        <div class="now-title" id="nowTitle">ไม่มีวิดีโอที่กำลังเล่น</div>
+        <div class="now-ch"    id="nowCh">—</div>
+      </div>
+    </div>
+    <div class="ctrl-center">
+      <div class="ctrl-btns">
+        <button class="cbtn" onclick="doPrev()"  title="ก่อนหน้า">⏮</button>
+        <button class="cbtn pp" id="ppBtn" onclick="doPlayPause()">▶</button>
+        <button class="cbtn" onclick="doStop()"  title="หยุด">⏹</button>
+        <button class="cbtn" onclick="doNext()"  title="ถัดไป">⏭</button>
+      </div>
+      <div class="prog-row">
+        <span class="t-lbl" id="tCur">0:00</span>
+        <div class="progbar" id="progbar" onclick="seekBar(event)">
+          <div class="progfill" id="progfill"></div>
+        </div>
+        <span class="t-lbl" id="tTot">0:00</span>
+      </div>
+    </div>
+    <div class="ctrl-right">
+      <div class="vol-wrap">
+        <button class="vol-ico" id="volIco" onclick="muteToggle()">🔊</button>
+        <input type="range" class="vslider" id="volSlider" min="0" max="100" value="80" oninput="setVol(this.value)">
+      </div>
+      <!-- Fullscreen control for popup player -->
+      <button class="cbtn" id="fsCtrlBtn" onclick="togglePopFS()"
+        title="Fullscreen / Restore popup player"
+        style="display:none;font-size:14px;width:32px;height:32px;">⛶</button>
+    </div>
+  </div>
+</div>
+
+<div class="toasts" id="toasts"></div>
+
+<script>
+// ═══════════════════════════════════════════
+// STATE
+// ═══════════════════════════════════════════
+var playlist   = JSON.parse(localStorage.getItem('yp5_pl')   || '[]');
+var plName     = localStorage.getItem('yp5_name') || 'Playlist';
+var curIdx     = -1;
+var playing    = false;
+var vol        = 80;
+var muted      = false;
+var dragSrc    = -1;
+var isKaraoke  = false;
+var queueItems = [];
+var popWin     = null;
+var isPopped   = false;
+var popHasVideo = false;
+var inlineH    = 300;
+var lastPopTime = 0;  // timestamp ล่าสุดที่รับจาก popup
+var popDur      = 0;  // duration ล่าสุดที่รับจาก popup (สำหรับ seek)
+
+// ═══════════════════════════════════════════
+// SCREEN 2 DETECTION
+// ═══════════════════════════════════════════
+var screen2       = null;   // target screen info { left, top, width, height }
+var screenDetails = null;   // cached ScreenDetails object from API
+
+// ── Request Window Management permission (must be called from user gesture) ──
+async function requestMultiScreen() {
+  if (!window.getScreenDetails) {
+    toast('Browser นี้ไม่รองรับ Window Management API', 'err');
+    return false;
+  }
+  try {
+    screenDetails = await window.getScreenDetails();
+    // Listen for screen changes
+    screenDetails.addEventListener('screenschange', pickScreen2);
+    pickScreen2();
+    var badge = document.getElementById('scr2Badge');
+    badge.style.display = 'inline-block';
+    updatePopBtn(isPopped);
+    toast('อนุญาตแล้ว — ตรวจพบ ' + screenDetails.screens.length + ' หน้าจอ 🖥', 'ok');
+    return true;
+  } catch(e) {
+    toast('ไม่ได้รับอนุญาต: ' + e.message, 'err');
+    return false;
+  }
+}
+
+// ── Pick the screen that the main window is NOT on ──
+function pickScreen2() {
+  if (!screenDetails) return;
+  var screens = screenDetails.screens;
+  var mainLeft = window.screenLeft;
+  var mainTop  = window.screenTop;
+  screen2 = null;
+
+  for (var i = 0; i < screens.length; i++) {
+    var s = screens[i];
+    var onThis = (mainLeft >= s.left && mainLeft < s.left + s.width &&
+                  mainTop  >= s.top  && mainTop  < s.top  + s.height);
+    if (!onThis) {
+      screen2 = { left: s.left, top: s.top, width: s.width, height: s.height };
+      break;
+    }
+  }
+
+  // If couldn't distinguish (all same coords?), use currentScreen's opposite
+  if (!screen2 && screens.length >= 2) {
+    var cur = screenDetails.currentScreen;
+    for (var j = 0; j < screens.length; j++) {
+      if (screens[j] !== cur) {
+        var s2 = screens[j];
+        screen2 = { left: s2.left, top: s2.top, width: s2.width, height: s2.height };
+        break;
+      }
+    }
+  }
+
+  document.getElementById('scr2Badge').textContent =
+    screen2 ? '🖥 จอที่ 2: ' + screen2.width + '×' + screen2.height
+            : '🖥 ตรวจพบหลายหน้าจอ';
+  updatePopBtn(isPopped);
+}
+
+function updatePopBtn(popped) {
+  var go = document.getElementById('popOutGo');
+  if (go) go.textContent = popped
+    ? '◧ Pop In'
+    : (screen2 ? '⧉ Pop Out → จอ 2' : '⧉ Pop Out');
+  // Also update the scr2 permission button label
+  var permBtn = document.getElementById('scr2PermBtn');
+  if (permBtn) {
+    if (screenDetails) {
+      permBtn.textContent  = '🖥 ' + (screen2 ? 'จอที่ 2 พร้อม' : 'ไม่พบจอที่ 2');
+      permBtn.style.borderColor = screen2 ? 'var(--g2)' : 'var(--y)';
+      permBtn.style.color       = screen2 ? 'var(--g2)' : 'var(--y)';
+    } else {
+      permBtn.textContent = '🖥 อนุญาตใช้ Multi-Screen';
+    }
+  }
+}
+
+// Re-check which screen main window is on every 2s (in case user drags it)
+setInterval(function() {
+  if (screenDetails) pickScreen2();
+}, 2000);
+
+// ═══════════════════════════════════════════
+// INIT
+// ═══════════════════════════════════════════
+document.getElementById('plNameTxt').textContent = plName;
+renderPl();
+if (playlist.length) playlist.forEach(function(item){ addQueueCard(item); });
+window.addEventListener('message', onPopMsg);
+
+// ═══════════════════════════════════════════
+// MODE
+// ═══════════════════════════════════════════
+function toggleMode() {
+  isKaraoke = !isKaraoke;
+  var btn = document.getElementById('modeBtn');
+  btn.textContent = isKaraoke ? '✅ คาราโอเกะ ON' : '🎤 คาราโอเกะ';
+  btn.classList.toggle('on', isKaraoke);
+  toast(isKaraoke ? 'โหมดคาราโอเกะ 🎤' : 'โหมดทั่วไป');
+}
+function openYT() {
+  var q = document.getElementById('urlInput').value.trim();
+  var qs = q ? (isKaraoke ? q + ' karaoke' : q) : (isKaraoke ? 'karaoke' : '');
+  window.open(qs ? 'https://www.youtube.com/results?search_query=' + encodeURIComponent(qs)
+                 : 'https://www.youtube.com', '_blank');
+  toast('เปิด YouTube แล้ว — copy URL แล้ววางกลับมา');
+}
+
+// ═══════════════════════════════════════════
+// URL PARSING
+// ═══════════════════════════════════════════
+function extractIds(raw) {
+  var ids = [];
+  var parts = raw.split(/[\n,]+/).reduce(function(a,p){ return a.concat(p.trim().split(/\s+/)); },[]).filter(Boolean);
+  parts.forEach(function(p) {
+    var id = null, m;
+    if      ((m = p.match(/youtu\.be\/([A-Za-z0-9_-]{11})/)))   id = m[1];
+    else if ((m = p.match(/[?&]v=([A-Za-z0-9_-]{11})/)))        id = m[1];
+    else if ((m = p.match(/shorts\/([A-Za-z0-9_-]{11})/)))       id = m[1];
+    else if ((m = p.match(/embed\/([A-Za-z0-9_-]{11})/)))        id = m[1];
+    else if (/^[A-Za-z0-9_-]{11}$/.test(p))                     id = p;
+    if (id && ids.indexOf(id) < 0) ids.push(id);
+  });
+  return ids;
+}
+
+// ═══════════════════════════════════════════
+// INPUT HANDLER
+// ═══════════════════════════════════════════
+function handleInput() {
+  var raw = document.getElementById('urlInput').value.trim();
+  if (!raw) { toast('วาง YouTube URL หรือ Video ID ก่อน', 'err'); return; }
+  var ids = extractIds(raw);
+  if (!ids.length) { toast('ไม่พบ Video ID', 'err'); return; }
+  document.getElementById('urlInput').value = '';
+  fetchMany(ids);
+}
+
+// ═══════════════════════════════════════════
+// FETCH META (oEmbed — no API key, no CORS)
+// ═══════════════════════════════════════════
+function fetchMeta(id) {
+  return fetch('https://www.youtube.com/oembed?url=https://www.youtube.com/watch?v=' + id + '&format=json')
+    .then(function(r){ if(!r.ok) throw new Error('not found'); return r.json(); })
+    .then(function(d){ return { id:id, title:d.title||'YouTube Video', ch:d.author_name||'', thumb:'https://i.ytimg.com/vi/'+id+'/mqdefault.jpg' }; });
+}
+
+function fetchMany(ids) {
+  showSpinner(true, 'กำลังดึงข้อมูล ' + ids.length + ' วิดีโอ...');
+  setSt('loading', 'กำลังดึงข้อมูล...');
+  var ok = 0;
+  var chain = Promise.resolve();
+  ids.forEach(function(id) {
+    chain = chain.then(function() {
+      return fetchMeta(id).then(function(meta) {
+        addQueueCard(meta);
+        addToPl(meta, false);
+        ok++;
+      }).catch(function(){ toast('ดึงข้อมูลไม่ได้: ' + id, 'err'); });
+    });
+  });
+  chain.then(function() {
+    showSpinner(false);
+    if (ok) { setSt('ok', 'เพิ่ม ' + ok + ' วิดีโอ เรียบร้อย'); toast('เพิ่ม ' + ok + ' วิดีโอ ✓', 'ok'); syncPopOut(); }
+  });
+}
+
+// ═══════════════════════════════════════════
+// QUEUE CARDS
+// ═══════════════════════════════════════════
+function addQueueCard(item) {
+  if (document.getElementById('qc_' + item.id)) return;
+  document.getElementById('queueHint').style.display = 'none';
+  var inPl = playlist.some(function(p){ return p.id === item.id; });
+  var isK  = /karaoke|คาราโอเกะ/i.test(item.title);
+  var div  = document.createElement('div');
+  div.className = 'vcard'; div.id = 'qc_' + item.id;
+  div.innerHTML =
+    '<div class="vcard-thumb">' +
+      '<img src="' + item.thumb + '" alt="" onerror="this.src=\'https://i.ytimg.com/vi/' + item.id + '/hqdefault.jpg\'">' +
+      '<div class="vcard-overlay"><div class="vcard-play">▶</div></div>' +
+      '<button class="vcard-addbtn' + (inPl?' done':'') + '" id="addbtn_' + item.id + '" onclick="addCardBtn(event,\'' + item.id + '\')">' + (inPl?'✓':'+') + '</button>' +
+    '</div>' +
+    '<div class="vcard-body">' +
+      '<div class="vcard-title">' + esc(item.title) + (isK ? '<span class="ktag">คาราโอเกะ</span>' : '') + '</div>' +
+      '<div class="vcard-meta">' + esc(item.ch) + '</div>' +
+    '</div>';
+  div.addEventListener('click', function() {
+    // Add to playlist if not already there (silent)
+    if (!playlist.some(function(p){ return p.id===item.id; })) {
+      addToPl(item, false);
+    }
+    // Play — always find by id after add
+    var i = playlist.findIndex(function(p){ return p.id===item.id; });
+    if (i >= 0) playIdx(i);
+  });
+  document.getElementById('queueArea').appendChild(div);
+  if (!queueItems.find(function(i){ return i.id===item.id; })) queueItems.push(item);
+}
+function addCardBtn(e, id) {
+  e.stopPropagation();
+  var item = queueItems.find(function(i){ return i.id===id; });
+  if (item) addToPl(item);
+}
+
+// ═══════════════════════════════════════════
+// PLAYLIST
+// ═══════════════════════════════════════════
+function addToPl(item, notify) {
+  if (notify === undefined) notify = true;
+  if (playlist.some(function(p){ return p.id===item.id; })) {
+    if (notify) toast('วิดีโอนี้อยู่ใน Playlist แล้ว');
+    return false; // already in playlist
+  }
+  playlist.push(item); saveState(); renderPl();
+  var btn = document.getElementById('addbtn_' + item.id);
+  if (btn) { btn.textContent='✓'; btn.classList.add('done'); }
+  if (notify) toast('เพิ่ม "' + item.title.substring(0,24) + '..." ✓', 'ok');
+  return true; // newly added
+}
+
+function renderPl() {
+  var list = document.getElementById('plList');
+  document.getElementById('plCnt').textContent = playlist.length + ' วิดีโอ';
+  if (!playlist.length) {
+    list.innerHTML = '<div class="pl-empty"><span style="font-size:36px">📋</span><span>วาง URL แล้วกด <strong>+ เพิ่ม</strong></span></div>';
+    return;
+  }
+  list.innerHTML = '';
+  playlist.forEach(function(item, i) {
+    var div = document.createElement('div');
+    div.className = 'pl-item' + (i===curIdx?' active':'');
+    div.draggable = true;
+    div.innerHTML =
+      '<span class="pl-num">' + (i+1) + '</span>' +
+      '<div class="pl-thumb"><img src="' + item.thumb + '" alt="" onerror="this.src=\'https://i.ytimg.com/vi/'+item.id+'/hqdefault.jpg\'"></div>' +
+      '<div class="pl-info"><div class="pl-title">' + esc(item.title) + '</div><div class="pl-ch">' + esc(item.ch) + '</div></div>' +
+      '<div class="pl-ctrls">' +
+        '<button class="icbtn" onclick="event.stopPropagation();moveItem('+i+',-1)">▲</button>' +
+        '<button class="icbtn del" onclick="event.stopPropagation();removeItem('+i+')">✕</button>' +
+        '<button class="icbtn" onclick="event.stopPropagation();moveItem('+i+',1)">▼</button>' +
+      '</div>';
+    div.addEventListener('click', function(){ playIdx(i); });
+    div.addEventListener('dragstart', function(){ dragSrc=i; div.style.opacity='.4'; });
+    div.addEventListener('dragend',   function(){ div.style.opacity='1'; clearDragOv(); });
+    div.addEventListener('dragover',  function(e){ e.preventDefault(); clearDragOv(); div.classList.add('drag-ov'); });
+    div.addEventListener('drop',      function(e){ e.preventDefault(); dropItem(i); });
+    list.appendChild(div);
+  });
+}
+function clearDragOv(){ document.querySelectorAll('.pl-item').forEach(function(el){ el.classList.remove('drag-ov'); }); }
+function dropItem(t) {
+  if (dragSrc<0||dragSrc===t) return;
+  var item = playlist.splice(dragSrc,1)[0];
+  if (dragSrc<curIdx) curIdx--; else if (dragSrc===curIdx) curIdx=t;
+  playlist.splice(t,0,item);
+  if (t<=curIdx&&dragSrc>curIdx) curIdx++;
+  dragSrc=-1; saveState(); renderPl(); syncPopOut();
+}
+function moveItem(i,d){
+  var j=i+d; if(j<0||j>=playlist.length) return;
+  var tmp=playlist[i]; playlist[i]=playlist[j]; playlist[j]=tmp;
+  if(curIdx===i) curIdx=j; else if(curIdx===j) curIdx=i;
+  saveState(); renderPl(); syncPopOut();
+}
+function removeItem(i){
+  var removedId = playlist[i] ? playlist[i].id : null;
+  playlist.splice(i,1);
+  if(curIdx>=playlist.length) curIdx=playlist.length-1;
+  saveState(); renderPl(); syncPopOut();
+  if(removedId) syncQueueCards();
+  toast('ลบออกแล้ว');
+}
+function clearPl(){
+  if(!confirm('ล้าง Playlist ทั้งหมด?')) return;
+  playlist=[]; curIdx=-1;
+  doStop(); saveState(); renderPl(); syncPopOut(); syncQueueCards();
+}
+
+// Sync all queue card buttons to match current playlist state
+function syncQueueCards() {
+  queueItems.forEach(function(item) {
+    var btn = document.getElementById('addbtn_' + item.id);
+    if (!btn) return;
+    var inPl = playlist.some(function(p){ return p.id === item.id; });
+    if (inPl) {
+      btn.textContent = '✓';
+      btn.classList.add('done');
+    } else {
+      btn.textContent = '+';
+      btn.classList.remove('done');
+    }
+  });
+}
+function shufflePl(){
+  for(var i=playlist.length-1;i>0;i--){ var j=Math.floor(Math.random()*(i+1)); var t=playlist[i]; playlist[i]=playlist[j]; playlist[j]=t; }
+  curIdx=-1; saveState(); renderPl(); syncPopOut(); toast('สุ่มลำดับแล้ว 🔀','ok');
+}
+function editPlName(){
+  var el=document.getElementById('plNameTxt'),old=plName;
+  el.innerHTML='<input class="pl-name-inp" value="'+esc(old)+'" maxlength="40">';
+  var inp=el.querySelector('input'); inp.focus(); inp.select();
+  inp.onblur=function(){ plName=inp.value.trim()||old; el.textContent=plName; localStorage.setItem('yp5_name',plName); };
+  inp.onkeydown=function(e){ if(e.key==='Enter') inp.blur(); if(e.key==='Escape'){inp.value=old;inp.blur();} };
+}
+
+// ═══════════════════════════════════════════
+// SAVE / LOAD
+// ═══════════════════════════════════════════
+function saveState(){ localStorage.setItem('yp5_pl',JSON.stringify(playlist)); }
+function savePl(){
+  var blob=new Blob([JSON.stringify({name:plName,items:playlist},null,2)],{type:'application/json'});
+  var a=document.createElement('a'); a.href=URL.createObjectURL(blob);
+  a.download=(plName.replace(/[^a-z0-9ก-๙]/gi,'_'))+'.json'; a.click();
+  toast('บันทึก Playlist แล้ว 💾','ok');
+}
+function handleLoad(e){
+  var f=e.target.files[0]; if(!f) return;
+  var r=new FileReader();
+  r.onload=function(ev){
+    try{
+      var d=JSON.parse(ev.target.result);
+      if(d.items&&Array.isArray(d.items)){
+        playlist=d.items; plName=d.name||'Playlist';
+        curIdx=-1;
+        document.getElementById('plNameTxt').textContent=plName;
+        localStorage.setItem('yp5_name',plName);
+        d.items.forEach(function(item){ addQueueCard(item); });
+        saveState(); renderPl(); syncPopOut(); syncQueueCards();
+        toast('โหลด "'+plName+'" สำเร็จ ✓','ok');
+      }
+    }catch(e_){ toast('ไฟล์ไม่ถูกต้อง','err'); }
+  };
+  r.readAsText(f); e.target.value='';
+}
+
+// ═══════════════════════════════════════════
+// INLINE PLAYER — uses YouTube IFrame API
+// ═══════════════════════════════════════════
+var inlinePlayer   = null;
+var inlineReady    = false;
+var inlinePending  = null;
+var pendingSeek    = 0;   // seekTo นี้ทันที่ที่ onStateChange(1) fire ครั้งแรก
+
+function onYouTubeIframeAPIReady() {
+  inlinePlayer = new YT.Player('inlineFrame', {
+    width:  '100%',
+    height: '100%',
+    playerVars: { autoplay:0, rel:0, modestbranding:1, playsinline:1, enablejsapi:1 },
+    events: {
+      onReady: function() {
+        inlineReady = true;
+        inlinePlayer.setVolume(vol);
+        if (inlinePending) {
+          var p = inlinePending; inlinePending = null;
+          pendingSeek = p.startAt || 0;
+          inlinePlayer.loadVideoById({ videoId: p.id, startSeconds: 0 });
+        }
+      },
+      onStateChange: function(e) {
+        // YT.PlayerState: 1=playing 2=paused 3=buffering 0=ended
+        if (e.data === 1) {
+          // ถ้ามี pendingSeek ให้ seek ไปตำแหน่งที่ต้องการก่อน
+          if (pendingSeek > 0) {
+            var t = pendingSeek; pendingSeek = 0;
+            inlinePlayer.seekTo(t, true);
+          }
+          playing = true;
+          document.getElementById('ppBtn').textContent = '⏸';
+          if (!progTimer) startProg();
+        }
+        if (e.data === 2) {
+          playing = false;
+          document.getElementById('ppBtn').textContent = '▶';
+        }
+        if (e.data === 0) {
+          playing = false;
+          document.getElementById('ppBtn').textContent = '▶';
+          stopProg();
+          doNext();
+        }
+      }
+    }
+  });
+}
+
+function showInline(item, startAt) {
+  var p = document.getElementById('inlinePlayer');
+  p.classList.remove('hidden');
+  p.style.height = inlineH + 'px';
+  document.getElementById('inlineTitle').textContent = '▶ ' + item.title;
+
+  var start = (startAt !== undefined && startAt !== null) ? startAt : 0;
+
+  if (inlineReady && inlinePlayer) {
+    pendingSeek = start;
+    inlinePlayer.loadVideoById({ videoId: item.id, startSeconds: 0 });
+  } else {
+    inlinePending = { id: item.id, startAt: start };
+  }
+}
+
+// Only hides the UI panel — does NOT reset playing state
+function hideInline() {
+  document.getElementById('inlinePlayer').classList.add('hidden');
+  // ไม่เรียก stopVideo() เพราะ loadVideoById ครั้งต่อไปจะ replace เอง
+  // การ stop ทำให้ player state แปลกและอาจ trigger events ไม่คาดคิด
+}
+
+// Fully stop: reset all controller state + hide inline
+function resetPlayerState(msg) {
+  playing = false;
+  document.getElementById('ppBtn').textContent = '▶';
+  document.getElementById('progfill').style.width = '0%';
+  document.getElementById('tCur').textContent = '0:00';
+  document.getElementById('tTot').textContent = '0:00';
+  stopProg();
+  // หยุดวิดีโอจริง (ไม่งั้นซ่อน player แล้วเสียงยังเล่นต่อ)
+  try { if (inlineReady && inlinePlayer) inlinePlayer.stopVideo(); } catch(_) {}
+  hideInline();
+  setSt('idle', msg || 'หยุดเล่นแล้ว');
+}
+function resizeInline(delta) {
+  inlineH = Math.max(160, Math.min(600, inlineH + delta));
+  document.getElementById('inlinePlayer').style.height = inlineH + 'px';
+}
+function ytInlineCmd(func, args) {
+  if (inlineReady && inlinePlayer) {
+    try {
+      if (func === 'playVideo')  inlinePlayer.playVideo();
+      else if (func === 'pauseVideo') inlinePlayer.pauseVideo();
+      else if (func === 'setVolume' && args) inlinePlayer.setVolume(args[0]);
+    } catch(_) {}
+  }
+}
+
+// ═══════════════════════════════════════════
+// PLAY INDEX
+// ═══════════════════════════════════════════
+function playIdx(i, startAt) {
+  if (i < 0 || i >= playlist.length) return;
+  curIdx = i;
+  var item = playlist[i];
+  var start = startAt || 0;
+
+  // Update bottom bar
+  renderPl();
+  document.getElementById('nowTitle').textContent = item.title;
+  document.getElementById('nowCh').textContent    = item.ch;
+  var img = document.getElementById('nowImg'); img.src=item.thumb; img.style.display='block';
+  playing = true;
+  document.getElementById('ppBtn').textContent = '⏸';
+  setSt('ok','กำลังเล่น: ' + item.title);
+
+  // Save for pop-out window
+  localStorage.setItem('yp5_popout', JSON.stringify({ playlist:playlist, curIdx:curIdx, startAt:start }));
+
+  if (isPopped && popWin && !popWin.closed) {
+    stopProg();
+    popHasVideo = false;
+    popWin.postMessage({ type:'yp_play', playlist:playlist, curIdx:curIdx, startAt:start }, '*');
+    popWin.focus();
+  } else {
+    showInline(item, start);
+    startProg();
+    isPopped = false;
+  }
+}
+
+// ═══════════════════════════════════════════
+// POP OUT
+// ═══════════════════════════════════════════
+async function doPopOut() {
+  if (!playlist.length) { toast('เพิ่มวิดีโอใน Playlist ก่อน','err'); return; }
+
+  // อ่าน timestamp จาก inline player ณ ตอนนี้ แล้วหยุด inline กัน double audio กับจอ 2
+  var startAt = 0;
+  if (inlineReady && inlinePlayer && curIdx >= 0) {
+    startAt = inlinePlayer.getCurrentTime() || 0;
+    try { inlinePlayer.stopVideo(); } catch(_) {}
+  }
+
+  localStorage.setItem('yp5_popout', JSON.stringify({
+    playlist:       playlist,
+    curIdx:         curIdx >= 0 ? curIdx : 0,
+    startAt:        startAt,
+    wantFullscreen: true
+  }));
+
+  // If already open → focus & update
+  if (popWin && !popWin.closed) {
+    var idx = curIdx >= 0 ? curIdx : 0;
+    popWin.postMessage({ type:'yp_play', playlist:playlist, curIdx:idx, startAt:startAt }, '*');
+    popWin.focus();
+    toast('ส่งวิดีโอไปยัง Player window แล้ว ✓','ok');
+    return;
+  }
+
+  // ── เปิด popup ทันที (ต้องอยู่ใน synchronous user gesture ไม่งั้น browser block) ──
+  var initW = 920, initH = 580;
+  var initLeft = window.screenLeft + window.outerWidth;
+  var initTop  = window.screenTop;
+  // resolve player URL relative to current page (works under /play/ or any subpath)
+  var playerUrl = new URL('youplay-player.html', document.baseURI).href;
+  popWin = window.open(
+    playerUrl, 'YouPlayPopOut',
+    'width='+initW+',height='+initH+',left='+initLeft+',top='+initTop+
+    ',toolbar=no,menubar=no,location=no,scrollbars=no,resizable=yes'
+  );
+  if (!popWin) { toast('Popup ถูก block — คลิก Allow ใน address bar','err'); return; }
+
+  isPopped = true;
+  hideInline();
+  stopProg();
+  updatePopBtn(true);
+  document.getElementById('popOutGo').textContent = '◧ Pop In';
+  showFSCtrl(true);
+
+  // ── ขอ permission และย้ายไปจอที่ 2 (async ได้แล้วเพราะ popup เปิดไปแล้ว) ──
+  async function moveToScreen2(startAt) {
+    // ถ้ายังไม่มี permission ให้ขอ
+    if (!screenDetails && window.getScreenDetails) {
+      await requestMultiScreen();
+    } else if (screenDetails) {
+      pickScreen2();
+    }
+
+    if (screen2) {
+      try {
+        popWin.moveTo(screen2.left, screen2.top);
+        popWin.resizeTo(screen2.width, screen2.height);
+        toast('ส่ง Player ไปหน้าจอที่ 2 🖥 — คลิกที่ Player เพื่อ Fullscreen','ok');
+      } catch(e) {
+        toast('ย้ายไปจอที่ 2 ไม่ได้: ' + e.message, 'err');
+      }
+    } else {
+      toast('เปิด Player window แล้ว — คลิกที่ Player เพื่อ Fullscreen','ok');
+    }
+  }
+
+  moveToScreen2(startAt);
+}
+
+function doPopIn() {
+  var resumeAt = lastPopTime;
+  isPopped = false;
+  if (popWin && !popWin.closed) { popWin.close(); popWin = null; }
+  popHasVideo = false;
+  lastPopTime = 0;
+  updatePopBtn(false);
+  showFSCtrl(false);
+  toast('Pop In กลับแล้ว');
+  // เล่นต่อใน inline player จาก timestamp เดิม
+  if (curIdx >= 0 && curIdx < playlist.length) {
+    playIdx(curIdx, resumeAt);
+  } else {
+    resetPlayerState('ปิด Pop Out แล้ว');
+  }
+}
+
+function syncPopOut() {
+  if (popWin && !popWin.closed) {
+    localStorage.setItem('yp5_popout', JSON.stringify({ playlist:playlist, curIdx:curIdx }));
+    popWin.postMessage({ type:'yp_sync', playlist:playlist, curIdx:curIdx }, '*');
+  }
+}
+
+// ── Fullscreen control for popup player ──
+var popIsFS = false; // track if popup is in fullscreen
+
+function togglePopFS() {
+  if (!popWin || popWin.closed) return;
+  if (popIsFS) {
+    // Tell popup to exit fullscreen
+    popWin.postMessage({ type: 'yp_exitfs' }, '*');
+    popIsFS = false;
+    document.getElementById('fsCtrlBtn').textContent = '⛶';
+    document.getElementById('fsCtrlBtn').title = 'Fullscreen popup player';
+  } else {
+    // Tell popup to enter fullscreen (show its prompt)
+    popWin.postMessage({ type: 'yp_fullscreen' }, '*');
+    popWin.focus();
+    // Optimistically mark as FS — popup will confirm via yp_fschange
+    popIsFS = true;
+    document.getElementById('fsCtrlBtn').textContent = '⊡';
+    document.getElementById('fsCtrlBtn').title = 'Restore popup player';
+  }
+}
+
+function showFSCtrl(show) {
+  document.getElementById('fsCtrlBtn').style.display = show ? '' : 'none';
+  if (!show) { popIsFS = false; document.getElementById('fsCtrlBtn').textContent = '⛶'; }
+}
+
+// ═══════════════════════════════════════════
+// MESSAGES FROM POP-OUT WINDOW
+// ═══════════════════════════════════════════
+function onPopMsg(e) {
+  // รับเฉพาะ message จาก popup window — กรอง YouTube iframe ออก
+  if (e.origin === 'https://www.youtube.com') return;
+  var d = e.data; if (!d || typeof d !== 'object' || !d.type) return;
+  if (d.type === 'yp_closed') {
+    if (!isPopped) return;
+    var resumeAt = lastPopTime;
+    popWin = null; isPopped = false; popHasVideo = false;
+    lastPopTime = 0;
+    updatePopBtn(false);
+    showFSCtrl(false);
+    if (curIdx >= 0 && curIdx < playlist.length) {
+      playIdx(curIdx, resumeAt);
+    } else {
+      resetPlayerState('Player window ปิดแล้ว');
+    }
+  }
+  if (d.type === 'yp_cur') {
+    curIdx = d.curIdx; playing = true; popHasVideo = true;
+    document.getElementById('ppBtn').textContent = '⏸';
+    document.getElementById('progfill').style.width = '0%';
+    document.getElementById('tCur').textContent = '0:00';
+    document.getElementById('tTot').textContent = '0:00';
+    renderPl();
+    if (playlist[curIdx]) {
+      var item = playlist[curIdx];
+      document.getElementById('nowTitle').textContent = item.title;
+      document.getElementById('nowCh').textContent    = item.ch;
+      var img = document.getElementById('nowImg'); img.src=item.thumb; img.style.display='block';
+      setSt('ok','กำลังเล่น: '+item.title);
+    }
+  }
+  if (d.type === 'yp_tick') {
+    var pct = d.dur > 0 ? (d.cur / d.dur) * 100 : 0;
+    document.getElementById('progfill').style.width = pct + '%';
+    document.getElementById('tCur').textContent = fmtSec(d.cur);
+    document.getElementById('tTot').textContent = fmtSec(d.dur);
+    lastPopTime = d.cur || 0;
+    popDur      = d.dur || 0;
+  }
+  if (d.type === 'yp_next') doNext();
+  if (d.type === 'yp_prev') doPrev();
+  // Popup reports its fullscreen state change
+  if (d.type === 'yp_fschange') {
+    popIsFS = d.isFS;
+    var btn = document.getElementById('fsCtrlBtn');
+    btn.textContent = d.isFS ? '⊡' : '⛶';
+    btn.title = d.isFS ? 'Restore popup player' : 'Fullscreen popup player';
+  }
+}
+
+// ═══════════════════════════════════════════
+// PLAY CONTROLS
+// ═══════════════════════════════════════════
+function doPlayPause() {
+  // No video selected yet → play first item
+  if (curIdx < 0) {
+    if (playlist.length) playIdx(0);
+    return;
+  }
+
+  // Popup is open
+  if (isPopped && popWin && !popWin.closed) {
+    if (!playing) {
+      playing = true;
+      document.getElementById('ppBtn').textContent = '⏸';
+      if (popHasVideo) {
+        popWin.postMessage({ type:'yp_resume' }, '*');
+      } else {
+        localStorage.setItem('yp5_popout', JSON.stringify({ playlist:playlist, curIdx:curIdx }));
+        popWin.postMessage({ type:'yp_play', playlist:playlist, curIdx:curIdx }, '*');
+        popWin.focus();
+      }
+    } else {
+      playing = false;
+      document.getElementById('ppBtn').textContent = '▶';
+      popWin.postMessage({ type:'yp_pause' }, '*');
+    }
+    return;
+  }
+
+  // Inline player is hidden → reopen it
+  var inlineHidden = document.getElementById('inlinePlayer').classList.contains('hidden');
+  if (inlineHidden) {
+    playIdx(curIdx);
+    return;
+  }
+
+  // Toggle play/pause on inline player
+  playing = !playing;
+  document.getElementById('ppBtn').textContent = playing ? '⏸' : '▶';
+  ytInlineCmd(playing ? 'playVideo' : 'pauseVideo');
+  // ไม่ต้อง startProg/stopProg — onStateChange จาก YT API จัดการให้แล้ว
+}
+function doStop() {
+  if (isPopped && popWin && !popWin.closed) {
+    popWin.close();
+    popWin = null;
+    isPopped = false;
+    updatePopBtn(false);
+    showFSCtrl(false);
+  }
+  popHasVideo = false;
+  resetPlayerState('หยุดเล่นแล้ว');
+}
+function doPrev() { if (curIdx > 0) playIdx(curIdx-1); }
+function doNext() { if (curIdx < playlist.length-1) playIdx(curIdx+1); }
+
+// ═══════════════════════════════════════════
+// PROGRESS BAR
+// — inline: อ่านเวลาจริงจาก YT IFrame API
+// — pop-out: รับ yp_tick จาก popup window
+// ═══════════════════════════════════════════
+var progTimer = null;
+var progPct   = 0;
+function startProg() {
+  stopProg();
+  progTimer = setInterval(function() {
+    if (!isPopped && inlineReady && inlinePlayer) {
+      // เช็ค state จริงทุก tick — อัปเดต UI เฉพาะตอนที่ YouTube กำลังเล่นอยู่เท่านั้น
+      var state = inlinePlayer.getPlayerState();
+      // YT.PlayerState: 1=playing, 3=buffering (ยังนับเวลา), อื่น ๆ = หยุด
+      if (state !== 1 && state !== 3) return;
+      var c   = inlinePlayer.getCurrentTime() || 0;
+      var dur = inlinePlayer.getDuration()    || 0;
+      if (dur > 0) {
+        progPct = (c / dur) * 100;
+        document.getElementById('progfill').style.width = progPct + '%';
+        document.getElementById('tCur').textContent = fmtSec(c);
+        document.getElementById('tTot').textContent = fmtSec(dur);
+      }
+    }
+  }, 500);
+}
+function stopProg() { if (progTimer) { clearInterval(progTimer); progTimer = null; } }
+function seekBar(e) {
+  var rect = document.getElementById('progbar').getBoundingClientRect();
+  progPct = Math.min(Math.max(((e.clientX - rect.left) / rect.width) * 100, 0), 100);
+  document.getElementById('progfill').style.width = progPct + '%';
+  if (isPopped && popWin && !popWin.closed) {
+    if (popDur > 0) popWin.postMessage({ type: 'yp_seek', sec: popDur * progPct / 100 }, '*');
+  } else if (inlineReady && inlinePlayer) {
+    var dur = inlinePlayer.getDuration() || 0;
+    if (dur > 0) inlinePlayer.seekTo(dur * progPct / 100, true);
+  }
+}
+function fmtSec(s){
+  s=Math.floor(s)||0;
+  var h=Math.floor(s/3600), m=Math.floor((s%3600)/60), sec=s%60;
+  var mm=(h>0&&m<10?'0':'')+m;
+  return (h>0?h+':':'')+mm+':'+(sec<10?'0':'')+sec;
+}
+
+// ═══════════════════════════════════════════
+// VOLUME
+// ═══════════════════════════════════════════
+function setVol(v) {
+  vol=parseInt(v);
+  muted = (vol === 0);
+  document.getElementById('volIco').textContent=vol===0?'🔇':vol<50?'🔉':'🔊';
+  if (isPopped && popWin && !popWin.closed) popWin.postMessage({ type:'yp_vol', vol:vol }, '*');
+  else ytInlineCmd('setVolume',[vol]);
+}
+function muteToggle(){
+  var sl=document.getElementById('volSlider');
+  if (muted) {
+    // unmute: คืน vol เดิม (ถ้า vol=0 ให้ตั้งเป็น 80)
+    if (vol === 0) vol = 80;
+    muted = false;
+    sl.value = vol;
+    document.getElementById('volIco').textContent = vol < 50 ? '🔉' : '🔊';
+    if (isPopped && popWin && !popWin.closed) popWin.postMessage({ type:'yp_vol', vol:vol }, '*');
+    else ytInlineCmd('setVolume',[vol]);
+  } else {
+    // mute: เก็บ vol ไว้ แค่ส่ง 0 ไปที่ player
+    muted = true;
+    sl.value = 0;
+    document.getElementById('volIco').textContent = '🔇';
+    if (isPopped && popWin && !popWin.closed) popWin.postMessage({ type:'yp_vol', vol:0 }, '*');
+    else ytInlineCmd('setVolume',[0]);
+  }
+}
+
+// ═══════════════════════════════════════════
+// HELPERS
+// ═══════════════════════════════════════════
+function showSpinner(on,txt){ document.getElementById('spinner').classList.toggle('show',on); if(txt) document.getElementById('spinTxt').textContent=txt; }
+function setSt(type,txt){
+  document.getElementById('stDot').className='dot dot-'+(type==='ok'?'ok':type==='err'?'err':'idle');
+  document.getElementById('stTxt').textContent=txt;
+}
+function esc(s){ return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
+function toast(msg,type){
+  var el=document.createElement('div'); el.className='toast '+(type||'');
+  el.innerHTML=(type==='ok'?'✅':type==='err'?'❌':'ℹ️')+' '+msg;
+  document.getElementById('toasts').appendChild(el);
+  setTimeout(function(){ el.remove(); },3500);
+}
+</script>
+<!-- YouTube IFrame API — ต้องโหลดก่อน script หลักเพื่อให้ onYouTubeIframeAPIReady() ทำงาน -->
+<script src="https://www.youtube.com/iframe_api"></script>
+</body>
+</html>

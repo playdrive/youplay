@@ -1,0 +1,310 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<title>▶ YouPlay Player</title>
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAzMiAzMiI+PGRlZnM+PGxpbmVhckdyYWRpZW50IGlkPSJnIiB4MT0iMCIgeTE9IjAiIHgyPSIxIiB5Mj0iMSI+PHN0b3Agb2Zmc2V0PSIwJSIgc3RvcC1jb2xvcj0iI2ZmNGQ2ZCIvPjxzdG9wIG9mZnNldD0iMTAwJSIgc3RvcC1jb2xvcj0iI2M5MTg0YSIvPjwvbGluZWFyR3JhZGllbnQ+PC9kZWZzPjxyZWN0IHdpZHRoPSIzMiIgaGVpZ2h0PSIzMiIgcng9IjgiIGZpbGw9InVybCgjZykiLz48cG9seWdvbiBwb2ludHM9IjEzLDEwIDEzLDIyIDIyLDE2IiBmaWxsPSIjZmZmIi8+PC9zdmc+">
+<link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+<style>
+*{margin:0;padding:0;box-sizing:border-box;}
+html,body{width:100%;height:100%;background:#000;overflow:hidden;}
+body{color:#dde8ff;font-family:'Sarabun',sans-serif,'Segoe UI',sans-serif;display:flex;flex-direction:column;user-select:none;}
+#playerWrap{flex:1;position:relative;background:#000;min-height:0;}
+/* YT.Player injects an iframe here — we size it via CSS */
+#ytPlayer{position:absolute;inset:0;width:100%!important;height:100%!important;}
+#ytPlayer iframe{width:100%!important;height:100%!important;border:none;}
+
+/* Fullscreen prompt */
+#fsProm{display:none;position:absolute;inset:0;background:rgba(0,0,0,.88);align-items:center;justify-content:center;flex-direction:column;gap:16px;z-index:30;cursor:pointer;pointer-events:all;}
+#fsProm.show{display:flex;}
+.fp-icon{font-size:60px;animation:pulse 1.4s ease-in-out infinite;}
+@keyframes pulse{0%,100%{transform:scale(1);opacity:1}50%{transform:scale(1.1);opacity:.7}}
+.fp-title{font-size:20px;font-weight:700;color:#fff;}
+.fp-sub{font-size:13px;color:#7788bb;}
+
+/* Control bar */
+.bar{background:#0d0d1a;border-top:1px solid #2a2a55;padding:9px 13px;display:flex;align-items:center;gap:8px;flex-shrink:0;position:relative;z-index:50;}
+.bar::before{content:'';position:absolute;top:0;left:0;right:0;height:1px;background:linear-gradient(90deg,transparent,#ff4d6d,#2dd4bf,transparent);opacity:.5;}
+.info{flex:1;min-width:0;}
+.ttl{font-size:12px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#dde8ff;}
+.ch{font-size:10px;color:#7788bb;}
+.ctrls{display:flex;align-items:center;gap:6px;flex-shrink:0;}
+button{background:#1a1a36;border:1px solid #2a2a55;border-radius:7px;color:#dde8ff;cursor:pointer;font-size:13px;padding:5px 9px;font-family:inherit;transition:background .15s;white-space:nowrap;}
+button:hover{background:#222244;}
+.pp-btn{background:linear-gradient(135deg,#ff4d6d,#c9184a);border:none;border-radius:50%;width:38px;height:38px;font-size:15px;display:flex;align-items:center;justify-content:center;box-shadow:0 0 18px rgba(255,77,109,.4);padding:0;}
+.pp-btn:hover{opacity:.88;background:linear-gradient(135deg,#ff4d6d,#c9184a);}
+.sep{width:1px;height:22px;background:#2a2a55;flex-shrink:0;}
+.vol-row{display:flex;align-items:center;gap:5px;}
+.vol-ico{background:none;border:none;padding:0 3px;font-size:15px;cursor:pointer;color:#7788bb;}
+.vol-ico:hover{color:#dde8ff;background:none;}
+input[type=range]{-webkit-appearance:none;width:70px;height:4px;background:#1a1a36;border-radius:2px;outline:none;cursor:pointer;border:none;}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:12px;height:12px;background:#ff4d6d;border-radius:50%;}
+.fs-btn{background:none;border:1px solid #3a3a70;border-radius:6px;color:#7788bb;font-size:14px;padding:4px 8px;cursor:pointer;}
+.fs-btn:hover{background:#1a1a36;color:#dde8ff;}
+.pl-panel{display:none;background:#0d0d1a;border-top:1px solid #2a2a55;flex-shrink:0;max-height:220px;overflow-y:auto;}
+.pl-panel.show{display:block;}
+.pl-panel::-webkit-scrollbar{width:4px;}
+.pl-panel::-webkit-scrollbar-thumb{background:#2a2a55;border-radius:2px;}
+.pl-row{display:flex;align-items:center;gap:8px;padding:7px 12px;cursor:pointer;border-bottom:1px solid #0f0f1e;border-left:3px solid transparent;transition:background .12s;}
+.pl-row:hover{background:#13132a;}
+.pl-row.active{background:rgba(255,77,109,.09);border-left-color:#ff4d6d;}
+.pl-row img{width:52px;height:33px;object-fit:cover;border-radius:4px;flex-shrink:0;}
+.pl-row .ri{flex:1;min-width:0;}
+.pl-row .rt{font-size:11.5px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#dde8ff;}
+.pl-row .rc{font-size:10px;color:#7788bb;}
+.pl-num{font-size:10px;color:#3a3a70;width:18px;text-align:center;flex-shrink:0;}
+
+/* ═══════════════════════════════════════════
+   ACCESSIBILITY — ตัวอักษรใหญ่ขึ้น (สำหรับคนสายตาไม่ปกติ)
+   ═══════════════════════════════════════════ */
+.ttl{font-size:17px;}
+.ch{font-size:14px;}
+button{font-size:16px;padding:7px 12px;}
+.pp-btn{font-size:19px;width:46px;height:46px;}
+.vol-ico{font-size:19px;}
+.fs-btn{font-size:17px;padding:6px 11px;}
+.pl-row .rt{font-size:16px;}
+.pl-row .rc{font-size:14px;}
+.pl-num{font-size:14px;width:24px;}
+.pl-row img{width:64px;height:40px;}
+.fp-title{font-size:26px;}
+.fp-sub{font-size:16px;}
+</style>
+</head>
+<body>
+
+<div id="playerWrap">
+  <div id="ytPlayer"></div>
+  <div id="fsProm" onclick="enterFS()">
+    <div class="fp-icon">⛶</div>
+    <div class="fp-title">คลิกที่นี่เพื่อ Fullscreen</div>
+    <div class="fp-sub">หรือกดคีย์ <strong style="color:#fff;background:#333;padding:2px 8px;border-radius:4px;font-family:'Sarabun',sans-serif;">F11</strong></div>
+  </div>
+</div>
+
+<div class="bar">
+  <div class="info">
+    <div class="ttl" id="ttl">YouPlay</div>
+    <div class="ch"  id="ch"></div>
+  </div>
+  <div class="ctrls">
+    <button onclick="sendP('yp_prev')">⏮</button>
+    <button class="pp-btn" id="ppb" onclick="togglePP()">▶</button>
+    <button onclick="sendP('yp_next')">⏭</button>
+    <div class="sep"></div>
+    <button onclick="togglePl()">☰</button>
+    <div class="sep"></div>
+    <div class="vol-row">
+      <button class="vol-ico" id="vico" onclick="muteT()">🔊</button>
+      <input type="range" id="vs" min="0" max="100" value="80" oninput="setV(this.value)">
+    </div>
+    <div class="sep"></div>
+    <button class="fs-btn" id="fsBtnEl" onclick="toggleFS()" title="F11">⛶</button>
+    <button onclick="sendClose();window.close();" style="color:#ff6b6b;">✕</button>
+  </div>
+</div>
+<div class="pl-panel" id="plp"></div>
+
+<!-- YouTube IFrame API — gives us a real player OBJECT with loadVideoById() -->
+<script src="https://www.youtube.com/iframe_api"></script>
+<script>
+var pl=[], cur=-1, vol=80, muted=false, isFS=false;
+var player=null;
+var playerReady=false;
+var pending=null;
+var pendingSeek=0;
+var tickTimer=null;
+
+function onYouTubeIframeAPIReady() {
+  player = new YT.Player('ytPlayer', {
+    width: '100%',
+    height: '100%',
+    playerVars: { autoplay:0, rel:0, modestbranding:1, playsinline:1, enablejsapi:1 },
+    events: {
+      onReady:       onPlayerReady,
+      onStateChange: onPlayerStateChange,
+    }
+  });
+}
+
+function onPlayerReady() {
+  playerReady = true;
+  player.setVolume(vol);
+  if (pending) {
+    var p = pending; pending = null;
+    doLoad(p.id, p.autoplay, p.startAt || 0);
+  }
+}
+
+function onPlayerStateChange(e) {
+  if (e.data === 1) {
+    if (pendingSeek > 0) {
+      var t = pendingSeek; pendingSeek = 0;
+      player.seekTo(t, true);
+    }
+    document.getElementById('ppb').textContent = '⏸';
+    startTick();
+  }
+  if (e.data === 2) { document.getElementById('ppb').textContent = '▶'; stopTick(); }
+  if (e.data === 0) { document.getElementById('ppb').textContent = '▶'; stopTick(); sendP('yp_next'); }
+}
+
+function startTick() {
+  stopTick();
+  tickTimer = setInterval(function() {
+    if (!playerReady) return;
+    if (player.getPlayerState() !== 1) return;  // เฉพาะตอน playing
+    var c   = player.getCurrentTime();
+    var dur = player.getDuration() || 0;
+    if (dur > 0) {
+      sendP('yp_tick', { cur: c, dur: dur });
+    }
+  }, 1000);
+}
+function stopTick() {
+  if (tickTimer) { clearInterval(tickTimer); tickTimer = null; }
+}
+
+// ══════════════════════════════
+// doLoad — uses player.loadVideoById()
+// This is a REAL API call on the player object
+// → does NOT change iframe src → fullscreen NEVER exits
+// ══════════════════════════════
+function doLoad(videoId, autoplay, startAt) {
+  if (!playerReady) {
+    pending = { id: videoId, autoplay: autoplay, startAt: startAt || 0 };
+    return;
+  }
+  if (autoplay) {
+    pendingSeek = startAt || 0;
+    player.loadVideoById({ videoId: videoId, startSeconds: 0 });
+  } else {
+    player.cueVideoById({ videoId: videoId });
+  }
+}
+
+function loadVideo(i, autoplay, startAt) {
+  if (i < 0 || i >= pl.length) return;
+  cur = i;
+  var item = pl[i];
+  document.getElementById('ttl').textContent = item.title;
+  document.getElementById('ch').textContent  = item.ch || '';
+  document.title = '▶ ' + item.title;
+  document.getElementById('ppb').textContent = autoplay ? '⏸' : '▶';
+  doLoad(item.id, autoplay, startAt || 0);
+  renderPl();
+  sendP('yp_cur', { curIdx: cur });
+}
+
+// ══════════════════════════════
+// INIT
+// ══════════════════════════════
+(function() {
+  try {
+    var d = JSON.parse(localStorage.getItem('yp5_popout') || '{}');
+    pl  = d.playlist || [];
+    cur = (d.curIdx >= 0) ? d.curIdx : -1;
+    if (cur >= 0 && cur < pl.length) {
+      loadVideo(cur, true, d.startAt || 0);
+    }
+  } catch(e) {}
+})();
+
+window.addEventListener('load', function() {
+  setTimeout(function() { showFSPrompt(); window.focus(); }, 500);
+});
+
+// ══════════════════════════════
+// MESSAGES FROM MAIN
+// ══════════════════════════════
+window.addEventListener('message', function(ev) {
+  var d = ev.data;
+  if (!d || typeof d !== 'object' || !d.type) return;
+  if (d.type === 'yp_play')       { pl=d.playlist||pl; cur=d.curIdx; loadVideo(cur,true,d.startAt||0); }
+  if (d.type === 'yp_sync')       { pl=d.playlist||pl; if(d.curIdx!=null)cur=d.curIdx; renderPl(); }
+  if (d.type === 'yp_resume')     { if(playerReady)player.playVideo();  document.getElementById('ppb').textContent='⏸'; }
+  if (d.type === 'yp_pause')      { if(playerReady)player.pauseVideo(); document.getElementById('ppb').textContent='▶'; }
+  if (d.type === 'yp_stop')       { if(playerReady)player.stopVideo();  document.getElementById('ppb').textContent='▶'; stopTick(); }
+  if (d.type === 'yp_seek')       { if(playerReady && d.sec != null) player.seekTo(d.sec, true); }
+  if (d.type === 'yp_vol')        { vol=d.vol; document.getElementById('vs').value=vol; updateVI(); if(playerReady)player.setVolume(vol); }
+  if (d.type === 'yp_fullscreen') { showFSPrompt(); }
+  if (d.type === 'yp_exitfs')    { exitFS(); }
+  if (d.type === 'yp_close')     { sendClose(); window.close(); }
+});
+
+// ══════════════════════════════
+// CONTROLS
+// ══════════════════════════════
+function togglePP() {
+  if (!playerReady) return;
+  var st = player.getPlayerState();
+  if (st === YT.PlayerState.PLAYING) {
+    player.pauseVideo(); document.getElementById('ppb').textContent='▶';
+  } else {
+    player.playVideo();  document.getElementById('ppb').textContent='⏸';
+  }
+}
+function setV(v){ vol=parseInt(v); updateVI(); if(playerReady)player.setVolume(vol); }
+function updateVI(){ document.getElementById('vico').textContent=vol===0?'🔇':vol<50?'🔉':'🔊'; }
+function muteT(){ muted=!muted; var s=document.getElementById('vs'); s.value=muted?0:vol; setV(muted?0:vol); }
+function togglePl(){ var p=document.getElementById('plp'); p.classList.toggle('show'); if(p.classList.contains('show'))renderPl(); }
+function renderPl(){
+  var p=document.getElementById('plp');
+  if(!p.classList.contains('show'))return;
+  var h='';
+  pl.forEach(function(item,i){
+    h+='<div class="pl-row'+(i===cur?' active':'')+'" ondblclick="loadVideo('+i+',true)">'
+      +'<span class="pl-num">'+(i+1)+'</span>'
+      +'<img src="'+item.thumb+'" onerror="this.src=\'https://i.ytimg.com/vi/'+item.id+'/hqdefault.jpg\'">'
+      +'<div class="ri"><div class="rt">'+item.title+'</div><div class="rc">'+(item.ch||'')+'</div></div>'
+      +'</div>';
+  });
+  p.innerHTML=h||'<div style="padding:16px;text-align:center;color:#3a3a70">ไม่มีวิดีโอ</div>';
+}
+
+// ══════════════════════════════
+// FULLSCREEN
+// ══════════════════════════════
+function showFSPrompt(){ document.getElementById('fsProm').classList.add('show'); window.focus(); }
+function enterFS(){
+  document.getElementById('fsProm').classList.remove('show');
+  window.focus();
+  var el=document.documentElement;
+  var req=el.requestFullscreen||el.webkitRequestFullscreen||el.mozRequestFullScreen;
+  if(!req)return;
+  req.call(el).catch(function(){ setTimeout(showFSPrompt,300); });
+}
+function exitFS(){
+  try{(document.exitFullscreen||document.webkitExitFullscreen||document.mozCancelFullScreen).call(document);}catch(_){}
+}
+function toggleFS(){ isFS?exitFS():enterFS(); }
+function onFSChange(){
+  isFS=!!(document.fullscreenElement||document.webkitFullscreenElement);
+  document.getElementById('fsBtnEl').textContent=isFS?'⊡':'⛶';
+  // Notify main window of fullscreen state
+  sendP('yp_fschange', { isFS: isFS });
+}
+document.addEventListener('fullscreenchange',onFSChange);
+document.addEventListener('webkitfullscreenchange',onFSChange);
+document.addEventListener('keydown',function(e){
+  if(e.key==='F11'){e.preventDefault();toggleFS();}
+  if(e.key==='Escape')document.getElementById('fsProm').classList.remove('show');
+});
+
+function sendP(type,extra){
+  try{
+    var m=Object.assign({type:type},extra||{});
+    var t=window.opener||(window.parent!==window?window.parent:null);
+    if(t)t.postMessage(m,'*');
+  }catch(_){}
+}
+var closedSent = false;
+function sendClose() {
+  if (closedSent) return;
+  closedSent = true;
+  sendP('yp_closed');
+}
+window.addEventListener('beforeunload', sendClose);
+</script>
+</body>
+</html>

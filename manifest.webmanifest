@@ -1,0 +1,20 @@
+{
+  "name": "YouPlay — YouTube Karaoke Player",
+  "short_name": "YouPlay",
+  "description": "เครื่องเล่น YouTube คาราโอเกะสำหรับงานสังสรรค์ รองรับ multi-monitor",
+  "lang": "th",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "landscape",
+  "background_color": "#07070e",
+  "theme_color": "#07070e",
+  "icons": [
+    {
+      "src": "icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
