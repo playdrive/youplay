@@ -146,7 +146,7 @@ function onPlayerStateChange(e) {
     startTick();
   }
   if (e.data === 2) { document.getElementById('ppb').textContent = '▶'; stopTick(); }
-  if (e.data === 0) { document.getElementById('ppb').textContent = '▶'; stopTick(); sendP('yp_next'); }
+  if (e.data === 0) { document.getElementById('ppb').textContent = '▶'; stopTick(); sendP('yp_ended'); }
 }
 
 function startTick() {
