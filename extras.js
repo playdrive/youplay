@@ -61,8 +61,14 @@ function clearLog() {
 
 // ── เพลงคั่นเวลา ──
 var fillId = String(lsGet('yp5_fill', '')), filling = false, fillBag = [];
-function fillList() { var l = fillId && lists.find(function(x){ return x.id === fillId; }); return l && l.items.length ? l : null; }
+// fillId = id ของ playlist ตัวเอง หรือ 'c:' + id ของชุดกลาง
+function fillList() {
+  var c = fillId.slice(0,2) === 'c:', id = c ? fillId.slice(2) : fillId;
+  var l = id && (c ? cenL : lists).find(function(x){ return x.id === id; });
+  return l && l.items.length ? l : null;
+}
 function startFill() {      // สุ่มไม่ซ้ำจนครบทั้งชุด
+  if (fillId.slice(0,2) === 'c:') cenLoad();      // ชุดกลางอาจมีคนแก้ → รอบถัดไปได้เพลงล่าสุด
   var l = fillList(); if (!l) return false;
   fillBag = fillBag.filter(function(id){ return l.items.some(function(p){ return p.id === id; }); });
   if (!fillBag.length) {
@@ -90,9 +96,9 @@ function setFill(id) {
 // ── เอฟเฟกต์ร้องจบ ──
 var fxMode = String(lsGet('yp5_fx', '0')), fx = null, FX_MS = 6000;
 function startFx() {
-  fx = { id:newId(), singer:nowEntry.singer, score:fxMode === '2' ? 80 + Math.floor(Math.random()*21) : 0 };
+  fx = { id:newId(), singer:nowEntry.singer, fire:fxMode === '3', score:fxMode === '2' || fxMode === '3' ? 80 + Math.floor(Math.random()*21) : 0 };
   var hush = applause(effVol(), 6), calm = null, box = el('inlineFx');
-  if (!isPopped) { box.innerHTML = fxHtml(fx, esc); box.hidden = false; calm = confetti(box.querySelector('canvas'), FX_MS); }
+  if (!isPopped) { box.innerHTML = fxHtml(fx, esc); box.hidden = false; calm = fxDraw(fx, box.querySelector('canvas'), FX_MS); }
   var timer = setTimeout(function(){ clearFx(); autoAdvance(); }, FX_MS);
   fx.stop = function(){ clearTimeout(timer); hush(); if (calm) calm(); box.hidden = true; box.innerHTML = ''; };
   sendStrip();
@@ -151,10 +157,11 @@ function runCmds(cmds) {
 // ── เลือก playlist ในช่องตั้งค่า ──
 function renderListSelects() {
   [['fillSel', fillId, 'ไม่เล่น'], ['shareSel', shareId, 'ไม่แสดง']].forEach(function(c) {
-    var s = el(c[0]), h = '<option value="">' + c[2] + '</option>' + lists.map(function(l){
-      return '<option value="' + esc(l.id) + '">' + esc(l.name) + ' (' + l.items.length + ')</option>'; }).join('');
+    function opts(a, pre) { return a.map(function(l){ return '<option value="' + pre + esc(l.id) + '">' + esc(l.name) + ' (' + l.items.length + ')</option>'; }).join(''); }
+    var s = el(c[0]), own = opts(lists, ''), h = '<option value="">' + c[2] + '</option>' + (c[0] === 'fillSel' && cenL.length
+      ? '<optgroup label="Playlist ของฉัน">' + own + '</optgroup><optgroup label="🎶 Playlist กลาง">' + opts(cenL, 'c:') + '</optgroup>' : own);
     if (s.dataset.h !== h) { s.innerHTML = h; s.dataset.h = h; }
-    s.value = lists.some(function(l){ return l.id === c[1]; }) ? c[1] : '';
+    s.value = c[1]; if (s.selectedIndex < 0) s.value = '';
   });
 }
 
@@ -365,13 +372,13 @@ function cenInit() {
     cenDr[id] = { add:cleanItems(x.add), del:Array.isArray(x.del) ? x.del : [], made:!!x.made, drop:!!x.drop };
     if (x.name) cenDr[id].name = String(x.name);
   });
-  cenDraft(); cenLoad();
+  cenDraft(); renderListSelects(); cenLoad();
 }
 function cenTake(d) {
   if (!Array.isArray(d.lists)) return;
   cenV = d.v; cenL = cenClean(d.lists);
   lsSet('yp5_cen', { v:cenV, lists:cenL.map(function(l){ return { id:l.id, name:l.name, items:cenSlim(l.items) }; }) });
-  cenDraft(); if (!el('searchArea').hidden) renderFound();
+  cenDraft(); renderListSelects(); if (!el('searchArea').hidden) renderFound();
 }
 async function cenLoad() {
   if (!canSync() || Date.now() - cenAt < 60000) return;

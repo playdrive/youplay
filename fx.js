@@ -23,6 +23,45 @@ function confetti(cv, ms) {
   raf = requestAnimationFrame(draw);
   return function(){ cancelAnimationFrame(raf); g.clearRect(0,0,W,H); };
 }
+// พลุขึ้นฟ้าแล้วแตกเป็นดวง — คืนฟังก์ชันสำหรับหยุด
+function fireworks(cv, ms) {
+  if (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches) return function(){};
+  var g = cv.getContext('2d'), W, H, u;
+  function fit() { if (W === cv.offsetWidth && H === cv.offsetHeight) return; W = cv.width = cv.offsetWidth; H = cv.height = cv.offsetHeight; u = Math.max(2, Math.min(W,H)/170); }
+  fit();
+  var colors = ['#ff4d6d','#2dd4bf','#fbbf24','#a78bfa','#7dd3fc','#ffffff'], shells = [], sparks = [], raf, t0 = performance.now(), last = t0;
+  for (var i = 0; i*.38 < ms/1000-1.9; i++)      // ลูกสุดท้ายแตกและจางหมดก่อนจบ · สลับซ้ายขวาให้ไม่ทับคะแนนตรงกลาง
+    shells.push({ at:i*.38, x:i%2 ? .66+Math.random()*.26 : .08+Math.random()*.26, y:.15+Math.random()*.35, c:colors[i%6], c2:colors[(i+2)%6] });
+  function burst(s) {
+    var n = 90, R = Math.min(W,H)*(.55+Math.random()*.3);
+    for (var k = 0; k < n; k++) {
+      var a = Math.PI*2*k/n, v = R*(k%3 ? .8+Math.random()*.3 : .4+Math.random()*.2);
+      sparks.push({ x:s.x*W, y:s.y*H, vx:Math.cos(a)*v, vy:Math.sin(a)*v, c:k%3 ? s.c : s.c2, t:0, life:1+Math.random()*.5 });
+    }
+  }
+  function draw(now) {
+    var dt = Math.min(.05, (now-last)/1000), t = (now-t0)/1000; last = now; fit();      // ลากขยายจอระหว่างพลุ → วาดตามขนาดใหม่
+    g.clearRect(0,0,W,H); g.lineCap = 'round'; g.lineWidth = u;
+    shells = shells.filter(function(s) {
+      var p = (t-s.at)/.6; if (p < 0) return true;
+      if (p >= 1) { burst(s); return false; }
+      var x = s.x*W, y = H-(H-s.y*H)*(1-(1-p)*(1-p));
+      g.globalAlpha = .9; g.strokeStyle = '#ffe9b0'; g.beginPath(); g.moveTo(x, y); g.lineTo(x, y+H*.06*(1-p)+u); g.stroke();
+      return true;
+    });
+    sparks = sparks.filter(function(b) {
+      b.t += dt; if (b.t >= b.life) return false;
+      var drag = Math.exp(-2.2*dt); b.vx *= drag; b.vy = b.vy*drag + H*.22*dt; b.x += b.vx*dt; b.y += b.vy*dt;
+      g.globalAlpha = Math.min(1, 1.6*(1-b.t/b.life)); g.strokeStyle = b.c; g.beginPath(); g.moveTo(b.x, b.y); g.lineTo(b.x-b.vx*.09, b.y-b.vy*.09); g.stroke();
+      return true;
+    });
+    g.globalAlpha = 1;
+    if (now-t0 < ms) raf = requestAnimationFrame(draw); else g.clearRect(0,0,W,H);
+  }
+  raf = requestAnimationFrame(draw);
+  return function(){ cancelAnimationFrame(raf); g.clearRect(0,0,W,H); };
+}
+function fxDraw(fx, cv, ms) { return (fx.fire ? fireworks : confetti)(cv, ms); }
 function fxHtml(fx, esc) {
   return '<canvas></canvas><div class="fx-t">👏 ขอบคุณ<b>' + esc(fx.singer) + '</b>'
     + (fx.score ? '<span class="fx-s">' + Number(fx.score) + '</span>คะแนน' : '') + '</div>';

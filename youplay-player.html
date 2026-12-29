@@ -97,7 +97,7 @@ body:not(.mouse,.pin) #stage .s-qr{display:none;}
 
 <!-- YouTube IFrame API — gives us a real player OBJECT with loadVideoById() -->
 <script src="https://www.youtube.com/iframe_api"></script>
-<script src="fx.js?v=2"></script>
+<script src="fx.js?v=3"></script>
 <script>
 var vol=100, isFS=false;
 var player=null;
@@ -266,7 +266,7 @@ function showFx(f){
   if(id===fxNow) return;
   fxNow=id; if(fxStop){ fxStop(); fxStop=null; }
   box.hidden=!f; box.innerHTML='';
-  if(f){ box.innerHTML=fxHtml(f,esc); fxStop=confetti(box.querySelector('canvas'),6000); }
+  if(f){ box.innerHTML=fxHtml(f,esc); fxStop=fxDraw(f,box.querySelector('canvas'),6000); }
 }
 // หน้ารอ (idle) หรือประกาศชื่อพร้อมนับถอยหลัง (gap)
 // เมาส์อยู่บนจอ 2 หรือไม่ → แสดง/ซ่อน QR ระหว่างเพลงเล่น

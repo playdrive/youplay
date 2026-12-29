@@ -522,7 +522,7 @@ input[type=range].vslider::-webkit-slider-thumb{-webkit-appearance:none;width:12
         </label>
         <label class="q-gap">เมื่อร้องจบ
           <select class="btn-sm" id="fxSel" onchange="this.blur();setFx(this.value)">
-            <option value="0">ไม่มีเอฟเฟกต์</option><option value="1">ปรบมือ + พลุ</option><option value="2">ปรบมือ + คะแนนสุ่ม</option>
+            <option value="3">พลุ + คะแนน</option><option value="0">ไม่มีเอฟเฟกต์</option><option value="1">ปรบมือ + พลุ</option><option value="2">ปรบมือ + คะแนนสุ่ม</option>
           </select>
         </label>
         <button class="btn-sm" id="remBtn" onclick="openRemote()"></button>
@@ -729,8 +729,8 @@ input[type=range].vslider::-webkit-slider-thumb{-webkit-appearance:none;width:12
 
 <script src="config.js"></script>
 <script src="qrcode.js"></script>
-<script src="fx.js?v=2"></script>
-<script src="extras.js?v=6"></script>
+<script src="fx.js?v=3"></script>
+<script src="extras.js?v=8"></script>
 <script>
 // ═══════════════════════════════════════════
 // STATE
@@ -1555,7 +1555,7 @@ function stripInfo(){
     list: queue.slice(0,6).map(function(e){ return { singer:e.singer, title:e.item.title }; }),
     total: queue.length,
     qr: reqOn && reqQr ? reqQr : '',                 // จอ 2 แสดงเมื่อ qrPin หรือเมาส์อยู่บนจอ
-    qrPin: qrPin, ann: annText, fx: fx && { id:fx.id, singer:fx.singer, score:fx.score },
+    qrPin: qrPin, ann: annText, fx: fx && { id:fx.id, singer:fx.singer, score:fx.score, fire:fx.fire },
     gap: gap && { id:gap.id, end:gap.end, singer:nowEntry.singer, title:nowItem.title }
   };
 }
