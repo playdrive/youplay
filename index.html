@@ -147,6 +147,8 @@ body{font-family:'Sarabun',sans-serif;background:var(--bg);color:var(--txt);heig
 .sync-row{display:flex;gap:8px;} .sync-row input{flex:1;min-width:0;}
 .sync-code{font-size:22px;font-weight:700;color:var(--g);user-select:all;letter-spacing:1px;overflow-wrap:anywhere;margin:6px 0;}
 .q-dup{color:var(--y);font-size:15px;line-height:1.5;} .dlg p.q-dup{color:var(--y);}
+.auto-own{display:flex;gap:8px;} .auto-own input{flex:1;min-width:0;} .auto-rec{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px;} .auto-rec .btn-sm{color:var(--txt);max-width:100%;overflow:hidden;text-overflow:ellipsis;} .auto-rec .btn-sm.on{border-color:var(--p);}
+.auto-list{margin-top:10px;display:grid;grid-template-columns:1fr 1fr;gap:10px;} .auto-list .btn-sm{color:var(--txt);font-size:17px;min-height:52px;} .auto-list .btn-sm.on{border-color:var(--p);}
 .dlg p.sync-err{color:#ff8fa3;}
 .q-fair{cursor:pointer;min-height:28px;}
 .q-fair input{width:20px;height:20px;margin:0;accent-color:var(--g);cursor:pointer;}
@@ -416,6 +418,7 @@ input[type=range].vslider::-webkit-slider-thumb{-webkit-appearance:none;width:12
     <button class="btn-sm" id="findBtn" onclick="handleInput()">🔍 ค้นหา</button>
   </div>
   <div class="top-acts">
+  <button class="btn-sm" id="autoBtn" onclick="openAuto()" title="สุ่มเพลงจาก YouTube เล่นต่อเนื่อง ไม่ต้องค้นหา">📻 ออโต้เพลย์</button>
   <button class="btn-sm" id="modeBtn" onclick="toggleMode()" title="ค้นและแสดงเฉพาะคลิปที่ชื่อมีคำว่า คาราโอเกะ / karaoke">🎤 คาราโอเกะ</button>
   <button class="btn-sm yt-btn" onclick="openYT()" title="เปิดเว็บ YouTube ในแท็บใหม่"><img src="youtube-logo.svg" alt="เปิดเว็บ YouTube" width="93" height="20"></button>
   <button class="btn-sm" id="scr2PermBtn" onclick="requestMultiScreen()" title="ขอสิทธิ์อ่านข้อมูลหน้าจอทั้งหมด เพื่อให้เปิดจอ 2 ไปที่หน้าจอที่สองได้อัตโนมัติ">🖥 ใช้จอ 2</button>
@@ -669,6 +672,22 @@ input[type=range].vslider::-webkit-slider-thumb{-webkit-appearance:none;width:12
   </form>
 </dialog>
 
+<dialog class="dlg" id="autoDlg">
+  <h3>ออโต้เพลย์</h3>
+  <p>สุ่มเพลงจาก YouTube เล่นต่อเนื่อง มีคนเข้าคิวร้องเมื่อไหร่ คิวได้เล่นก่อน</p>
+  <form onsubmit="event.preventDefault();autoGo()">
+    <label for="autoInp">ระบุนักร้องหรือแนวเพลง</label>
+    <div class="auto-own"><input id="autoInp" maxlength="60" autocomplete="off" placeholder="เช่น คาราบาว หรือ เพลงแจ๊ส"><button class="btn">▶ เล่น</button></div>
+  </form>
+  <div class="auto-rec" id="autoRec" aria-label="คำที่เคยใช้"></div>
+  <h4>หรือเลือกแนว</h4>
+  <div class="auto-list" id="autoList"></div>
+  <div class="dlg-acts">
+    <button type="button" class="btn-sm" id="autoOff" onclick="document.getElementById('autoDlg').close();doStop()">⏹ ปิดออโต้เพลย์</button>
+    <button type="button" class="btn-sm" onclick="document.getElementById('autoDlg').close()">ยกเลิก</button>
+  </div>
+</dialog>
+
 <dialog class="dlg" id="logDlg">
   <h3>เพลงที่ร้องแล้ว</h3>
   <p id="logSum" style="margin:0"></p>
@@ -724,7 +743,7 @@ input[type=range].vslider::-webkit-slider-thumb{-webkit-appearance:none;width:12
 <script src="config.js"></script>
 <script src="qrcode.js"></script>
 <script src="fx.js?v=5"></script>
-<script src="extras.js?v=14"></script>
+<script src="extras.js?v=16"></script>
 <script>
 // ═══════════════════════════════════════════
 // STATE
@@ -878,7 +897,7 @@ window.addEventListener('message', onPopMsg);
 function toggleMode() {
   isKaraoke = !isKaraoke;
   try { localStorage.setItem('yp5_karaoke', isKaraoke ? '1' : '0'); } catch(_) {}
-  renderMode();
+  renderMode(); autoMode();
   toast(isKaraoke ? 'โหมดคาราโอเกะ 🎤' : 'โหมดทั่วไป');
   // กำลังดูผลค้นหาอยู่ → ค้นคำเดิมใหม่ตามโหมดทันที
   if (!document.getElementById('searchArea').hidden && searchRaw) searchSongs(searchRaw);
@@ -1679,6 +1698,7 @@ function hideInline() {
 
 // Fully stop: reset all controller state + hide inline
 function resetPlayerState(msg) {
+  autoOff();
   filling = false; clearFx();
   clearGap();
   clearTimeout(errTimer); errCount = 0;
@@ -1825,6 +1845,7 @@ function showNowBar() {
 }
 // เพลงเริ่มเล่นจริง — ถ้าก่อนหน้านี้จบไปแล้ว (กดเล่นซ้ำ) ต้องอัปเดตคิวและจอ 2 ด้วย
 function markPlaying() {
+  autoCheck();
   if (!finished) return;
   finished = false; renderQueue();
 }
@@ -2113,7 +2134,7 @@ function doNext() { playNext(); }
 // เล่นรายการถัดไป: คิวร้องก่อน แล้วจึง playlist — คืน false ถ้าไม่มีอะไรให้เล่น
 function playNext() {
   if (queue.length) { playEntry(queue[0]); return true; }
-  if (filling && startFill()) return true;
+  if ((filling || autoG) && startFill()) return true;
   var n = nextIdx();
   if (n < 0) return false;
   playIdx(n);
@@ -2140,7 +2161,12 @@ function onPlayError(code) {
   document.getElementById('ppBtn').textContent = '▶';
   setSt('err', msg); toast(msg, 'err');
   clearTimeout(errTimer);
-  if (!nowEntry) errCount++;
+  if (!nowEntry) {
+    errCount++;
+    if (autoG && filling) {                          // ออโต้: ตัดคลิปที่เล่นไม่ได้ทิ้ง เหลือคลิปเดียวแล้วยังเสีย → หยุด
+      if (autoItems.length > 1) { autoDrop(item.id); errCount = 0; } else errCount = 1;
+    }
+  }
   else { turns=turnsBefore(nowEntry); nowEntry.before=null; logDrop(nowEntry); }   // ไม่ได้ร้อง → ไม่นับรอบ
   if (!queue.length && !(nowEntry && fillList()) && errCount >= (filling && fillList() || {items:playlist}).items.length) {      // ลองครบทุกเพลงแล้ว → หยุด ไม่วนต่อ
     errCount = 0; setFinished();
