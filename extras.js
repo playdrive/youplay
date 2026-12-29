@@ -94,7 +94,7 @@ function setFill(id) {
 }
 
 // ── เอฟเฟกต์ร้องจบ ──
-var fxMode = String(lsGet('yp5_fx', '0')), fx = null, FX_MS = 6000;
+var fxMode = String(lsGet('yp5_fx', '3')), fx = null, FX_MS = 6000;
 function startFx() {
   fx = { id:newId(), singer:nowEntry.singer, fire:fxMode === '3', score:fxMode === '2' || fxMode === '3' ? 80 + Math.floor(Math.random()*21) : 0 };
   var hush = applause(effVol(), 6), calm = null, box = el('inlineFx');
@@ -162,6 +162,47 @@ function renderListSelects() {
       ? '<optgroup label="Playlist ของฉัน">' + own + '</optgroup><optgroup label="🎶 Playlist กลาง">' + opts(cenL, 'c:') + '</optgroup>' : own);
     if (s.dataset.h !== h) { s.innerHTML = h; s.dataset.h = h; }
     s.value = c[1]; if (s.selectedIndex < 0) s.value = '';
+  });
+}
+
+// ── หน้าเริ่มต้น ── playlist ที่เปิดอยู่ยังว่าง → เสนอเพลงจากชุดอื่นและชุดกลาง (ไม่ใช้โควตา YouTube)
+var homePick = [], homeKey = '';
+function renderHome(again) {
+  var box = el('queueHint'), show = !playlist.length && !document.querySelector('#queueArea .vcard');
+  box.style.display = show ? '' : 'none';
+  if (!show) { box.innerHTML = ''; homeKey = ''; return; }
+  var src = lists.filter(function(l){ return l.id !== activeId && l.items.length; }).map(function(l){ return { id:l.id, name:l.name, items:l.items }; })
+    .concat(cenL.filter(function(l){ return l.items.length; }).map(function(l){ return { id:l.id, name:l.name, items:l.items, cen:true }; }));
+  var key = activeId + src.map(function(l){ return l.id + l.name + l.items.length; }).join('|');
+  if (key === homeKey && !again) return;            // ชุดเดิม → ไม่สลับเพลงระหว่างที่กำลังดูอยู่
+  homeKey = key;
+  if (!src.length) {
+    box.innerHTML = '<div class="home-none"><span aria-hidden="true">🎤</span>คืนนี้ร้องเพลงอะไรดี<button class="btn-sm">🔍 ค้นหาเพลงแรก</button></div>';
+    box.querySelector('button').onclick = function(){ el('urlInput').focus(); };
+    return;
+  }
+  var seen = {}, pool = [];
+  src.forEach(function(l){ l.items.forEach(function(p){ if (!seen[p.id]) { seen[p.id] = 1; pool.push({ item:p, from:l.name }); } }); });
+  for (var i = 0; i < Math.min(12, pool.length); i++) { var j = i + Math.floor(Math.random()*(pool.length-i)), x = pool[i]; pool[i] = pool[j]; pool[j] = x; }
+  homePick = pool.slice(0,12);
+  box.innerHTML = '<div class="home-head"><h2>เลือกเพลงไปร้องได้เลย</h2>' + (pool.length > 12 ? '<button class="btn-sm">🔀 สุ่มเพลงอื่น</button>' : '') + '</div><div class="home-lists"></div><div class="home-grid"></div>';
+  if (pool.length > 12) box.querySelector('.home-head button').onclick = function(){ renderHome(true); box.querySelector('.home-head button').focus(); };
+  src.forEach(function(l) {
+    var b = document.createElement('button'); b.className = 'btn-sm';
+    b.innerHTML = (l.cen ? '🎶 ' : '📋 ') + esc(l.name) + ' <small>' + l.items.length + ' เพลง</small>';
+    b.title = l.cen ? 'ดูทั้งชุดในแท็บ 🎶 กลาง' : 'เปิด playlist นี้';
+    b.onclick = function(){ if (l.cen) { cenOpen(l.id); showTab('c'); } else { openList(l.id); showTab('pl'); } };
+    box.querySelector('.home-lists').appendChild(b);
+  });
+  homePick.forEach(function(h) {
+    var p = h.item, d = document.createElement('div'); d.className = 'rcard';
+    d.innerHTML = '<div class="vcard-thumb"><img src="' + p.thumb + '" alt="" loading="lazy"></div><div class="vcard-body"><div class="vcard-title" title="' + esc(p.title) + '">' + esc(p.title) + '</div><div class="vcard-meta">' + esc(h.from) + '</div></div>'
+      + '<div class="racts"><button class="btn-sm" style="flex:1">🎤 เข้าคิว</button><button class="btn-sm">+ เพิ่ม</button></div>';
+    var b = d.querySelectorAll('button');
+    b[0].setAttribute('aria-label', 'เข้าคิวร้อง: ' + p.title); b[0].onclick = function(){ askSinger({ item:p }); };
+    b[1].title = 'เพิ่มเข้า "' + plName + '"'; b[1].setAttribute('aria-label', 'เพิ่มเข้า playlist: ' + p.title);
+    b[1].onclick = function(){ if (addToPl(p)) { addQueueCard(p); syncPopOut(); } };
+    box.querySelector('.home-grid').appendChild(d);
   });
 }
 
@@ -372,13 +413,13 @@ function cenInit() {
     cenDr[id] = { add:cleanItems(x.add), del:Array.isArray(x.del) ? x.del : [], made:!!x.made, drop:!!x.drop };
     if (x.name) cenDr[id].name = String(x.name);
   });
-  cenDraft(); renderListSelects(); cenLoad();
+  cenDraft(); renderListSelects(); renderHome(); cenLoad();
 }
 function cenTake(d) {
   if (!Array.isArray(d.lists)) return;
   cenV = d.v; cenL = cenClean(d.lists);
   lsSet('yp5_cen', { v:cenV, lists:cenL.map(function(l){ return { id:l.id, name:l.name, items:cenSlim(l.items) }; }) });
-  cenDraft(); renderListSelects(); if (!el('searchArea').hidden) renderFound();
+  cenDraft(); renderListSelects(); renderHome(); if (!el('searchArea').hidden) renderFound();
 }
 async function cenLoad() {
   if (!canSync() || Date.now() - cenAt < 60000) return;
@@ -560,7 +601,7 @@ function initExtras() {
     cenInit();
   }
   resetSigs(); renderListSelects(); renderRemote();
-  el('fxSel').value = fxMode; if (!el('fxSel').value) el('fxSel').value = fxMode = '0';
+  el('fxSel').value = fxMode; if (!el('fxSel').value) el('fxSel').value = fxMode = '3';
   if (fxMode !== '0') loadApplause();
   var m = /^#sync=([a-z0-9]+)$/i.exec(location.hash);
   if (m) {

@@ -309,11 +309,6 @@ body:has(.qr-mini:not([hidden])) .toasts{margin-bottom:150px;}   /* ข้อค
 .ktag{display:inline-block;background:linear-gradient(135deg,#7c3aed,#db2777);color:#fff;font-size:8px;font-weight:700;padding:1px 4px;border-radius:3px;margin-left:3px;vertical-align:middle;}
 
 /* EMPTY / SPINNER */
-.queue-empty{grid-column:1/-1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:40px 20px;color:var(--txt3);text-align:center;}
-.queue-empty .big{font-size:46px;}
-.queue-empty h3{font-size:14px;color:var(--txt2);font-weight:600;}
-.queue-empty .tip{background:var(--s2);border:1px solid var(--bdr);border-radius:var(--rad2);padding:11px 14px;font-size:11.5px;color:var(--txt2);max-width:380px;text-align:left;line-height:1.9;}
-.queue-empty .tip b{color:var(--g);}
 .spin-wrap{grid-column:1/-1;display:none;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:50px;color:var(--txt2);font-size:13px;}
 .spin-wrap.show{display:flex;}
 .ring{width:36px;height:36px;border:3px solid var(--bdr);border-top-color:var(--r);border-radius:50%;animation:spin .65s linear infinite;}
@@ -386,11 +381,15 @@ input[type=range].vslider::-webkit-slider-thumb{-webkit-appearance:none;width:12
 .player-topbar .ptitle{font-size:16px;}
 .player-topbar button{font-size:15px;padding:6px 12px;}
 .scr2-badge{font-size:14px;}
+.home{grid-column:1/-1;display:flex;flex-direction:column;gap:12px;padding:6px 4px;}
+.home-head{display:flex;align-items:center;gap:10px;flex-wrap:wrap;} .home-head h2{flex:1;font-size:20px;font-weight:700;color:var(--txt);}
+.home-lists{display:flex;gap:8px;flex-wrap:wrap;} .home-lists .btn-sm{color:var(--txt);max-width:100%;overflow:hidden;text-overflow:ellipsis;} .home-lists small{font-size:14px;color:var(--txt2);}
+.home-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:10px;}
+.home-none{display:flex;flex-direction:column;align-items:center;gap:14px;padding:9vh 20px;text-align:center;color:var(--txt2);font-size:18px;} .home-none span{font-size:72px;line-height:1;}
+.home button:focus-visible{outline:2px solid var(--g);outline-offset:1px;}
 .vcard-title{font-size:16px;}
 .vcard-meta{font-size:14px;}
 .ktag{font-size:13px;padding:2px 6px;}
-.queue-empty h3{font-size:19px;}
-.queue-empty .tip{font-size:16px;line-height:2;max-width:680px;white-space:nowrap;}
 .spin-wrap{font-size:16px;}
 .status-bar{font-size:15px;}
 .now-wrap{width:240px;}
@@ -468,16 +467,7 @@ input[type=range].vslider::-webkit-slider-thumb{-webkit-appearance:none;width:12
 
     <!-- QUEUE -->
     <div class="queue-area" id="queueArea">
-      <div class="queue-empty" id="queueHint">
-        <div class="big">🎬</div>
-        <h3>เพิ่มวิดีโอใน Queue</h3>
-        <div class="tip">
-          <b>วิธีที่ 1:</b> พิมพ์ชื่อเพลงด้านบน → กด <b>🔍 ค้นหา</b> → กด <b>+ เพิ่ม</b> ที่เพลงที่ต้องการ<br>
-          <b>วิธีที่ 2:</b> วาง URL ของ YouTube ในช่องเดียวกัน แล้วกด Enter<br>
-          <b>💡 เล่น:</b> คลิกการ์ดหรือรายการใน playlist — player จะแสดงใน main window<br>
-          <b>🖥 จอที่ 2:</b> กด <b>🖥 เปิดจอ 2</b> มุมขวาล่าง แล้วคลิกในหน้านี้อีกครั้งเพื่อขยายเต็มจอ
-        </div>
-      </div>
+      <div class="home" id="queueHint"></div>
       <div class="spin-wrap" id="spinner">
         <div class="ring"></div>
         <span id="spinTxt">กำลังดึงข้อมูล...</span>
@@ -522,7 +512,7 @@ input[type=range].vslider::-webkit-slider-thumb{-webkit-appearance:none;width:12
         </label>
         <label class="q-gap">เมื่อร้องจบ
           <select class="btn-sm" id="fxSel" onchange="this.blur();setFx(this.value)">
-            <option value="3">พลุ + คะแนน</option><option value="0">ไม่มีเอฟเฟกต์</option><option value="1">ปรบมือ + พลุ</option><option value="2">ปรบมือ + คะแนนสุ่ม</option>
+            <option value="0">ไม่มีเอฟเฟกต์</option><option value="3">พลุ + คะแนน</option><option value="1">ปรบมือ + พลุ</option><option value="2">ปรบมือ + คะแนนสุ่ม</option>
           </select>
         </label>
         <button class="btn-sm" id="remBtn" onclick="openRemote()"></button>
@@ -730,7 +720,7 @@ input[type=range].vslider::-webkit-slider-thumb{-webkit-appearance:none;width:12
 <script src="config.js"></script>
 <script src="qrcode.js"></script>
 <script src="fx.js?v=3"></script>
-<script src="extras.js?v=8"></script>
+<script src="extras.js?v=10"></script>
 <script>
 // ═══════════════════════════════════════════
 // STATE
@@ -891,7 +881,7 @@ function toggleMode() {
 }
 function renderMode() {
   var btn = document.getElementById('modeBtn');
-  btn.textContent = isKaraoke ? '✅ คาราโอเกะ ON' : '🎤 คาราโอเกะ';
+  btn.textContent = isKaraoke ? '🎤 คาราโอเกะ ON' : '🎤 คาราโอเกะ';
   btn.classList.toggle('on', isKaraoke);
   btn.setAttribute('aria-pressed', isKaraoke);
   document.getElementById('urlInput').placeholder = isKaraoke
@@ -1176,7 +1166,7 @@ function renderPl() {
   document.getElementById('plCnt').textContent = playlist.length + ' วิดีโอ';
   renderListPicker();
   renderQueue();
-  updateResultBtns();
+  updateResultBtns(); renderHome();
   if (!playlist.length) {
     list.innerHTML = '<div class="pl-empty"><span style="font-size:36px">📋</span><span>ค้นหาเพลงด้านบน<br>แล้วกด <strong>+ เพิ่ม</strong></span></div>';
     return;
@@ -1346,7 +1336,6 @@ function openList(id){
   }
   queueItems=[];
   document.querySelectorAll('#queueArea .vcard').forEach(function(el){ el.remove(); });
-  document.getElementById('queueHint').style.display='';
   playlist.forEach(function(item){ addQueueCard(item); });
   saveState(); renderPl(); syncPopOut();
 }
