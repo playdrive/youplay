@@ -97,8 +97,14 @@ function onYouTubeIframeAPIReady() {
       onStateChange: onPlayerStateChange,
       onError:       onPlayerError,
       onAutoplayBlocked: onBlocked,
+      onApiChange:   function() { noCaptions(player); },
     }
   });
+}
+
+// ปิดคำบรรยายของ YouTube — ไม่ให้บังเนื้อร้อง (เรียกเมื่อเพลงเล่น และเมื่อ YouTube โหลดโมดูลคำบรรยาย)
+function noCaptions(p) {
+  try { p.unloadModule('captions'); } catch(_) {}
 }
 
 function onPlayerReady() {
@@ -127,6 +133,7 @@ function onPlayerStateChange(e) {
   if (e.data === 1 && strip && (strip.gap || strip.idle)) { player.pauseVideo(); return; }
   if (e.data === 1 || e.data === 2) sendP('yp_state', { playing: e.data === 1 });
   if (e.data === 1) {
+    noCaptions(player);
     if (blocked) { blocked = false; hidePrompt(); }
     if (pendingSeek > 0) {
       var t = pendingSeek; pendingSeek = 0;

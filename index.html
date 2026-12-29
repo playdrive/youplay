@@ -1286,12 +1286,17 @@ var inlineReady    = false;
 var inlinePending  = null;
 var pendingSeek    = 0;   // seekTo นี้ทันที่ที่ onStateChange(1) fire ครั้งแรก
 
+// ปิดคำบรรยายของ YouTube — ไม่ให้บังเนื้อร้อง (เรียกเมื่อเพลงเล่น และเมื่อ YouTube โหลดโมดูลคำบรรยาย)
+function noCaptions(p) {
+  try { p.unloadModule('captions'); } catch(_) {}
+}
 function onYouTubeIframeAPIReady() {
   inlinePlayer = new YT.Player('inlineFrame', {
     width:  '100%',
     height: '100%',
     playerVars: { autoplay:0, rel:0, modestbranding:1, playsinline:1, enablejsapi:1 },
     events: {
+      onApiChange: function() { noCaptions(inlinePlayer); },
       onReady: function() {
         inlineReady = true;
         inlinePlayer.setVolume(effVol());
@@ -1308,6 +1313,7 @@ function onYouTubeIframeAPIReady() {
         }
         // YT.PlayerState: 1=playing 2=paused 3=buffering 0=ended
         if (e.data === 1) {
+          noCaptions(inlinePlayer);
           // ถ้ามี pendingSeek ให้ seek ไปตำแหน่งที่ต้องการก่อน
           if (pendingSeek > 0) {
             var t = pendingSeek; pendingSeek = 0;
