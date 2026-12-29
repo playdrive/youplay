@@ -395,7 +395,7 @@ input[type=range].vslider::-webkit-slider-thumb{-webkit-appearance:none;width:12
           <b>วิธีที่ 1:</b> พิมพ์ชื่อเพลงด้านบน → กด <b>🔍 ค้นหา</b> → กด <b>+ เพิ่ม</b> ที่เพลงที่ต้องการ<br>
           <b>วิธีที่ 2:</b> วาง URL ของ YouTube ในช่องเดียวกัน แล้วกด Enter<br>
           <b>💡 เล่น:</b> คลิกการ์ดหรือรายการใน playlist — player จะแสดงใน main window<br>
-          <b>🖥 จอที่ 2:</b> กด <b>🖥 เปิดจอ 2</b> มุมขวาล่าง แล้วกด ⛶ เพื่อขยายเต็มจอ
+          <b>🖥 จอที่ 2:</b> กด <b>🖥 เปิดจอ 2</b> มุมขวาล่าง แล้วคลิกในหน้านี้อีกครั้งเพื่อขยายเต็มจอ
         </div>
       </div>
       <div class="spin-wrap" id="spinner">
@@ -1521,6 +1521,7 @@ async function doPopOut() {
   if (!popWin) { toast('Popup ถูก block — คลิก Allow ใน address bar','err'); return; }
 
   isPopped = true;
+  popReady = popPlaced = fsArmed = false;
   popHasVideo = false; lastPopTime = startAt;
   try { if (inlineReady && inlinePlayer) inlinePlayer.stopVideo(); } catch(_) {}   // กันเสียงซ้อนกับจอ 2
   inlinePending = null;
@@ -1542,13 +1543,15 @@ async function doPopOut() {
       try {
         popWin.moveTo(screen2.left, screen2.top);
         popWin.resizeTo(screen2.width, screen2.height);
-        toast('เปิดจอ 2 แล้ว 🖥 — กด ⛶ มุมขวาล่างเพื่อขยายเต็มจอ','ok');
       } catch(e) {
         toast('ย้ายไปจอที่ 2 ไม่ได้: ' + e.message, 'err');
       }
     } else {
-      toast('เปิดหน้าต่างจอ 2 แล้ว — ลากไปอีกจอ แล้วกด ⛶ มุมขวาล่างเพื่อขยายเต็มจอ','ok');
+      toast('ไม่พบจอที่สอง — ลากหน้าต่างไปอีกจอ แล้วกด ⛶ มุมขวาล่างเพื่อขยายเต็มจอ','ok');
     }
+    // ไม่พบจอที่สอง → ไม่ขยายเอง เพราะจะบังจอหลัก
+    popPlaced = !!screen2;
+    autoFS();
   }
 
   moveToScreen2();
@@ -1562,6 +1565,7 @@ function doPopIn() {
 // จอ 2 ปิดไปแล้ว → เล่นต่อที่จอหลักจากตำแหน่งเดิม
 function screen2Gone() {
   var resumeAt = lastPopTime;
+  popReady = popPlaced = fsArmed = false;
   popWin = null; isPopped = false; popHasVideo = false; lastPopTime = 0;
   updateScreenBtn();
   showFSCtrl(false);
@@ -1573,11 +1577,26 @@ function screen2Gone() {
 function syncPopOut() { sendStrip(); }
 
 // ── Fullscreen control for popup player ──
+var popReady = false, popPlaced = false;   // จอ 2 โหลดเสร็จ / ย้ายไปจอที่สองเสร็จ
+var fsArmed = false;                       // รอคลิกถัดไปเพื่อขยายจอ 2
 var popIsFS = false; // track if popup is in fullscreen
 
 // ไอคอนปุ่มเปลี่ยนตามที่จอ 2 รายงานกลับมา (yp_fschange) เท่านั้น จึงตรงกับสถานะจริงเสมอ
+// เปิดจอ 2 แล้วให้เต็มจอเลย: ลองสั่งทันที ถ้าเบราว์เซอร์ไม่ยอม (คลิกเดียวใช้ได้แค่เปิดหน้าต่าง) → ใช้คลิกถัดไปของผู้ใช้
+function autoFS() {
+  if (popReady && popPlaced && popWin && !popWin.closed && !popIsFS)
+    popWin.postMessage({ type:'yp_fullscreen', go:true, auto:true }, '*');
+}
+document.addEventListener('mousedown', function(e) {
+  if (!fsArmed || e.button) return;
+  // ปุ่มเหล่านี้ต้องใช้สิทธิ์จากคลิกเอง (เปิดแท็บ/เลือกไฟล์/ขอสิทธิ์) หรือสั่งจอ 2 อยู่แล้ว
+  if (e.target.closest('.top-acts, #searchList, #scr2Btn, #fsCtrlBtn')) return;
+  fsArmed = false;
+  if (isPopped && !popIsFS) togglePopFS();
+}, true);
 function togglePopFS() {
   if (!popWin || popWin.closed) return;
+  fsArmed = false;
   if (popIsFS) { popWin.postMessage({ type: 'yp_exitfs' }, '*'); return; }
   // เบราว์เซอร์ให้ขยายเต็มจอได้เฉพาะหน้าต่างที่ผู้ใช้คลิก → ส่งต่อสิทธิ์จากคลิกนี้ไปให้จอ 2
   try {
@@ -1612,12 +1631,14 @@ function onPopMsg(e) {
   }
   // จอ 2 โหลดเสร็จ (เปิดใหม่หรือรีเฟรช) → ส่งสถานะปัจจุบันให้
   if (d.type === 'yp_ready' && isPopped) {
+    if (!popReady) { popReady = true; autoFS(); }
     if (nowItem && !finished && !gap) sendPlay(lastPopTime);
     else { popWin.postMessage({ type:'yp_vol', vol:effVol() }, '*'); sendStrip(); }
   }
   if (d.type === 'yp_gap_end' && gap && d.id === gap.id) playNow(0);
   if (d.type === 'yp_key') handleKey(d);
-  if (d.type === 'yp_fsfail') toast('ขยายจากจอหลักไม่ได้ — คลิกที่จอ 2 แล้วกด F11', 'err');
+  if (d.type === 'yp_fsfail' && d.auto) { fsArmed = isPopped && !popIsFS; if (fsArmed) toast('เปิดจอ 2 แล้ว — คลิกตรงไหนก็ได้ในหน้านี้เพื่อขยายเต็มจอ', 'ok'); }
+  if (d.type === 'yp_fsfail' && !d.auto) toast('ขยายจากจอหลักไม่ได้ — คลิกที่จอ 2 แล้วกด F11', 'err');
   if (d.type === 'yp_blocked' && isPopped) toast('เบราว์เซอร์ยังไม่ให้จอ 2 เล่นเสียง — คลิกที่จอ 2 หนึ่งครั้ง', 'err');
   // จอ 2 เริ่มโหลดเพลงแล้ว
   if (d.type === 'yp_cur' && isPopped && !gap && nowItem && d.id === nowItem.id) {

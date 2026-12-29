@@ -188,7 +188,7 @@ window.addEventListener('message', function(ev) {
   if (d.type === 'yp_stop')       { pending=null; document.title='▶ YouPlay Player'; if(playerReady)player.stopVideo(); stopTick(); }
   if (d.type === 'yp_seek')       { if(playerReady && d.sec != null) player.seekTo(d.sec, true); }
   if (d.type === 'yp_vol')        { applyVol(d.vol); }
-  if (d.type === 'yp_fullscreen') { if(d.go)enterFS(); else sendP('yp_fsfail'); }
+  if (d.type === 'yp_fullscreen') { if(d.go)enterFS(d.auto); else sendP('yp_fsfail'); }
   if (d.type === 'yp_exitfs')    { exitFS(); }
   if (d.type === 'yp_close')     { sendClose(); window.close(); }
 });
@@ -252,11 +252,11 @@ function promptClick(){
   if(playerReady)player.playVideo();
   enterFS();
 }
-function enterFS(){
+function enterFS(auto){       // auto = จอหลักสั่งเองตอนเปิดจอ 2 (Chrome ยอมเฉพาะเมื่อตั้งค่าอนุญาตไว้)
   var el=document.documentElement;
   var req=el.requestFullscreen||el.webkitRequestFullscreen||el.mozRequestFullScreen;
-  if(!req)return;
-  req.call(el).catch(function(){ sendP('yp_fsfail'); });
+  if(!req){ sendP('yp_fsfail',{auto:!!auto}); return; }
+  req.call(el).catch(function(){ sendP('yp_fsfail',{auto:!!auto}); });
 }
 function exitFS(){
   try{(document.exitFullscreen||document.webkitExitFullscreen||document.mozCancelFullScreen).call(document);}catch(_){}
