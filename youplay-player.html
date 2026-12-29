@@ -34,6 +34,15 @@ body{color:#dde8ff;font-family:'Sarabun',sans-serif,'Segoe UI',sans-serif;displa
 #strip.soon #sNext b{color:#fbbf24;}
 
 
+/* QR ขอเพลงระหว่างเพลงเล่น — ขึ้นเมื่อจอหลักกดแสดง (pin) หรือเมาส์อยู่บนจอ 2 · อยู่ข้างวิดีโอ ไม่ทับเนื้อร้อง */
+#qrSide{display:none;position:absolute;top:0;right:0;bottom:0;width:14vw;flex-direction:column;align-items:center;justify-content:flex-end;padding:0 1vw 2.5vh;text-align:center;font-size:clamp(13px,1.35vw,28px);font-weight:600;line-height:1.35;color:#fff;}
+#qrSide img{display:block;width:100%;border-radius:6px;margin-bottom:.8vh;}
+body:is(.mouse,.pin) #playerWrap.qr #qrSide{display:flex;}
+body:is(.mouse,.pin) #playerWrap.qr #ytPlayer{right:auto;width:calc(100% - 14vw)!important;}
+/* แผ่นใสรับเมาส์ตอนเพิ่งเข้าจอ (วิดีโอไม่ส่งเหตุการณ์เมาส์ออกมา) แล้วหายไปทันทีเพื่อให้กดวิดีโอได้ */
+#shield{position:absolute;inset:0;z-index:10;}
+body.mouse #shield{display:none;}
+
 /* หน้ารอ / ประกาศชื่อคนร้อง — แสดงเฉพาะตอนไม่มีวิดีโอเล่น */
 #stage{display:none;position:absolute;inset:0;z-index:20;background:radial-gradient(circle at 50% 35%,#1d1238,#07070e 70%);flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:4vh 6vw;gap:2vh;overflow:hidden;}
 #stage.show{display:flex;}
@@ -43,9 +52,10 @@ body{color:#dde8ff;font-family:'Sarabun',sans-serif,'Segoe UI',sans-serif;displa
 #stage .s-count{font-size:clamp(48px,8vw,150px);font-weight:700;color:#fbbf24;line-height:1.1;font-variant-numeric:tabular-nums;}
 #stage .s-logo{font-size:clamp(36px,6vw,110px);font-weight:700;color:#fff;}
 #stage .s-logo em{color:#ff4d6d;font-style:normal;}
+body:not(.mouse,.pin) #stage .s-qr{display:none;}
 #stage .s-qr{position:absolute;right:2.5vw;bottom:3vh;width:clamp(110px,15vw,300px);font-size:clamp(14px,1.5vw,28px);color:#fff;line-height:1.4;}
 #stage .s-qr img{display:block;width:100%;border-radius:8px;margin-bottom:.6vh;}
-#stage.idleqr{padding-right:21vw;}
+body:is(.mouse,.pin) #stage.idleqr{padding-right:21vw;}
 #stage ol{list-style:none;width:min(1100px,100%);font-size:clamp(20px,2.6vw,48px);text-align:left;}
 #stage li{display:flex;gap:1.5vw;padding:.7vh 0;border-bottom:1px solid #2a2a55;white-space:nowrap;}
 #stage li b{color:#2dd4bf;flex-shrink:0;max-width:45%;overflow:hidden;text-overflow:ellipsis;}
@@ -57,6 +67,8 @@ body{color:#dde8ff;font-family:'Sarabun',sans-serif,'Segoe UI',sans-serif;displa
 <div id="strip" aria-live="polite"><div id="sNow"></div><div id="sNext"></div></div>
 <div id="playerWrap">
   <div id="ytPlayer"></div>
+  <div id="shield"></div>
+  <div id="qrSide"><img id="qrSideImg" alt="">สแกนเพื่อขอเพลง</div>
   <div id="stage"></div>
   <div id="fsProm" onclick="promptClick()">
     <div class="fp-icon">▶</div>
@@ -205,10 +217,17 @@ function showStrip(s){
     : '';
   var stage=!!(strip&&(strip.gap||strip.idle));
   document.getElementById('strip').classList.toggle('show', !stage && !!(now||next));
+  var side=!!(strip&&strip.qr), img=document.getElementById('qrSideImg');
+  if(side && img.getAttribute('src')!==strip.qr) img.src=strip.qr;
+  document.getElementById('playerWrap').classList.toggle('qr', side);
+  document.body.classList.toggle('pin', side && !!strip.qrPin);
   renderStage();
   if(!next) document.getElementById('strip').classList.remove('soon');
 }
 // หน้ารอ (idle) หรือประกาศชื่อพร้อมนับถอยหลัง (gap)
+// เมาส์อยู่บนจอ 2 หรือไม่ → แสดง/ซ่อน QR ระหว่างเพลงเล่น
+['mouseover','mousemove'].forEach(function(t){ document.addEventListener(t,function(){ document.body.classList.add('mouse'); }); });
+document.documentElement.addEventListener('mouseleave',function(){ document.body.classList.remove('mouse'); });
 function qrHtml(){ return '<div class="s-qr"><img alt="" src="'+esc(strip.qr)+'">สแกนเพื่อขอเพลง</div>'; }
 function renderStage(){
   var el=document.getElementById('stage'), g=strip&&strip.gap, h='';

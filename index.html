@@ -112,6 +112,15 @@ body{font-family:'Sarabun',sans-serif;background:var(--bg);color:var(--txt);heig
 .igap{position:absolute;inset:0;background:#07070e;display:flex;align-items:center;justify-content:center;text-align:center;font-size:26px;padding:20px;line-height:1.6;}
 .igap[hidden]{display:none;}
 .igap b{color:var(--g);font-size:36px;}
+.qr-mini{flex-shrink:0;display:flex;align-items:center;gap:12px;padding:10px 12px;border-top:1px solid var(--bdr);background:var(--s1);}
+.qr-mini .qr-zoom{border:0;padding:0;background:none;border-radius:6px;cursor:zoom-in;flex-shrink:0;}
+.qr-mini .btn-sm{margin-top:8px;white-space:normal;text-align:left;}
+.qr-mini .btn-sm[aria-pressed=true]{border-color:var(--g);color:var(--g);}
+.qr-mini[hidden]{display:none;}
+body:has(.qr-mini:not([hidden])) .toasts{margin-bottom:150px;}   /* ข้อความแจ้งเตือนไม่บัง QR */
+.qr-mini button:focus-visible{outline:2px solid var(--g);outline-offset:-2px;}
+.qr-mini img{display:block;width:124px;height:124px;border-radius:6px;}
+.qr-mini b{display:block;font-size:17px;}
 .req-list{flex-shrink:0;max-height:40%;overflow-y:auto;border-bottom:1px solid var(--bdr);background:#1d1238;}
 .req-list[hidden]{display:none;}
 .req-list h4{font-size:15px;padding:8px 12px 0;color:var(--y);}
@@ -458,6 +467,11 @@ input[type=range].vslider::-webkit-slider-thumb{-webkit-appearance:none;width:12
       </div>
     </div>
     </div>
+    <div class="qr-mini" id="qrMini" hidden>
+      <button class="qr-zoom" onclick="openReqDlg()" title="กดเพื่อขยาย QR"><img id="qrMiniImg" alt="ขยาย QR สำหรับขอเพลง"></button>
+      <div><b>สแกนเพื่อขอเพลง</b>
+        <button class="btn-sm" id="qrPinBtn" onclick="this.blur();toggleQrPin()" hidden></button></div>
+    </div>
   </div>
 
 </div>
@@ -560,6 +574,7 @@ var queue       = loadQueue();
 var nowEntry    = null;
 var reqOn       = localStorage.getItem('yp5_req') === '1';       // เปิดรับคำขอจากมือถือ
 var reqAuto     = localStorage.getItem('yp5_reqauto') === '1';   // รับเข้าคิวทันที
+var qrPin       = localStorage.getItem('yp5_qrpin') === '1';     // แสดง QR บนจอ 2 ค้างไว้ (ไม่เช่นนั้นขึ้นเฉพาะเมื่อเมาส์อยู่บนจอ 2)
 var reqs        = [];    // คำขอที่รอกดรับ
 var reqDone     = {};    // id คำขอที่ตัดสินใจแล้ว → true/false
 var reqOutbox   = [];    // ผลที่ยังส่งถึงเซิร์ฟเวอร์ไม่สำเร็จ
@@ -1221,7 +1236,8 @@ function stripInfo(){
     idle: !nowItem || finished,                      // ไม่มีเพลงเล่น → จอ 2 แสดงหน้ารอ
     list: queue.slice(0,6).map(function(e){ return { singer:e.singer, title:e.item.title }; }),
     total: queue.length,
-    qr: reqOn && reqQr ? reqQr : '',                 // จอ 2 แสดง QR ตอนหน้ารอและช่วงพัก
+    qr: reqOn && reqQr ? reqQr : '',                 // จอ 2 แสดงเมื่อ qrPin หรือเมาส์อยู่บนจอ
+    qrPin: qrPin,
     gap: gap && { id:gap.id, end:gap.end, singer:nowEntry.singer, title:nowItem.title }
   };
 }
@@ -1612,6 +1628,7 @@ function showFSCtrl(show) {
   var b = document.getElementById('scr2Btn');
   b.textContent = show ? '✕ ปิดจอ 2' : '🖥 เปิดจอ 2';
   b.title = show ? 'ปิดจอ 2 แล้วเล่นต่อที่จอหลัก' : 'เปิดจอ 2 ไว้ก่อนได้ แม้ยังไม่เริ่มเพลง';
+  renderQrMini();
   if (!show) { popIsFS = false; document.getElementById('fsCtrlBtn').textContent = '⛶'; }
 }
 
@@ -1920,7 +1937,7 @@ function stopReq() {
   reqOn = false; reqQr = ''; reqUrl = ''; reqErr = '';
   try { localStorage.setItem('yp5_req', '0'); } catch(_) {}
   document.getElementById('reqDlg').close();
-  syncReq(); renderReqs(); sendStrip();
+  syncReq(); renderReqs(); renderQrMini(); sendStrip();
   toast('ปิดรับคำขอจากมือถือแล้ว');
 }
 function setReqAuto(on) {
@@ -1928,7 +1945,24 @@ function setReqAuto(on) {
   try { localStorage.setItem('yp5_reqauto', on ? '1' : '0'); } catch(_) {}
   if (on) reqs.slice().forEach(function(r){ answerReq(r, true); });
 }
+// QR เล็กท้ายแผงขวา — เห็นตลอดทั้งแท็บ Playlist และคิวร้อง
+function toggleQrPin() {
+  qrPin = !qrPin;
+  try { localStorage.setItem('yp5_qrpin', qrPin ? '1' : '0'); } catch(_) {}
+  renderQrMini(); sendStrip();
+}
+function renderQrMini() {
+  var p = document.getElementById('qrPinBtn');
+  p.hidden = !isPopped;
+  p.textContent = qrPin ? '🖥 ซ่อน QR บนจอ 2' : '🖥 แสดง QR บนจอ 2';
+  p.title = qrPin ? 'ซ่อนแล้วยังเรียกดูได้โดยเลื่อนเมาส์เข้าจอ 2' : 'แสดง QR บนจอ 2 ค้างไว้';
+  p.setAttribute('aria-pressed', qrPin);
+  var m = document.getElementById('qrMini'), img = document.getElementById('qrMiniImg');
+  m.hidden = !(reqOn && reqQr);
+  if (!m.hidden && img.getAttribute('src') !== reqQr) img.src = reqQr;
+}
 function renderReqDlg() {
+  renderQrMini();
   var b = document.getElementById('reqBody'), h;
   if (reqErr === 'local') h = '<p>มือถือยังเข้าเครื่องนี้ไม่ได้ เพราะเซิร์ฟเวอร์เปิดไว้เฉพาะในเครื่อง</p>'
     + '<p>ปิดเซิร์ฟเวอร์ แล้วเปิดใหม่ใน PowerShell ด้วยคำสั่งนี้ มือถือต้องต่อ WiFi เดียวกัน</p>'
