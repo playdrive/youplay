@@ -105,7 +105,11 @@ async function refresh(){
 // playlist กลาง — ค้นได้โดยไม่ใช้โควตา YouTube
 var central = [];
 if (API) fetch(API+'api/central').then(function(r){ return r.json(); }).then(function(d){
-  central = (d.items||[]).filter(function(v){ return /^[A-Za-z0-9_-]{11}$/.test(v.id); }); renderRec();
+  var seen = {};
+  (d.lists||[]).forEach(function(l){ l.items.forEach(function(v){
+    if (/^[A-Za-z0-9_-]{11}$/.test(v.id) && !seen[v.id]) { seen[v.id] = 1; central.push(v); }
+  }); });
+  renderRec();
 }).catch(function(){});
 // เพลงที่เจ้าของงานเตรียมไว้ — พิมพ์ในช่องค้นหาเพื่อกรองได้ โดยไม่ต้องค้นจาก YouTube
 var rec = [], recV = '';

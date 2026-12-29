@@ -125,14 +125,14 @@ body{font-family:'Sarabun',sans-serif;background:var(--bg);color:var(--txt);heig
 .log-row>div{flex:1;min-width:0;} .log-row small{font-size:13px;font-weight:400;color:var(--txt2);} .log-row .btn-sm{flex-shrink:0;padding:7px 9px;}
 .tab{flex:1 1 auto;white-space:nowrap;} .tabs:has(#tabC:not([hidden])) .tab{font-size:15px;padding-inline:3px;letter-spacing:-.2px;} .tab[hidden]{display:none;}
 .c-head{padding:10px 12px;border-bottom:1px solid var(--bdr);display:flex;flex-direction:column;gap:8px;flex-shrink:0;}
-.c-head p{font-size:15px;color:var(--txt2);}
-.c-head input{width:100%;background:var(--s2);border:1px solid var(--bdr2);border-radius:var(--rad2);color:var(--txt);font-family:inherit;font-size:16px;padding:8px 10px;}
+.c-head #cenQ{width:100%;background:var(--s2);border:1px solid var(--bdr2);border-radius:var(--rad2);color:var(--txt);font-family:inherit;font-size:16px;padding:8px 10px;}
 .c-head .btn-sm{color:var(--txt);overflow:hidden;text-overflow:ellipsis;}
 .c-save{padding:10px 12px;background:var(--s2);border-bottom:1px solid var(--g);flex-shrink:0;} .c-save[hidden],.c-key[hidden]{display:none;}
 .c-save p{font-size:15px;margin-bottom:8px;} .c-save div{display:flex;gap:8px;} .c-save .btn{flex:1;padding-inline:8px;}
 .c-key{align-self:flex-start;background:none;border:none;color:var(--txt2);font-family:inherit;font-size:14px;text-decoration:underline;cursor:pointer;padding:0;}
 .c-item{cursor:default;} .c-item .c-tag{color:var(--g);font-size:14px;} .c-item.del .pl-title{text-decoration:line-through;color:var(--txt2);} .c-item.del .c-tag{color:#ff8fa3;}
-@media(max-height:700px){#cenSum{display:none;} .c-head,.c-save{padding:6px 12px;gap:6px;} .c-save p{margin-bottom:4px;}}
+@media(max-height:700px){.c-head #cenQ{display:none;} .c-head,.c-save{padding:6px 12px;gap:6px;} .c-save p{margin-bottom:4px;}}
+.c-head{flex-shrink:1;min-height:44px;overflow-y:auto;} .c-head>*{flex-shrink:0;} #cenList{min-height:110px;}   /* จอเตี้ย → เลื่อนส่วนหัว ให้รายการเพลงยังเห็น */
 .pl-two{display:flex;flex-direction:column;gap:4px;flex-shrink:0;}
 .cenb.wait{border-color:var(--g);background:rgba(45,212,191,.22);} .cenb.in{opacity:.45;cursor:default;}
 .racts .cenb{width:42px;height:auto;}
@@ -145,6 +145,7 @@ body{font-family:'Sarabun',sans-serif;background:var(--bg);color:var(--txt);heig
 .dlg h4{font-size:17px;margin:20px 0 4px;padding-top:16px;border-top:1px solid var(--bdr);}
 .sync-row{display:flex;gap:8px;} .sync-row input{flex:1;min-width:0;}
 .sync-code{font-size:22px;font-weight:700;color:var(--g);user-select:all;letter-spacing:1px;overflow-wrap:anywhere;margin:6px 0;}
+.q-dup{color:var(--y);font-size:15px;line-height:1.5;} .dlg p.q-dup{color:var(--y);}
 .dlg p.sync-err{color:#ff8fa3;}
 .q-fair{cursor:pointer;min-height:28px;}
 .q-fair input{width:20px;height:20px;margin:0;accent-color:var(--g);cursor:pointer;}
@@ -366,6 +367,11 @@ input[type=range].vslider::-webkit-slider-thumb{-webkit-appearance:none;width:12
 .btn{font-size:16px;padding:10px 18px;}
 .btn.teal{font-size:16px;}
 .btn-sm{font-size:15px;padding:8px 13px;}
+/* สีแดงทึบไว้ให้ปุ่มคุมงานเท่านั้น (เล่น, เรียกคิวถัดไป, เปิดจอ 2) · ค้นหาเป็นปุ่มเรียบ */
+.btn-sm.main{background:linear-gradient(135deg,var(--r),#c9184a);border-color:transparent;color:#fff;font-weight:600;box-shadow:var(--gR);}
+.btn-sm.main:hover{opacity:.88;color:#fff;}
+#findBtn{font-size:16px;font-weight:600;color:var(--txt);border-color:var(--bdr2);padding-inline:18px;}
+#findBtn:focus-visible,#scr2Btn:focus-visible{outline:2px solid var(--g);outline-offset:2px;}
 .howto{font-size:15px;}
 .kb{font-size:14px;}
 .pl-lbl{font-size:13px;}
@@ -406,12 +412,12 @@ input[type=range].vslider::-webkit-slider-thumb{-webkit-appearance:none;width:12
     <input id="urlInput" type="search" aria-label="ค้นหาเพลงจาก playlist และ YouTube หรือวาง URL"
       placeholder="ค้นเพลงจาก playlist และ YouTube หรือวาง URL"
       oninput="liveFind()" onkeydown="if(event.key==='Enter')handleInput()">
-    <button class="btn" onclick="handleInput()">🔍 ค้นหา</button>
+    <button class="btn-sm" id="findBtn" onclick="handleInput()">🔍 ค้นหา</button>
   </div>
   <div class="top-acts">
   <button class="btn-sm" id="modeBtn" onclick="toggleMode()" title="ค้นและแสดงเฉพาะคลิปที่ชื่อมีคำว่า คาราโอเกะ / karaoke">🎤 คาราโอเกะ</button>
   <button class="btn-sm yt-btn" onclick="openYT()" title="เปิดเว็บ YouTube ในแท็บใหม่"><img src="youtube-logo.svg" alt="เปิดเว็บ YouTube" width="93" height="20"></button>
-  <button class="btn-sm" id="scr2PermBtn" onclick="requestMultiScreen()" title="ขอสิทธิ์อ่านข้อมูลหน้าจอทั้งหมด เพื่อให้เปิดจอ 2 ไปที่หน้าจอที่สองได้อัตโนมัติ">🖥 อนุญาตใช้ Multi-Screen</button>
+  <button class="btn-sm" id="scr2PermBtn" onclick="requestMultiScreen()" title="ขอสิทธิ์อ่านข้อมูลหน้าจอทั้งหมด เพื่อให้เปิดจอ 2 ไปที่หน้าจอที่สองได้อัตโนมัติ">🖥 ใช้จอ 2</button>
   <button class="btn-sm" onclick="openData()" title="บันทึก สำรอง และซิงก์ playlist" aria-label="บันทึก สำรอง และซิงก์ playlist">💾</button>
   <button class="btn-sm" onclick="document.getElementById('loadFile').click()" title="เปิดไฟล์ playlist หรือไฟล์สำรอง (เพิ่มเป็นชุดใหม่)">📂</button>
   <input id="loadFile" type="file" accept=".json" style="display:none" onchange="handleLoad(event)">
@@ -424,7 +430,7 @@ input[type=range].vslider::-webkit-slider-thumb{-webkit-appearance:none;width:12
   <span>① พิมพ์ชื่อเพลง → กด <kbd class="kb">🔍 ค้นหา</kbd></span><span class="sep">·</span>
   <span>② กด <kbd class="kb">+ เพิ่ม</kbd> เข้า playlist หรือ <kbd class="kb">🎤</kbd> เข้าคิวร้อง</span><span class="sep">·</span>
   <span>③ คลิกรายการเพื่อเล่น</span><span class="sep">·</span>
-  <span>④ กด <kbd class="kb">🖥 อนุญาตใช้ Multi-Screen</kbd> → กด <kbd class="kb">🖥 เปิดจอ 2</kbd> มุมขวาล่าง</span>
+  <span>④ กด <kbd class="kb">🖥 ใช้จอ 2</kbd> → กด <kbd class="kb">🖥 เปิดจอ 2</kbd> มุมขวาล่าง</span>
   <span class="sep">·</span>
   <span>⌨️ <kbd class="kb">Space</kbd> เล่น/หยุด · <kbd class="kb">← →</kbd> ก่อน/ถัดไป · <kbd class="kb">↑ ↓</kbd> เสียง · <kbd class="kb">M</kbd> ปิดเสียง</span>
   <span class="scr2-badge" id="scr2Badge" style="display:none">🖥 จอที่ 2 พร้อม</span>
@@ -527,14 +533,20 @@ input[type=range].vslider::-webkit-slider-thumb{-webkit-appearance:none;width:12
     </div>
     <div class="pane" id="paneC" role="tabpanel" aria-labelledby="tabC" hidden>
       <div class="c-head">
-        <p id="cenSum" role="status"></p>
-        <input id="cenQ" type="search" autocomplete="off" placeholder="หาเพลงกลาง" aria-label="หาใน playlist กลาง" oninput="renderCen()">
+        <div id="cenNameBox"><select class="pl-select" id="cenSelect" onchange="this.blur();cenOpen(this.value)" aria-label="เลือกชุดเพลงกลาง" title="เลือกชุดเพลงกลาง"></select></div>
+        <div class="pl-acts">
+          <button class="btn-sm" onclick="cenName(true)">＋ ชุดใหม่</button>
+          <button class="btn-sm" id="cenRen" onclick="cenName(false)" title="เปลี่ยนชื่อชุดกลาง" aria-label="เปลี่ยนชื่อชุดกลาง">✏️</button>
+          <button class="btn-sm" id="cenCopy" onclick="cenCopy()" title="คัดลอกทั้งชุดมาเป็น playlist ของฉัน" aria-label="คัดลอกทั้งชุดมาเป็น playlist ของฉัน">📥</button>
+          <button class="btn-sm" id="cenDel" onclick="cenDropList()"></button>
+        </div>
+        <input id="cenQ" type="search" autocomplete="off" placeholder="หาในชุดนี้" aria-label="หาในชุดกลางนี้" oninput="renderCen()">
         <button class="btn-sm" id="cenAll" onclick="cenAddAll()"></button>
         <button class="c-key" id="cenForget" onclick="cenLock()" hidden>เอารหัสออกจากเครื่องนี้</button>
       </div>
       <div class="c-save" id="cenBar" hidden>
         <p id="cenWait" role="status"></p>
-        <div><button class="btn" id="cenSaveBtn" onclick="cenSave()">💾 บันทึก playlist กลาง</button><button class="btn-sm" onclick="cenDrop()">ยกเลิก</button></div>
+        <div><button class="btn" id="cenSaveBtn" onclick="cenSave()">💾 บันทึก playlist กลาง</button><button class="btn-sm" onclick="cenReset()">ยกเลิก</button></div>
       </div>
       <div class="pl-list" id="cenList"></div>
     </div>
@@ -607,7 +619,7 @@ input[type=range].vslider::-webkit-slider-thumb{-webkit-appearance:none;width:12
       <button class="cbtn" id="fsCtrlBtn" onclick="togglePopFS()"
         title="Fullscreen / Restore popup player"
         style="display:none;font-size:14px;width:32px;height:32px;">⛶</button>
-      <button class="btn-sm" id="scr2Btn" onclick="isPopped?doPopIn():doPopOut()">🖥 เปิดจอ 2</button>
+      <button class="btn-sm main" id="scr2Btn" onclick="isPopped?doPopIn():doPopOut()">🖥 เปิดจอ 2</button>
     </div>
   </div>
 </div>
@@ -616,6 +628,7 @@ input[type=range].vslider::-webkit-slider-thumb{-webkit-appearance:none;width:12
   <form method="dialog" onsubmit="saveSinger()">
     <h3 id="singerDlgTitle">เพิ่มเข้าคิวร้อง</h3>
     <p id="singerDlgSong"></p>
+    <p class="q-dup" id="singerDup" role="status" hidden></p>
     <label for="singerInp">ชื่อคนร้อง</label>
     <input id="singerInp" list="singerNames" maxlength="40" required autocomplete="off" pattern=".*\S.*" title="ใส่ชื่อคนร้อง">
     <datalist id="singerNames"></datalist>
@@ -717,7 +730,7 @@ input[type=range].vslider::-webkit-slider-thumb{-webkit-appearance:none;width:12
 <script src="config.js"></script>
 <script src="qrcode.js"></script>
 <script src="fx.js?v=2"></script>
-<script src="extras.js?v=4"></script>
+<script src="extras.js?v=6"></script>
 <script>
 // ═══════════════════════════════════════════
 // STATE
@@ -846,7 +859,7 @@ function updateScreenBtn() {
       permBtn.style.borderColor = screen2 ? 'var(--g2)' : 'var(--y)';
       permBtn.style.color       = screen2 ? 'var(--g2)' : 'var(--y)';
     } else {
-      permBtn.textContent = '🖥 อนุญาตใช้ Multi-Screen';
+      permBtn.textContent = '🖥 ใช้จอ 2';
     }
   }
 }
@@ -1429,6 +1442,13 @@ function setFair(on){
   arrangeQueue(); renderQueue();
   toast(on ? 'เปิดสลับคิวแล้ว — แต่ละคนได้ร้องรอบละ 1 เพลง' : 'ปิดสลับคิวแล้ว — ใครขอก่อนได้ร้องก่อน', 'ok');
 }
+// เพลงนี้มีคนจองหรือกำลังร้องอยู่ไหม → ข้อความเตือน ('' = ไม่ซ้ำ) · เตือนอย่างเดียว ไม่ห้าม
+function queueDup(id){
+  var who=[];
+  if (nowEntry && !finished && nowEntry.item.id===id) who.push(nowEntry.singer+(gap?' (ถึงคิวแล้ว)':' (กำลังร้อง)'));
+  queue.forEach(function(e,i){ if (e.item.id===id) who.push(e.singer+' (คิวที่ '+(i+1)+')'); });
+  return who.length ? 'เพลงซ้ำ: '+who.slice(0,3).join(', ')+(who.length>3?' และอีก '+(who.length-3)+' คน':'')+' เลือกเพลงนี้ไว้แล้ว' : '';
+}
 function addToQueue(e){
   queue.push(e); arrangeQueue(); renderQueue();
   toast('คิวที่ '+(queue.indexOf(e)+1)+': '+e.singer,'ok');
@@ -1462,6 +1482,7 @@ function renderQueue(){
     });
     list.appendChild(div);
   });
+  if (reqs.length) renderReqs();      // คำเตือนเพลงซ้ำตามคิวล่าสุด
   saveQueue(); sendStrip();
 }
 function moveEntry(e,d){
@@ -1499,9 +1520,11 @@ function setFinished(){ finished=true; renderQueue(); }
 function singerNames(){ try{ return JSON.parse(localStorage.getItem('yp5_singers'))||[]; }catch(_){ return []; } }
 function askSinger(target){
   singerTarget=target;
-  var edit=target.entry, inp=document.getElementById('singerInp');
+  var edit=target.entry, inp=document.getElementById('singerInp'), dup=edit ? '' : queueDup(target.item.id);
   document.getElementById('singerDlgTitle').textContent = edit ? 'แก้ชื่อคนร้อง' : 'เพิ่มเข้าคิวร้อง';
-  document.getElementById('singerDlgOk').textContent    = edit ? 'บันทึกชื่อ' : 'เพิ่มเข้าคิว';
+  document.getElementById('singerDlgOk').textContent    = edit ? 'บันทึกชื่อ' : dup ? 'เพิ่มซ้ำ' : 'เพิ่มเข้าคิว';
+  document.getElementById('singerDup').textContent = dup ? '⚠ '+dup : '';
+  document.getElementById('singerDup').hidden = !dup;
   document.getElementById('singerDlgSong').textContent  = (edit||target).item.title;
   document.getElementById('singerNames').innerHTML = singerNames().map(function(n){ return '<option value="'+esc(n)+'">'; }).join('');
   inp.value = edit ? edit.singer : '';
@@ -1971,6 +1994,7 @@ function showFSCtrl(show) {
   document.getElementById('fsCtrlBtn').style.display = show ? '' : 'none';
   var b = document.getElementById('scr2Btn');
   b.textContent = show ? '✕ ปิดจอ 2' : '🖥 เปิดจอ 2';
+  b.classList.toggle('main', !show);      // เด่นเฉพาะตอนที่ยังต้องกดเปิด
   b.title = show ? 'ปิดจอ 2 แล้วเล่นต่อที่จอหลัก' : 'เปิดจอ 2 ไว้ก่อนได้ แม้ยังไม่เริ่มเพลง';
   renderQrMini();
   if (!show) { popIsFS = false; document.getElementById('fsCtrlBtn').textContent = '⛶'; }
@@ -2392,6 +2416,8 @@ function answerReq(r, ok) {
   reqs = reqs.filter(function(x){ return x !== r; });
   reqOutbox.push({ id:r.id, ok:ok });
   if (ok) {
+    var dup = reqAuto && queueDup(r.item.id);
+    if (dup) toast(dup);
     addToQueue({ qid:newId(), singer:r.singer, item:r.item, req:r.id });
   }
   renderReqs(); syncReq();
@@ -2402,8 +2428,8 @@ function renderReqs() {
   box.hidden = !reqs.length;
   box.innerHTML = '<h4>ขอเพลงจากมือถือ (' + reqs.length + ')</h4>';
   reqs.forEach(function(r) {
-    var d = document.createElement('div'); d.className = 'req';
-    d.innerHTML = '<div><div class="q-singer">' + esc(r.singer) + '</div><div class="q-song" title="' + esc(r.item.title) + '">' + esc(r.item.title) + '</div></div>'
+    var d = document.createElement('div'), dup = queueDup(r.item.id); d.className = 'req';
+    d.innerHTML = '<div><div class="q-singer">' + esc(r.singer) + '</div><div class="q-song" title="' + esc(r.item.title) + '">' + esc(r.item.title) + '</div>' + (dup ? '<div class="q-dup">⚠ ' + esc(dup) + '</div>' : '') + '</div>'
       + '<button class="btn">รับ</button><button class="icbtn del" title="ไม่รับ">✕</button>';
     var b = d.querySelectorAll('button');
     b[0].setAttribute('aria-label', 'รับเข้าคิว: ' + r.singer); b[0].onclick = function(){ answerReq(r, true); };

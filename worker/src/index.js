@@ -193,8 +193,8 @@ export class Sync extends DurableObject {
 }
 
 // ── playlist กลาง (มีตัวเดียวทั้งระบบ) ──
-// รหัสแก้ไข:  npx wrangler secret put CENTRAL_KEY · เพิ่ม/ลบทีละเพลง จึงช่วยกันแก้หลายคนได้โดยไม่ทับกัน
-const CENTRAL_MAX = 2000;
+// รหัสแก้ไข:  npx wrangler secret put CENTRAL_KEY · มีได้หลายชุด ส่งมาเป็นรายการแก้ทีละอย่าง (ops) จึงช่วยกันแก้หลายคนได้โดยไม่ทับกัน
+const CENTRAL_MAX = 2000, CENTRAL_LISTS = 50, RE_LIST = /^[a-z0-9]{1,24}$/;
 const sameKey = async (a, b) => {
   const h = async (s) => new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s)));
   const [x, y] = await Promise.all([h(a), h(b)]);
@@ -202,7 +202,13 @@ const sameKey = async (a, b) => {
 };
 export class Central extends DurableObject {
   wrong = [];
-  async load() { const s = await this.ctx.storage.get('s'); return s ? { v: s.v, items: JSON.parse(s.items) } : { v: 0, items: [] }; }
+  async load() {
+    const s = await this.ctx.storage.get('s');
+    if (!s) return { v: 0, lists: [] };
+    if (s.lists) return { v: s.v, lists: JSON.parse(s.lists) };
+    const items = JSON.parse(s.items);                                        // ข้อมูลรุ่นแรกมีชุดเดียว
+    return { v: s.v, lists: items.length ? [{ id: 'main', name: 'เพลงกลาง', items }] : [] };
+  }
   async list(v) {
     const c = await this.load();
     return String(c.v) === v ? { status: 200, v: c.v } : { status: 200, ...c };
@@ -213,17 +219,32 @@ export class Central extends DurableObject {
     if (!this.env.CENTRAL_KEY) return { status: 403, error: 'nokey' };
     if (this.wrong.length >= 10) return { status: 429, error: 'busy' };        // กันไล่เดารหัส
     if (typeof d.key !== 'string' || !(await sameKey(d.key, this.env.CENTRAL_KEY))) { this.wrong.push(now); return { status: 403, error: 'key' }; }
-    const c = await this.load(), del = new Set(Array.isArray(d.del) ? d.del : []), before = c.items.length;
-    let items = c.items.filter((x) => !del.has(x.id));
-    const has = new Set(items.map((x) => x.id)), removed = before - items.length;
-    let added = 0;
-    for (const x of Array.isArray(d.add) ? d.add : []) {
-      if (!x || !RE_VID.test(x.id) || has.has(x.id)) continue;
-      if (items.length >= CENTRAL_MAX) return { status: 409, error: 'full', max: CENTRAL_MAX };
-      has.add(x.id); added++;
-      items.push({ id: x.id, title: text(x.title, 120) || 'YouTube Video', ch: text(x.ch, 60) });
+    const c = await this.load(), was = JSON.stringify(c.lists);
+    let added = 0, removed = 0, total = c.lists.reduce((n, l) => n + l.items.length, 0);
+    for (const o of Array.isArray(d.ops) ? d.ops.slice(0, 500) : []) {
+      if (!o || !RE_LIST.test(o.id)) continue;
+      let l = c.lists.find((x) => x.id === o.id);
+      if (o.t === 'add') {                                                     // ยังไม่มีชุดนี้ → สร้างให้
+        if (!l) {
+          if (c.lists.length >= CENTRAL_LISTS) return { status: 409, error: 'lists' };
+          c.lists.push(l = { id: o.id, name: text(o.name, 40) || 'เพลงกลาง', items: [] });
+        }
+        const has = new Set(l.items.map((x) => x.id));
+        for (const x of Array.isArray(o.items) ? o.items : []) {
+          if (!x || !RE_VID.test(x.id) || has.has(x.id)) continue;
+          if (total >= CENTRAL_MAX) return { status: 409, error: 'full' };
+          has.add(x.id); added++; total++;
+          l.items.push({ id: x.id, title: text(x.title, 120) || 'YouTube Video', ch: text(x.ch, 60) });
+        }
+      } else if (l && o.t === 'del') {
+        const del = new Set(Array.isArray(o.ids) ? o.ids : []), n = l.items.length;
+        l.items = l.items.filter((x) => !del.has(x.id));
+        removed += n - l.items.length; total -= n - l.items.length;
+      } else if (l && o.t === 'name') l.name = text(o.name, 40) || l.name;
+      else if (l && o.t === 'drop') { c.lists = c.lists.filter((x) => x !== l); total -= l.items.length; }
     }
-    if (added || removed) { c.v++; c.items = items; await this.ctx.storage.put('s', { v: c.v, items: JSON.stringify(items) }); }
+    const next = JSON.stringify(c.lists);
+    if (next !== was) { c.v++; await this.ctx.storage.put('s', { v: c.v, lists: next }); }
     return { status: 200, ...c, added, removed };
   }
 }
