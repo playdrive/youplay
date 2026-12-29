@@ -116,7 +116,10 @@ body{font-family:'Sarabun',sans-serif;background:var(--bg);color:var(--txt);heig
 .qr-mini .qr-zoom{border:0;padding:0;background:none;border-radius:6px;cursor:zoom-in;flex-shrink:0;}
 .qr-mini .btn-sm{margin-top:8px;white-space:normal;text-align:left;}
 .qr-mini .btn-sm[aria-pressed=true]{border-color:var(--g);color:var(--g);}
-.qr-mini[hidden]{display:none;}
+.qr-mini[hidden],.qr-off[hidden]{display:none;}
+.qr-off{flex-shrink:0;padding:10px 12px;border-top:1px solid var(--bdr);background:var(--s1);}
+.qr-off .btn-sm{width:100%;min-height:44px;color:var(--txt);}
+body:has(.qr-off:not([hidden])) .toasts{margin-bottom:70px;}
 body:has(.qr-mini:not([hidden])) .toasts{margin-bottom:150px;}   /* ข้อความแจ้งเตือนไม่บัง QR */
 .qr-mini button:focus-visible{outline:2px solid var(--g);outline-offset:-2px;}
 .qr-mini img{display:block;width:124px;height:124px;border-radius:6px;}
@@ -467,6 +470,7 @@ input[type=range].vslider::-webkit-slider-thumb{-webkit-appearance:none;width:12
       </div>
     </div>
     </div>
+    <div class="qr-off" id="qrOff"><button class="btn-sm" id="qrOffBtn" onclick="openReqDlg()">📱 เปิดรับขอเพลงด้วย QR</button></div>
     <div class="qr-mini" id="qrMini" hidden>
       <button class="qr-zoom" onclick="openReqDlg()" title="กดเพื่อขยาย QR"><img id="qrMiniImg" alt="ขยาย QR สำหรับขอเพลง"></button>
       <div><b>สแกนเพื่อขอเพลง</b>
@@ -1966,6 +1970,9 @@ function renderQrMini() {
   p.setAttribute('aria-pressed', qrPin);
   var m = document.getElementById('qrMini'), img = document.getElementById('qrMiniImg');
   m.hidden = !(reqOn && reqQr);
+  // ยังไม่มี QR → แสดงปุ่มแทนที่เดิม
+  document.getElementById('qrOff').hidden = !m.hidden;
+  document.getElementById('qrOffBtn').textContent = !reqOn ? '📱 เปิดรับขอเพลงด้วย QR' : reqErr ? '⚠️ QR ยังใช้ไม่ได้ — กดดูวิธีแก้' : '⏳ กำลังเตรียม QR...';
   if (!m.hidden && img.getAttribute('src') !== reqQr) img.src = reqQr;
 }
 function renderReqDlg() {
@@ -2056,6 +2063,7 @@ function renderReqs() {
   });
 }
 renderReqs();
+renderQrMini();
 if (reqOn) syncReq();
 
 // ═══════════════════════════════════════════
