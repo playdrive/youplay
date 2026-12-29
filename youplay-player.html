@@ -34,11 +34,11 @@ body{color:#dde8ff;font-family:'Sarabun',sans-serif,'Segoe UI',sans-serif;displa
 #strip.soon #sNext b{color:#fbbf24;}
 
 
-/* QR ขอเพลงระหว่างเพลงเล่น — ขึ้นเมื่อจอหลักกดแสดง (pin) หรือเมาส์อยู่บนจอ 2 · อยู่ข้างวิดีโอ ไม่ทับเนื้อร้อง */
-#qrSide{display:none;position:absolute;top:0;right:0;bottom:0;width:14vw;flex-direction:column;align-items:center;justify-content:flex-end;padding:0 1vw 2.5vh;text-align:center;font-size:clamp(13px,1.35vw,28px);font-weight:600;line-height:1.35;color:#fff;}
-#qrSide img{display:block;width:100%;border-radius:6px;margin-bottom:.8vh;}
-body:is(.mouse,.pin) #playerWrap.qr #qrSide{display:flex;}
-body:is(.mouse,.pin) #playerWrap.qr #ytPlayer{right:auto;width:calc(100% - 14vw)!important;}
+/* QR ขอเพลงระหว่างเพลงเล่น — ขึ้นเมื่อจอหลักกดแสดง (pin) หรือเมาส์อยู่บนจอ 2
+   ลอยมุมขวาบน เพราะเนื้อร้องมักอยู่ด้านล่าง · คลิกทะลุไปที่วิดีโอได้ */
+#qrSide{display:none;position:absolute;top:2.5vh;right:1.5vw;z-index:15;width:12vw;padding-bottom:.5vw;border-radius:8px;background:#fff;color:#111;text-align:center;font-size:clamp(12px,1.25vw,26px);font-weight:700;line-height:1.3;pointer-events:none;}
+#qrSide img{display:block;width:100%;border-radius:8px;}
+body:is(.mouse,.pin) #playerWrap.qr #qrSide{display:block;}
 /* แผ่นใสรับเมาส์ตอนเพิ่งเข้าจอ (วิดีโอไม่ส่งเหตุการณ์เมาส์ออกมา) แล้วหายไปทันทีเพื่อให้กดวิดีโอได้ */
 #shield{position:absolute;inset:0;z-index:10;}
 body.mouse #shield{display:none;}
