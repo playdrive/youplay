@@ -113,7 +113,9 @@ body{font-family:'Sarabun',sans-serif;background:var(--bg);color:var(--txt);heig
 .q-gap select{max-width:165px;}
 .q-set summary{cursor:pointer;font-size:15px;color:var(--txt2);padding:4px 0;}
 .q-set summary:focus-visible{outline:2px solid var(--g);}
-.q-set[open]{max-height:max(90px,calc(100vh - 520px));overflow-y:auto;}
+.q-head:has(.q-set[open]){flex-shrink:1;min-height:0;overflow-y:auto;}   /* จอเตี้ย → เลื่อนดูตั้งค่าได้ ไม่ล้นไปใต้ QR */
+.q-head>*{flex-shrink:0;}
+#qList{min-height:70px;}
 .q-set>*+*{margin-top:8px;}
 .q-set .btn-sm:not(select){width:100%;}
 .q-acts .btn-sm{padding-inline:10px;}
