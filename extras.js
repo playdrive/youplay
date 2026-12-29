@@ -95,16 +95,17 @@ function setFill(id) {
 
 // ── เอฟเฟกต์ร้องจบ ──
 var fxMode = String(lsGet('yp5_fx', '3')), fx = null, FX_MS = 6000;
+function fxClap() { return fxMode === '1' || fxMode === '2'; }      // พลุ + คะแนน ไม่มีเสียงปรบมือ
 function startFx() {
   fx = { id:newId(), singer:nowEntry.singer, fire:fxMode === '3', score:fxMode === '2' || fxMode === '3' ? 80 + Math.floor(Math.random()*21) : 0 };
-  var hush = applause(effVol(), 6), calm = null, box = el('inlineFx');
+  var hush = fxClap() ? applause(effVol(), 6) : function(){}, calm = null, box = el('inlineFx');
   if (!isPopped) { box.innerHTML = fxHtml(fx, esc); box.hidden = false; calm = fxDraw(fx, box.querySelector('canvas'), FX_MS); }
   var timer = setTimeout(function(){ clearFx(); autoAdvance(); }, FX_MS);
   fx.stop = function(){ clearTimeout(timer); hush(); if (calm) calm(); box.hidden = true; box.innerHTML = ''; };
   sendStrip();
 }
 function clearFx() { if (!fx) return; var f = fx; fx = null; f.stop(); sendStrip(); }
-function setFx(v) { fxMode = v; lsSet('yp5_fx', v); if (v !== '0') loadApplause(); }
+function setFx(v) { fxMode = v; lsSet('yp5_fx', v); if (fxClap()) loadApplause(); }
 
 // ── ประกาศบนจอ 2 ──
 var annText = '';
@@ -602,7 +603,7 @@ function initExtras() {
   }
   resetSigs(); renderListSelects(); renderRemote();
   el('fxSel').value = fxMode; if (!el('fxSel').value) el('fxSel').value = fxMode = '3';
-  if (fxMode !== '0') loadApplause();
+  if (fxClap()) loadApplause();
   var m = /^#sync=([a-z0-9]+)$/i.exec(location.hash);
   if (m) {
     history.replaceState(null, '', location.pathname + location.search);

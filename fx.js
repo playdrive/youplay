@@ -63,7 +63,7 @@ function fireworks(cv, ms) {
 }
 function fxDraw(fx, cv, ms) { return (fx.fire ? fireworks : confetti)(cv, ms); }
 function fxHtml(fx, esc) {
-  return '<canvas></canvas><div class="fx-t">👏 ขอบคุณ<b>' + esc(fx.singer) + '</b>'
+  return '<canvas></canvas><div class="fx-t">' + (fx.fire ? '🎆' : '👏') + ' ขอบคุณ<b>' + esc(fx.singer) + '</b>'
     + (fx.score ? '<span class="fx-s">' + Number(fx.score) + '</span>คะแนน' : '') + '</div>';
 }
 // เสียงปรบมือจริง (applause.mp3: "cheering and clapping crowd 1" โดย AlaskaRobotics, CC0, freesound.org/s/221568)
