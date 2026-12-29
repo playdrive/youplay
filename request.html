@@ -45,6 +45,7 @@ button:disabled{background:#2a2a55;color:#a9b6dd;cursor:default;}
     <label class="chk"><input type="checkbox" id="kara" checked>เฉพาะคลิปคาราโอเกะ</label>
   </form>
   <div id="found" aria-live="polite"></div>
+  <section id="recBox" hidden><h2>เพลงแนะนำ</h2><p class="muted" id="recHint"></p><div id="rec"></div></section>
   <section id="mineBox" hidden><h2>เพลงที่ฉันขอ</h2><div id="mine"></div></section>
   <section><h2>คิวตอนนี้</h2><div id="queue"></div></section>
 </main>
@@ -86,19 +87,38 @@ function render(d){
   $('queue').innerHTML = (d.now ? '<div class="line">กำลังร้อง: <b>'+esc(d.now.singer)+'</b><br>'+esc(d.now.title)+'</div>' : '')
     + d.queue.map(function(e,i){ return '<div class="line">'+(i+1)+'. <b>'+esc(e.singer)+'</b><br>'+esc(e.title)+'</div>'; }).join('')
     || '<p class="muted">ยังไม่มีคิว ขอเป็นคนแรกได้เลย</p>';
-  document.querySelectorAll('#found button[data-id]').forEach(btnState);
+  document.querySelectorAll('button[data-id]').forEach(btnState);
 }
 function btnState(b){ b.disabled = !!asked[b.dataset.id]; b.textContent = b.disabled ? 'ขอแล้ว' : 'ขอเพลง'; }
 async function refresh(){
   var d;
   try {
-    var r = await fetch(API+'api/request?room='+encodeURIComponent(room)+'&me='+me);
+    var r = await fetch(API+'api/request?room='+encodeURIComponent(room)+'&me='+me+'&v='+encodeURIComponent(recV));
     d = await r.json();
   } catch(_) { say('เชื่อมต่อไม่ได้ กำลังลองใหม่', 'err', true); return; }
   $('main').hidden = !d.open;
   if (!d.open) { say('ตอนนี้ยังไม่เปิดรับคำขอเพลง หน้านี้จะเปิดให้เองเมื่อพร้อม', '', true); return; }
   if (pinned) say('');
+  if (d.songs) { rec = d.songs; recV = d.songsV; renderRec(); }
   render(d);
+}
+// เพลงที่เจ้าของงานเตรียมไว้ — พิมพ์ในช่องค้นหาเพื่อกรองได้ โดยไม่ต้องค้นจาก YouTube
+var rec = [], recV = '';
+function renderRec(){
+  var w = $('q').value.trim().toLowerCase().split(/\s+/).filter(Boolean);
+  var hit = rec.filter(function(v){ var t = (v.title+' '+v.ch).toLowerCase(); return w.every(function(x){ return t.indexOf(x)>=0; }); });
+  $('recBox').hidden = !rec.length;
+  $('recHint').textContent = hit.length ? '' : 'ไม่มีในรายการแนะนำ กดค้นหาเพื่อหาจาก YouTube';
+  $('rec').innerHTML = '';
+  hit.forEach(function(v){ $('rec').appendChild(songRow(v)); });
+}
+$('q').addEventListener('input', renderRec);
+function songRow(v){
+  var d = document.createElement('div'); d.className = 'song';
+  d.innerHTML = '<img alt="" loading="lazy" src="https://i.ytimg.com/vi/'+encodeURIComponent(v.id)+'/mqdefault.jpg"><div><span class="t">'+esc(v.title)+'</span><span class="muted">'+esc(v.len)+'</span></div><button data-id="'+esc(v.id)+'"></button>';
+  var b = d.querySelector('button'); btnState(b); b.setAttribute('aria-label','ขอเพลง '+v.title);
+  b.onclick = function(){ ask(v, b); };
+  return d;
 }
 var seq = 0;
 $('form').onsubmit = async function(e){
@@ -118,13 +138,7 @@ $('form').onsubmit = async function(e){
   if (!err && !items.length) err = only ? 'ไม่พบคลิปคาราโอเกะ ลองคำอื่น หรือเอาเครื่องหมาย "เฉพาะคลิปคาราโอเกะ" ออก' : 'ไม่พบเพลงนี้ ลองใส่ชื่อศิลปินด้วย';
   if (err) { $('found').innerHTML = '<p class="muted" style="padding:16px 0">'+err+'</p>'; return; }
   $('found').innerHTML = '';
-  items.forEach(function(v){
-    var d = document.createElement('div'); d.className = 'song';
-    d.innerHTML = '<img alt="" loading="lazy" src="https://i.ytimg.com/vi/'+encodeURIComponent(v.id)+'/mqdefault.jpg"><div><span class="t">'+esc(v.title)+'</span><span class="muted">'+esc(v.len)+'</span></div><button data-id="'+esc(v.id)+'"></button>';
-    var b = d.querySelector('button'); btnState(b); b.setAttribute('aria-label','ขอเพลง '+v.title);
-    b.onclick = function(){ ask(v, b); };
-    $('found').appendChild(d);
-  });
+  items.forEach(function(v){ $('found').appendChild(songRow(v)); });
 };
 var ERR = {
   many:'ขอได้ครั้งละ 3 เพลง รอให้คนคุมเพลงรับก่อนแล้วค่อยขอเพิ่ม', full:'คำขอเต็มแล้ว รอสักครู่แล้วลองใหม่',

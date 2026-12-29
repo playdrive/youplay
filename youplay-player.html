@@ -40,7 +40,22 @@ body{color:#dde8ff;font-family:'Sarabun',sans-serif,'Segoe UI',sans-serif;displa
    ลอยมุมขวาบน เพราะเนื้อร้องมักอยู่ด้านล่าง · คลิกทะลุไปที่วิดีโอได้ */
 #qrSide{display:none;position:absolute;top:2.5vh;right:1.5vw;z-index:15;width:12vw;padding-bottom:.5vw;border-radius:8px;background:#fff;color:#111;text-align:center;font-size:clamp(12px,1.25vw,26px);font-weight:700;line-height:1.3;pointer-events:none;}
 #qrSide img{display:block;width:100%;border-radius:8px;}
-#strip.show~#playerWrap #qrSide{top:calc(var(--strip-fs)*1.4 + 2vw + 1vh);}   /* อยู่ใต้แถบ */
+body{--strip-h:0px;--ann-h:0px;--ann-fs:clamp(22px,2.8vw,56px);}
+body:has(#strip.show){--strip-h:calc(var(--strip-fs)*1.4 + 2vw);}
+body.ann{--ann-h:calc(var(--ann-fs)*1.5);}
+body:is(:has(#strip.show),.ann) #qrSide{top:calc(var(--strip-h) + var(--ann-h) + 1.5vh);}   /* อยู่ใต้แถบ */
+/* ประกาศจากจอหลัก — ข้อความวิ่ง */
+#ann{display:none;position:absolute;top:var(--strip-h);left:0;right:0;height:var(--ann-h);z-index:25;overflow:hidden;pointer-events:none;background:rgba(180,83,9,.9);color:#fff;font-size:var(--ann-fs);font-weight:700;line-height:1.5;white-space:nowrap;}
+body.ann #ann{display:block;}
+#ann span{display:inline-block;padding-left:100vw;animation:run 15s linear infinite;}
+@keyframes run{to{transform:translateX(-100%);}}
+@media (prefers-reduced-motion:reduce){#ann{text-align:center;} #ann span{padding:0;animation:none;}}
+/* เอฟเฟกต์ร้องจบ */
+#fx{position:absolute;inset:0;z-index:22;background:radial-gradient(circle at 50% 40%,#3b1560,#07070e 75%);display:flex;align-items:center;justify-content:center;text-align:center;color:#fff;font-size:clamp(24px,4vw,76px);line-height:1.35;}
+#fx[hidden]{display:none;}
+#fx canvas{position:absolute;inset:0;width:100%;height:100%;}
+#fx b{display:block;font-size:2em;color:#2dd4bf;overflow-wrap:anywhere;}
+#fx .fx-s{display:block;font-size:3.2em;font-weight:700;color:#fbbf24;line-height:1.1;}
 body:is(.mouse,.pin) #playerWrap.qr #qrSide{display:block;}
 /* แผ่นใสรับเมาส์ตอนเพิ่งเข้าจอ (วิดีโอไม่ส่งเหตุการณ์เมาส์ออกมา) แล้วหายไปทันทีเพื่อให้กดวิดีโอได้ */
 #shield{position:absolute;inset:0;z-index:10;}
@@ -67,11 +82,13 @@ body:not(.mouse,.pin) #stage .s-qr{display:none;}
 <body>
 
 <div id="strip" aria-live="polite"><div id="sNow"></div><div id="sNext"></div></div>
+<div id="ann" role="status"></div>
 <div id="playerWrap">
   <div id="ytPlayer"></div>
   <div id="shield"></div>
   <div id="qrSide"><img id="qrSideImg" alt="">สแกนเพื่อขอเพลง</div>
   <div id="stage"></div>
+  <div id="fx" hidden></div>
   <div id="fsProm" onclick="promptClick()">
     <div class="fp-icon">▶</div>
     <div class="fp-title">คลิกที่นี่เพื่อเริ่มเล่นเพลง</div>
@@ -80,6 +97,7 @@ body:not(.mouse,.pin) #stage .s-qr{display:none;}
 
 <!-- YouTube IFrame API — gives us a real player OBJECT with loadVideoById() -->
 <script src="https://www.youtube.com/iframe_api"></script>
+<script src="fx.js?v=1"></script>
 <script>
 var vol=100, isFS=false;
 var player=null;
@@ -230,8 +248,25 @@ function showStrip(s){
   if(side && img.getAttribute('src')!==strip.qr) img.src=strip.qr;
   document.getElementById('playerWrap').classList.toggle('qr', side);
   document.body.classList.toggle('pin', side && !!strip.qrPin);
+  showAnn(strip&&strip.ann||''); showFx(strip&&strip.fx);
   renderStage();
   if(!next) document.getElementById('strip').classList.remove('soon');
+}
+var annNow='', fxNow='', fxStop=null;
+function showAnn(t){
+  if(t===annNow) return;                          // ข้อความเดิม → ไม่เริ่มวิ่งใหม่
+  annNow=t; document.body.classList.toggle('ann',!!t);
+  var a=document.getElementById('ann'); a.innerHTML=t?'<span></span>':'';
+  if(!t) return;
+  var s=a.firstChild; s.textContent=t;
+  s.style.animationDuration=Math.max(8, s.offsetWidth/(innerWidth*.13))+'s';     // ความเร็วเท่ากันทุกความยาว
+}
+function showFx(f){
+  var id=f?f.id:'', box=document.getElementById('fx');
+  if(id===fxNow) return;
+  fxNow=id; if(fxStop){ fxStop(); fxStop=null; }
+  box.hidden=!f; box.innerHTML='';
+  if(f){ box.innerHTML=fxHtml(f,esc); fxStop=confetti(box.querySelector('canvas'),6000); }
 }
 // หน้ารอ (idle) หรือประกาศชื่อพร้อมนับถอยหลัง (gap)
 // เมาส์อยู่บนจอ 2 หรือไม่ → แสดง/ซ่อน QR ระหว่างเพลงเล่น

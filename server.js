@@ -131,6 +131,7 @@ async function handleSearch(req, res) {
 //   จอหลัก  POST /api/room     { room, key, open, now, queue, handled } → คำขอที่รออยู่ (เรียกทุก 3 วินาที)
 //   มือถือ   GET  /api/request  ?room=&me=   → สถานะห้อง + เพลงที่ตัวเองขอ
 //   มือถือ   POST /api/request  { room, me, singer, id, title, ch }
+//   รีโมต   POST /api/remote   { room, rk, c, v } → สถานะเครื่องเล่น (rk อยู่ใน QR รีโมตเท่านั้น)
 // จอหลักสร้าง room/key เอง (QR มีแค่ room) · เซิร์ฟเวอร์รีสตาร์ตแล้วห้องกลับมาเองเมื่อจอหลักเรียกครั้งถัดไป
 // ═══════════════════════════════════════════════════════════
 const ROOM_IDLE  = 150 * 1000;          // จอหลักเงียบเกินนี้ = ปิดรับ (เผื่อแท็บถูกเบราว์เซอร์หน่วงเวลา)
@@ -139,6 +140,31 @@ const ROOMS_MAX  = 200, WAIT_MAX = 50, MINE_MAX = 3, KEEP_MAX = 300;
 const rooms      = new Map();           // room → { key, seen, open, now, queue, reqs }
 const RE_ROOM = /^[a-z0-9]{10}$/, RE_HEX = /^[a-f0-9]{32}$/, RE_VID = /^[A-Za-z0-9_-]{11}$/;
 const text = (v, n) => (typeof v === 'string' ? v : '').replace(/[\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069]/g, ' ').trim().slice(0, n);
+// เพลงแนะนำ + รีโมต (ใช้ร่วมกันทุกเส้นทางของห้อง)
+const CMDS = new Set(['toggle', 'next', 'vol', 'mute']), CMD_TTL = 15000, SONGS_MAX = 200;
+function hostExtras(m, d, now) {
+  if (typeof d.songsV === 'string') {
+    if (!d.songsV) { m.songsV = ''; m.songs = []; }
+    else if (Array.isArray(d.songs)) {
+      m.songsV = text(d.songsV, 40);
+      m.songs = d.songs.slice(0, SONGS_MAX).filter((x) => x && RE_VID.test(x.id)).map((x) => ({ id: x.id, title: text(x.title, 200), ch: text(x.ch, 100) }));
+    }
+  }
+  m.rk = RE_HEX.test(d.rk) ? d.rk : '';
+  const s = d.rs && typeof d.rs === 'object' ? d.rs : {};
+  m.rs = { playing: s.playing === true, gap: s.gap === true, vol: Math.min(100, Math.max(0, Math.round(Number(s.vol)) || 0)), title: text(s.title, 200) };
+  const cmds = m.rk ? (m.cmds || []).filter((x) => now - x.at < CMD_TTL).map(({ c, v }) => ({ c, v })) : [];
+  m.cmds = [];
+  return { songsV: m.songsV || '', cmds };
+}
+function remote(m, d) {
+  if (!m || !m.rk || m.rk !== d.rk || Date.now() - m.seen > ROOM_IDLE) return { on: false };
+  if (CMDS.has(d.c)) {
+    m.cmds = (m.cmds || []).filter((x) => d.c !== 'vol' || x.c !== 'vol').slice(-9);
+    m.cmds.push({ c: d.c, v: Math.min(100, Math.max(0, Math.round(Number(d.v)) || 0)), at: Date.now() });
+  }
+  return { on: true, now: m.now, queue: m.queue, ...m.rs };
+}
 const isOpen = (m) => !!m && m.open && Date.now() - m.seen < ROOM_IDLE;
 
 function sendJson(res, code, obj) {
@@ -201,7 +227,7 @@ async function handleRoom(req, res) {
     const q = h && m.reqs.find((x) => x.id === h.id);
     if (q) q.st = h.ok ? 'ok' : 'no';
   }
-  sendJson(res, 200, { lan: await lanUrl(),
+  sendJson(res, 200, { lan: await lanUrl(), ...hostExtras(m, d, now),
     requests: m.reqs.filter((x) => x.st === 'wait').map((x) => ({ id: x.id, singer: x.singer, vid: x.vid, title: x.title, ch: x.ch })) });
 }
 
@@ -209,7 +235,8 @@ async function handleRequest(req, res) {
   if (req.method === 'GET') {
     const p = new URL(req.url, 'http://x').searchParams, m = rooms.get(p.get('room')), me = p.get('me');
     if (!isOpen(m)) return sendJson(res, 200, { open: false });
-    return sendJson(res, 200, { open: true, now: m.now, queue: m.queue,
+    const songsV = m.songsV || '';
+    return sendJson(res, 200, { open: true, now: m.now, queue: m.queue, songsV, ...((p.get('v') || '') !== songsV ? { songs: m.songs || [] } : {}),
       mine: m.reqs.filter((x) => x.me === me).slice(-20).map((x) => ({ id: x.id, vid: x.vid, title: x.title, st: x.st })) });
   }
   let d; try { d = await readJson(req); } catch (_) { return sendJson(res, 400, { error: 'bad' }); }
@@ -239,6 +266,12 @@ async function handleRequest(req, res) {
   sendJson(res, 200, { ok: true });
 }
 
+async function handleRemote(req, res) {
+  let d; try { d = await readJson(req); } catch (_) { return sendJson(res, 400, { error: 'bad' }); }
+  if (!RE_ROOM.test(d.room) || !RE_HEX.test(d.rk)) return sendJson(res, 400, { error: 'bad' });
+  sendJson(res, 200, remote(rooms.get(d.room), d));
+}
+
 const server = http.createServer((req, res) => {
   let urlPath;
   try { urlPath = decodeURIComponent(req.url.split('?')[0]); }
@@ -253,6 +286,8 @@ const server = http.createServer((req, res) => {
   if (urlPath === '/api/search') return handleSearch(req, res);
   if (urlPath === '/api/room' && req.method === 'POST') return handleRoom(req, res);
   if (urlPath === '/api/request' && (req.method === 'POST' || req.method === 'GET')) return handleRequest(req, res);
+
+  if (urlPath === '/api/remote' && req.method === 'POST') return handleRemote(req, res);
 
   if (urlPath === '/' || urlPath === '') urlPath = '/index.html';
 

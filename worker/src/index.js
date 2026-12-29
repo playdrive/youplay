@@ -1,6 +1,7 @@
 // ═══════════════════════════════════════════════════════════
 // YouPlay API สำหรับ Cloudflare Workers — ทำงานเหมือน /api/ ใน server.js
-//   GET  /api/search?q=   POST /api/room   GET|POST /api/request
+//   GET  /api/search?q=   POST /api/room   GET|POST /api/request   POST /api/remote
+//   POST /api/sync  (ซิงก์ playlist ข้ามเครื่อง — มีเฉพาะที่นี่)
 // แก้กติกาที่นี่แล้วต้องแก้ใน server.js ด้วย (และกลับกัน)
 // ใส่ YouTube API key (ไม่บังคับ):  npx wrangler secret put YOUTUBE_API_KEY
 // ═══════════════════════════════════════════════════════════
@@ -74,6 +75,32 @@ export class Search extends DurableObject {
   }
 }
 
+// เพลงแนะนำ + รีโมต (ใช้ร่วมกันทุกเส้นทางของห้อง)
+const CMDS = new Set(['toggle', 'next', 'vol', 'mute']), CMD_TTL = 15000, SONGS_MAX = 200;
+function hostExtras(m, d, now) {
+  if (typeof d.songsV === 'string') {
+    if (!d.songsV) { m.songsV = ''; m.songs = []; }
+    else if (Array.isArray(d.songs)) {
+      m.songsV = text(d.songsV, 40);
+      m.songs = d.songs.slice(0, SONGS_MAX).filter((x) => x && RE_VID.test(x.id)).map((x) => ({ id: x.id, title: text(x.title, 200), ch: text(x.ch, 100) }));
+    }
+  }
+  m.rk = RE_HEX.test(d.rk) ? d.rk : '';
+  const s = d.rs && typeof d.rs === 'object' ? d.rs : {};
+  m.rs = { playing: s.playing === true, gap: s.gap === true, vol: Math.min(100, Math.max(0, Math.round(Number(s.vol)) || 0)), title: text(s.title, 200) };
+  const cmds = m.rk ? (m.cmds || []).filter((x) => now - x.at < CMD_TTL).map(({ c, v }) => ({ c, v })) : [];
+  m.cmds = [];
+  return { songsV: m.songsV || '', cmds };
+}
+function remote(m, d) {
+  if (!m || !m.rk || m.rk !== d.rk || Date.now() - m.seen > ROOM_IDLE) return { on: false };
+  if (CMDS.has(d.c)) {
+    m.cmds = (m.cmds || []).filter((x) => d.c !== 'vol' || x.c !== 'vol').slice(-9);
+    m.cmds.push({ c: d.c, v: Math.min(100, Math.max(0, Math.round(Number(d.v)) || 0)), at: Date.now() });
+  }
+  return { on: true, now: m.now, queue: m.queue, ...m.rs };
+}
+
 // ── ห้องขอเพลง (1 ห้อง = 1 ตัว) · คำขอเก็บลง storage, คิวเก็บในหน่วยความจำ (จอหลักส่งซ้ำทุก 3 วินาที) ──
 export class Room extends DurableObject {
   constructor(ctx, env) {
@@ -101,14 +128,16 @@ export class Room extends DurableObject {
     if (!this.alarmAt || this.alarmAt - now < ROOM_TTL - 3600000) {
       this.alarmAt = now + ROOM_TTL; await this.ctx.storage.setAlarm(this.alarmAt);
     }
-    return { status: 200, lan: null,
+    return { status: 200, lan: null, ...hostExtras(m, d, now),
       requests: m.reqs.filter((x) => x.st === 'wait').map((x) => ({ id: x.id, singer: x.singer, vid: x.vid, title: x.title, ch: x.ch })) };
   }
   async alarm() { await this.ctx.storage.deleteAll(); this.m = null; this.alarmAt = 0; }
 
-  state(me) {
+  remote(d) { return { status: 200, ...remote(this.m, d) }; }
+  state(me, v) {
     if (!this.isOpen()) return { status: 200, open: false };
-    return { status: 200, open: true, now: this.m.now, queue: this.m.queue,
+    const songsV = this.m.songsV || '';
+    return { status: 200, open: true, now: this.m.now, queue: this.m.queue, songsV, ...(v !== songsV ? { songs: this.m.songs || [] } : {}),
       mine: this.m.reqs.filter((x) => x.me === me).slice(-20).map((x) => ({ id: x.id, vid: x.vid, title: x.title, st: x.st })) };
   }
   check(d) {
@@ -139,6 +168,29 @@ export class Room extends DurableObject {
   }
 }
 
+// ── ซิงก์ playlist (1 รหัส = 1 ตัว) ──
+// ส่ง rev ที่เครื่องนั้นรู้จักมาด้วย · ตรงกับที่เก็บ → เขียนได้ · ไม่ตรง → 409 พร้อมข้อมูลล่าสุดให้เครื่องรวมเองแล้วส่งใหม่
+const RE_CODE = /^[a-hjkmnp-z2-9]{20}$/, SYNC_MAX = 600000, SYNC_TTL = 400 * 86400000;
+export class Sync extends DurableObject {
+  async sync(d) {
+    const store = this.ctx.storage, has = d.data && typeof d.data === 'object' && Array.isArray(d.data.lists) && d.data.lists.length <= 300;
+    if (d.data && !has) return { status: 400, error: 'bad' };
+    const cur = await store.get('s'), now = Date.now();
+    if (!cur && !(d.create === true && has)) return { status: 404, error: 'nocode' };
+    if (cur && d.create === true) return { status: 409, error: 'exists' };
+    const alarm = await store.getAlarm();       // ไม่มีเครื่องไหนใช้เกิน 400 วัน → ลบ
+    if (!alarm || alarm - now < SYNC_TTL - 30 * 86400000) await store.setAlarm(now + SYNC_TTL);
+    if (has && (!cur || cur.rev === d.rev)) {
+      const rev = cur ? cur.rev + 1 : 1;
+      await store.put('s', { rev, data: JSON.stringify({ lists: d.data.lists, gone: d.data.gone || {} }) });
+      return { status: 200, rev };
+    }
+    if (cur.rev === d.rev) return { status: 200, rev: cur.rev };
+    return { status: has ? 409 : 200, rev: cur.rev, data: JSON.parse(cur.data) };
+  }
+  async alarm() { await this.ctx.storage.deleteAll(); }
+}
+
 // ── เส้นทาง ──
 async function route(req, env, url) {
   const p = url.pathname, one = (ns, name) => ns.get(ns.idFromName(name));
@@ -148,16 +200,25 @@ async function route(req, env, url) {
     if (p === '/api/search') return reply(await one(env.SEARCH, 'all').query(url.searchParams.get('q')));
     if (p === '/api/request') {
       const room = url.searchParams.get('room') || '';
-      return RE_ROOM.test(room) ? reply(await one(env.ROOM, room).state(url.searchParams.get('me'))) : json({ open: false });
+      return RE_ROOM.test(room) ? reply(await one(env.ROOM, room).state(url.searchParams.get('me'), url.searchParams.get('v') || '')) : json({ open: false });
     }
   }
-  if (req.method === 'POST' && (p === '/api/room' || p === '/api/request')) {
+  if (req.method === 'POST' && (p === '/api/room' || p === '/api/request' || p === '/api/remote')) {
     if (Number(req.headers.get('Content-Length') || 0) > BODY_MAX) return json({ error: 'bad' }, 413);
     let d; try { const t = await req.text(); d = t.length <= BODY_MAX && JSON.parse(t); } catch (_) {}
     if (!d || typeof d !== 'object' || !RE_ROOM.test(d.room)) return json({ error: 'bad' }, 400);
     const room = one(env.ROOM, d.room);
     if (p === '/api/room') return RE_HEX.test(d.key) ? reply(await room.host(d)) : json({ error: 'bad' }, 400);
+    if (p === '/api/remote') return RE_HEX.test(d.rk) ? reply(await room.remote(d)) : json({ error: 'bad' }, 400);
     return RE_HEX.test(d.me) && RE_VID.test(d.id) ? reply(await room.ask(d)) : json({ error: 'bad' }, 400);
+  }
+  if (req.method === 'POST' && p === '/api/sync') {
+    if (Number(req.headers.get('Content-Length') || 0) > SYNC_MAX * 3) return json({ error: 'big' }, 413);
+    const t = await req.text();
+    if (t.length > SYNC_MAX) return json({ error: 'big' }, 413);
+    let d; try { d = JSON.parse(t); } catch (_) {}
+    if (!d || typeof d !== 'object' || !RE_CODE.test(d.code)) return json({ error: 'bad' }, 400);
+    return reply(await one(env.SYNC, d.code).sync(d));
   }
   return json({ error: 'not found' }, 404);
 }

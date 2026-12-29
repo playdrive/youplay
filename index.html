@@ -110,8 +110,33 @@ body{font-family:'Sarabun',sans-serif;background:var(--bg);color:var(--txt);heig
 .q-acts .btn:disabled{opacity:.4;cursor:default;box-shadow:none;}
 .q-gap{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:15px;color:var(--txt2);}
 .q-gap select{color:var(--txt);}
+.q-gap select{max-width:165px;}
+.q-set summary{cursor:pointer;font-size:15px;color:var(--txt2);padding:4px 0;}
+.q-set summary:focus-visible{outline:2px solid var(--g);}
+.q-set[open]{max-height:max(90px,calc(100vh - 520px));overflow-y:auto;}
+.q-set>*+*{margin-top:8px;}
+.q-set .btn-sm:not(select){width:100%;}
+.q-acts .btn-sm{padding-inline:10px;}
+.q-acts .btn-sm[aria-pressed=true]{border-color:var(--y);}
+.log-list{max-height:50vh;overflow-y:auto;margin-top:8px;}
+.log-row{display:flex;align-items:center;gap:6px;padding:8px 0;border-bottom:1px solid var(--bdr);}
+.log-row>div{flex:1;min-width:0;} .log-row small{font-size:13px;font-weight:400;color:var(--txt2);} .log-row .btn-sm{flex-shrink:0;padding:7px 9px;}
+#logDlg,#dataDlg{width:min(560px,94vw);}
+.dlg [hidden]{display:none;}
+.dlg select{width:100%;color:var(--txt);}
+.dlg-col{display:flex;flex-direction:column;gap:8px;margin:12px 0;}
+.ann-pre{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px;}
+.dlg h4{font-size:17px;margin:20px 0 4px;padding-top:16px;border-top:1px solid var(--bdr);}
+.sync-row{display:flex;gap:8px;} .sync-row input{flex:1;min-width:0;}
+.sync-code{font-size:22px;font-weight:700;color:var(--g);user-select:all;letter-spacing:1px;overflow-wrap:anywhere;margin:6px 0;}
+.dlg p.sync-err{color:#ff8fa3;}
+.q-fair{cursor:pointer;min-height:28px;}
+.q-fair input{width:20px;height:20px;margin:0;accent-color:var(--g);cursor:pointer;}
 .igap{position:absolute;inset:0;background:#07070e;display:flex;align-items:center;justify-content:center;text-align:center;font-size:26px;padding:20px;line-height:1.6;}
 .igap[hidden]{display:none;}
+#inlineFx canvas{position:absolute;inset:0;width:100%;height:100%;}
+#inlineFx b,#inlineFx .fx-s{display:block;}
+#inlineFx .fx-s{font-size:64px;font-weight:700;color:var(--y);line-height:1.1;}
 .igap b{color:var(--g);font-size:36px;}
 .qr-mini{flex-shrink:0;display:flex;align-items:center;gap:12px;padding:10px 12px;border-top:1px solid var(--bdr);background:var(--s1);}
 .qr-mini .qr-zoom{border:0;padding:0;background:none;border-radius:6px;cursor:zoom-in;flex-shrink:0;}
@@ -353,8 +378,8 @@ input[type=range].vslider::-webkit-slider-thumb{-webkit-appearance:none;width:12
   <button class="btn-sm" id="modeBtn" onclick="toggleMode()" title="ค้นและแสดงเฉพาะคลิปที่ชื่อมีคำว่า คาราโอเกะ / karaoke">🎤 คาราโอเกะ</button>
   <button class="btn-sm yt-btn" onclick="openYT()" title="เปิดเว็บ YouTube ในแท็บใหม่"><img src="youtube-logo.svg" alt="เปิดเว็บ YouTube" width="93" height="20"></button>
   <button class="btn-sm" id="scr2PermBtn" onclick="requestMultiScreen()" title="ขอสิทธิ์อ่านข้อมูลหน้าจอทั้งหมด เพื่อให้เปิดจอ 2 ไปที่หน้าจอที่สองได้อัตโนมัติ">🖥 อนุญาตใช้ Multi-Screen</button>
-  <button class="btn-sm" onclick="savePl()" title="บันทึก playlist นี้เป็นไฟล์">💾</button>
-  <button class="btn-sm" onclick="document.getElementById('loadFile').click()" title="เปิดไฟล์ playlist (เพิ่มเป็นชุดใหม่)">📂</button>
+  <button class="btn-sm" onclick="openData()" title="บันทึก สำรอง และซิงก์ playlist" aria-label="บันทึก สำรอง และซิงก์ playlist">💾</button>
+  <button class="btn-sm" onclick="document.getElementById('loadFile').click()" title="เปิดไฟล์ playlist หรือไฟล์สำรอง (เพิ่มเป็นชุดใหม่)">📂</button>
   <input id="loadFile" type="file" accept=".json" style="display:none" onchange="handleLoad(event)">
   </div>
 </div>
@@ -386,6 +411,7 @@ input[type=range].vslider::-webkit-slider-thumb{-webkit-appearance:none;width:12
       <div class="aspect-wrap">
         <div id="inlineFrame" style="position:absolute;inset:0;width:100%;height:100%;"></div>
         <div class="igap" id="inlineGap" hidden></div>
+        <div class="igap" id="inlineFx" hidden></div>
       </div>
       <div class="vgrip" id="vgrip" role="separator" aria-orientation="horizontal" aria-label="ปรับความสูงจอวิดีโอ" tabindex="0" title="ลากเพื่อปรับความสูง · ดับเบิลคลิกเพื่อคืนค่าเดิม"></div>
     </div>
@@ -434,14 +460,30 @@ input[type=range].vslider::-webkit-slider-thumb{-webkit-appearance:none;width:12
         <div class="q-now" id="qNow"></div>
         <div class="q-acts">
           <button class="btn" id="qNextBtn" onclick="singNext()">▶ เรียกคิวถัดไป</button>
+          <button class="btn-sm" id="annBtn" onclick="openAnn()" title="ข้อความวิ่งบนจอ 2" aria-label="ข้อความวิ่งบนจอ 2">📢</button>
+          <button class="btn-sm" onclick="openLog()" title="ประวัติเพลงที่ร้องแล้ว" aria-label="ประวัติเพลงที่ร้องแล้ว">🕘</button>
           <button class="btn-sm" onclick="clearQueue()" title="ล้างคิวทั้งหมด" aria-label="ล้างคิวทั้งหมด">🧹</button>
         </div>
+        <details class="q-set" id="qSet"><summary>⚙ ตั้งค่าคิวและเพลงคั่น</summary>
+        <label class="q-gap q-fair" title="แต่ละคนได้ร้องรอบละ 1 เพลง คนที่ยังไม่ได้ร้องขึ้นก่อน">สลับคิวให้ทั่วถึง
+          <input type="checkbox" id="fairChk" onchange="this.blur();setFair(this.checked)">
+        </label>
         <label class="q-gap">พักให้คนร้องเตรียมตัว
           <select class="btn-sm" id="gapSel" onchange="this.blur();setGap(this.value)">
             <option value="0">ไม่พัก</option><option value="5">5 วินาที</option><option value="10">10 วินาที</option>
             <option value="15">15 วินาที</option><option value="20">20 วินาที</option><option value="30">30 วินาที</option>
           </select>
         </label>
+        <label class="q-gap" title="เล่นสุ่มจากชุดนี้เมื่อไม่มีคิวและไม่มีเพลงเล่น แล้วหลีกให้ทันทีที่มีคนเข้าคิว">เพลงคั่นเวลา
+          <select class="btn-sm" id="fillSel" onchange="this.blur();setFill(this.value)"></select>
+        </label>
+        <label class="q-gap">เมื่อร้องจบ
+          <select class="btn-sm" id="fxSel" onchange="this.blur();setFx(this.value)">
+            <option value="0">ไม่มีเอฟเฟกต์</option><option value="1">ปรบมือ + พลุ</option><option value="2">ปรบมือ + คะแนนสุ่ม</option>
+          </select>
+        </label>
+        <button class="btn-sm" id="remBtn" onclick="openRemote()"></button>
+        </details>
       </div>
       <div class="req-list" id="reqList" hidden></div>
       <div class="pl-list" id="qList"></div>
@@ -538,16 +580,79 @@ input[type=range].vslider::-webkit-slider-thumb{-webkit-appearance:none;width:12
   <h3>สแกนเพื่อขอเพลง</h3>
   <div id="reqBody" aria-live="polite"></div>
   <label class="qr-chk"><input type="checkbox" id="reqAuto" onchange="setReqAuto(this.checked)">รับเข้าคิวทันทีโดยไม่ต้องกดรับ</label>
+  <label for="shareSel" style="margin-top:12px">เพลงแนะนำให้แขกกดเลือก</label>
+  <select class="btn-sm" id="shareSel" onchange="setShare(this.value)"></select>
   <div class="dlg-acts">
     <button type="button" class="btn-sm" onclick="stopReq()">ปิดรับคำขอ</button>
     <button type="button" class="btn" onclick="document.getElementById('reqDlg').close()">ซ่อนหน้าต่างนี้</button>
   </div>
 </dialog>
 
+<dialog class="dlg" id="remDlg">
+  <h3>ใช้มือถือเป็นรีโมต</h3>
+  <p>ใครสแกน QR นี้จะหยุด ข้าม และปรับเสียงได้ ให้เฉพาะคนคุมเพลง</p>
+  <div id="remBody" aria-live="polite"></div>
+  <div class="dlg-acts">
+    <button type="button" class="btn-sm" onclick="stopRemote()">ปิดรีโมต</button>
+    <button type="button" class="btn" onclick="document.getElementById('remDlg').close()">ซ่อนหน้าต่างนี้</button>
+  </div>
+</dialog>
+
+<dialog class="dlg" id="annDlg">
+  <form method="dialog" onsubmit="setAnn(document.getElementById('annInp').value)">
+    <h3>ข้อความวิ่งบนจอ 2</h3>
+    <label for="annInp">ข้อความ</label>
+    <input id="annInp" maxlength="120" required pattern=".*\S.*" title="ใส่ข้อความ" autocomplete="off">
+    <div class="ann-pre" id="annPre"></div>
+    <div class="dlg-acts">
+      <button type="button" class="btn-sm" id="annOff" onclick="setAnn('')">เอาประกาศออก</button>
+      <button type="button" class="btn-sm" onclick="document.getElementById('annDlg').close()">ยกเลิก</button>
+      <button class="btn">แสดงบนจอ 2</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog class="dlg" id="logDlg">
+  <h3>เพลงที่ร้องแล้ว</h3>
+  <p id="logSum" style="margin:0"></p>
+  <div class="log-list" id="logList"></div>
+  <div class="dlg-acts">
+    <span id="logActs" style="display:contents"><button type="button" class="btn-sm" onclick="clearLog()">ลบประวัติ</button>
+    <button type="button" class="btn-sm" onclick="logToList()">เก็บเป็น playlist</button></span>
+    <button type="button" class="btn" onclick="document.getElementById('logDlg').close()">ปิด</button>
+  </div>
+</dialog>
+
+<dialog class="dlg" id="dataDlg">
+  <h3>บันทึกและซิงก์ playlist</h3>
+  <div class="dlg-col">
+    <button type="button" class="btn-sm" onclick="savePl()">💾 บันทึกเฉพาะ playlist ที่เปิดอยู่</button>
+    <button type="button" class="btn-sm" id="saveAllBtn" onclick="saveAll()">🗂 สำรองทุก playlist ในไฟล์เดียว</button>
+    <button type="button" class="btn-sm" onclick="document.getElementById('dataDlg').close();document.getElementById('loadFile').click()">📂 เปิดไฟล์ที่บันทึกไว้</button>
+  </div>
+  <h4>ซิงก์ข้ามเครื่อง</h4>
+  <p id="syncNo">ซิงก์ใช้ได้เฉพาะบนเว็บจริง ไม่ใช่ตอนเปิดในเครื่อง</p>
+  <div id="syncOff">
+    <p>playlist ทุกชุดจะตรงกันทุกเครื่องที่ใส่รหัสเดียวกัน</p>
+    <button type="button" class="btn" id="syncNew" onclick="startSync()">สร้างรหัสซิงก์</button>
+    <label for="syncInp" style="margin-top:14px">มีรหัสจากอีกเครื่องแล้ว</label>
+    <div class="sync-row"><input id="syncInp" autocomplete="off" autocapitalize="off" spellcheck="false" onkeydown="if(event.key==='Enter')joinSync()"><button type="button" class="btn" id="syncJoin" onclick="joinSync()">เชื่อม</button></div>
+  </div>
+  <div id="syncOn">
+    <div class="sync-code" id="syncCode"></div>
+    <p id="syncSt" role="status"></p>
+    <p>ใครมีรหัสนี้จะเห็นและแก้ playlist ของคุณได้ เก็บไว้เหมือนรหัสผ่าน</p>
+    <div class="sync-row"><button type="button" class="btn-sm" onclick="copySync()">คัดลอกลิงก์</button><button type="button" class="btn-sm" onclick="stopSync()">เลิกซิงก์เครื่องนี้</button></div>
+  </div>
+  <div class="dlg-acts"><button type="button" class="btn" onclick="document.getElementById('dataDlg').close()">ปิด</button></div>
+</dialog>
+
 <div class="toasts" id="toasts"></div>
 
 <script src="config.js"></script>
 <script src="qrcode.js"></script>
+<script src="fx.js?v=1"></script>
+<script src="extras.js?v=1"></script>
 <script>
 // ═══════════════════════════════════════════
 // STATE
@@ -558,6 +663,7 @@ var activeId   = localStorage.getItem('yp5_active');
 if (!activeList()) activeId = lists[0].id;
 var playlist   = activeList().items;
 var plName     = activeList().name;
+resetSigs();
 var curIdx     = -1;
 var playing    = false;
 var vol        = 100;
@@ -576,6 +682,9 @@ var nowItem     = null;  // เพลงที่โหลดอยู่ใน 
 // คิวร้อง: [{qid, singer, item}] เล่นก่อน playlist เสมอ · nowEntry = คิวที่กำลังร้อง (ถูกดึงออกจาก queue แล้ว)
 var queue       = loadQueue();
 var nowEntry    = null;
+var fairOn      = localStorage.getItem('yp5_fair') === '1';      // สลับคิวให้ทั่วถึง
+var turns       = loadTurns();
+document.getElementById('fairChk').checked = fairOn;
 var reqOn       = localStorage.getItem('yp5_req') === '1';       // เปิดรับคำขอจากมือถือ
 var reqAuto     = localStorage.getItem('yp5_reqauto') === '1';   // รับเข้าคิวทันที
 var qrPin       = localStorage.getItem('yp5_qrpin') === '1';     // แสดง QR บนจอ 2 ค้างไว้ (ไม่เช่นนั้นขึ้นเฉพาะเมื่อเมาส์อยู่บนจอ 2)
@@ -585,6 +694,7 @@ var reqOutbox   = [];    // ผลที่ยังส่งถึงเซิ�
 var reqQr       = '';    // รูป QR (data URI)
 var reqUrl      = '';
 var reqErr      = '';
+var songsHave   = null;  // รุ่นของเพลงแนะนำที่เซิร์ฟเวอร์มีอยู่
 var reqTimer = null, reqBusy = false, reqAgain = false;
 var singerTarget = null; // รายการที่กล่องใส่ชื่อกำลังแก้: {item} = เพิ่มใหม่, {entry} = แก้ชื่อ
 var gap         = null;  // ช่วงพักก่อนร้อง: { id, end, timer } — nowEntry คือคนที่กำลังจะร้อง
@@ -597,6 +707,7 @@ var curRemoved  = false;
 var removedNextId = null;
 var errCount    = 0;     // จำนวนเพลงที่เล่นไม่ได้ติดต่อกัน (กันวนข้ามไม่รู้จบ)
 var errTimer    = null;
+var fxDone      = null;  // คิวที่แสดงเอฟเฟกต์ร้องจบไปแล้ว
 
 // ═══════════════════════════════════════════
 // SCREEN 2 DETECTION
@@ -921,7 +1032,7 @@ function addToPl(item, notify) {
   }
   playlist.push(item);
   // (ระหว่างมีคนร้อง การเพิ่มเพลงเข้าคลังไม่ควรทำให้เพลงนั้นเล่นเองหลังร้องจบ)
-  if (curRemoved && !removedNextId && !nowEntry) removedNextId = item.id;
+  if (curRemoved && !removedNextId && !nowEntry && !filling) removedNextId = item.id;
   saveState(); renderPl();
   var btn = document.getElementById('addbtn_' + item.id);
   if (btn) { btn.textContent='✓'; btn.classList.add('done'); }
@@ -1056,7 +1167,7 @@ function loadLists(){
   var out=[];
   try{
     out=(JSON.parse(localStorage.getItem('yp5_lists'))||[]).filter(function(l){ return l&&l.id; }).map(function(l){
-      return { id:String(l.id), name:String(l.name||'Playlist'), items:cleanItems(l.items) };
+      return { id:String(l.id), name:String(l.name||'Playlist'), items:cleanItems(l.items), u:Number(l.u)||0 };
     });
   }catch(_){}
   if (!out.length) {   // ใช้ครั้งแรก → ย้าย playlist เดิม (รุ่นชุดเดียว) เข้ามา
@@ -1082,6 +1193,7 @@ function renderListPicker(){
     sel.appendChild(o);
   });
   sel.value=activeId;
+  renderListSelects();
 }
 // เปิดชุดอื่น — เพลงที่เล่นอยู่เล่นต่อจนจบ แล้วต่อด้วยเพลงแรกของชุดที่เปิด
 function openList(id){
@@ -1091,7 +1203,8 @@ function openList(id){
   var live = nowItem && !finished;
   curIdx = live ? playlist.findIndex(function(p){ return p.id===nowItem.id; }) : -1;
   curRemoved = !!live && curIdx<0;
-  if (live && nowEntry) {          // กำลังร้องจากคิว → ไม่ผูกกับเพลงเดียวกันใน playlist
+  if (live && filling) { curIdx = -1; curRemoved = true; removedNextId = null; }
+  else if (live && nowEntry) {          // กำลังร้องจากคิว → ไม่ผูกกับเพลงเดียวกันใน playlist
     curIdx = -1; curRemoved = true;
     if (removedNextId) removedNextId = playlist.length ? playlist[0].id : null;
   } else {
@@ -1124,14 +1237,21 @@ function loadQueue(){
   try{
     return (JSON.parse(localStorage.getItem('yp5_queue'))||[]).map(function(e){
       var it=cleanItems([e&&e.item])[0];
-      return it && { qid:newId(), singer:String(e.singer||'').slice(0,40), item:it, req:String(e.req||'') };
+      return it && { qid:newId(), singer:String(e.singer||'').slice(0,40), item:it, req:String(e.req||''), pin:!!e.pin, again:!!e.again };
     }).filter(Boolean);
   }catch(_){ return []; }
 }
 function saveQueue(){
   // เก็บคนที่กำลังร้องไว้หัวคิวด้วย — ถ้าเผลอรีเฟรชหน้ากลางเพลง คิวจะไม่หาย
-  var all=(nowEntry&&!finished?[nowEntry]:[]).concat(queue);
-  try{ localStorage.setItem('yp5_queue',JSON.stringify(all)); }catch(_){}
+  var cur=nowEntry&&!finished?nowEntry:null, st=turns, all=queue;
+  if (cur){
+    all=[{ singer:cur.singer, item:cur.item, req:cur.req, pin:true, again:true }].concat(queue);
+    st=turnsBefore(cur);                             // คนนี้จะถูกนับใหม่เมื่อเรียกร้องอีกครั้ง
+  }
+  try{
+    localStorage.setItem('yp5_queue',JSON.stringify(all));
+    localStorage.setItem('yp5_turns',JSON.stringify(st));
+  }catch(_){}
 }
 function showTab(t){
   var q = t==='q';
@@ -1139,6 +1259,59 @@ function showTab(t){
   document.getElementById('panePl').hidden=q;
   document.getElementById('tabQ').setAttribute('aria-selected',q);
   document.getElementById('tabPl').setAttribute('aria-selected',!q);
+}
+// ── สลับคิวให้ทั่วถึง ──
+// แต่ละคนได้ร้องรอบละ 1 เพลง · รอบเดียวกันคนที่ยังไม่ได้ร้องขึ้นก่อน แล้วค่อยดูว่าใครขอก่อน
+// คนมาทีหลังเริ่มที่รอบปัจจุบัน จึงไม่ได้ร้องรวดเดียวหลายเพลงเพื่อไล่ตามคนอื่น
+// turns = { cur:รอบปัจจุบัน, at:เวลาที่ร้องล่าสุด, s:{ ชื่อ:รอบล่าสุดที่ร้อง } }
+function loadTurns(){
+  try{
+    var t=JSON.parse(localStorage.getItem('yp5_turns'));
+    if (t && t.s && typeof t.cur==='number' && Date.now()-t.at < 6*3600*1000) return t;   // เว้นเกิน 6 ชม. = งานใหม่
+  }catch(_){}
+  return { cur:0, at:0, s:{} };
+}
+function singerKey(n){ return '@'+String(n).trim().replace(/\s+/g,' ').toLowerCase(); }
+function countTurn(e){
+  var k=singerKey(e.singer), old=turns.s[k];
+  e.before={ k:k, old:old, cur:turns.cur };
+  turns.cur=turns.s[k]=Math.max(old===undefined?0:old+1, turns.cur); turns.at=Date.now();
+}
+function turnsBefore(e){
+  if (!e.before) return turns;
+  var t={ cur:e.before.cur, at:turns.at, s:Object.assign({},turns.s) };
+  if (e.before.old!==undefined) t.s[e.before.k]=e.before.old; else delete t.s[e.before.k];
+  return t;
+}
+function songLeft(){                                 // วินาทีที่เหลือของเพลงนี้
+  var c=lastPopTime, d=popDur;
+  if (!isPopped) try{ c=inlinePlayer.getCurrentTime(); d=inlinePlayer.getDuration(); }catch(_){ return Infinity; }
+  return d>0 ? d-c : Infinity;
+}
+function arrangeQueue(){
+  if (!fairOn) return;
+  // ช่วงท้ายเพลง จอ 2 เตือนชื่อคนถัดไปแล้ว → ไม่ให้ใครแทรก
+  var called = nowItem && !finished && !gap && songLeft()<=20 ? queue[0] : null, seen={}, rows=[];
+  queue.forEach(function(e,i){
+    var k=singerKey(e.singer), t=turns.s[k], n=seen[k]||0;
+    seen[k]=n+1;
+    if (e.pin || e===called) return;                 // เลื่อนเองไว้ → อยู่ที่เดิม
+    rows.push({ e:e, i:i, round:Math.max(t===undefined?0:t+1, turns.cur)+n, again:t!==undefined||n>0 });
+  });
+  rows.sort(function(a,b){ return a.round-b.round || a.again-b.again || a.i-b.i; });
+  queue=queue.map(function(e){ return e.pin || e===called ? e : rows.shift().e; });
+}
+function setFair(on){
+  fairOn=on;
+  try{ localStorage.setItem('yp5_fair', on?'1':'0'); }catch(_){}
+  queue.forEach(function(e){ e.pin=false; });
+  arrangeQueue(); renderQueue();
+  toast(on ? 'เปิดสลับคิวแล้ว — แต่ละคนได้ร้องรอบละ 1 เพลง' : 'ปิดสลับคิวแล้ว — ใครขอก่อนได้ร้องก่อน', 'ok');
+}
+function addToQueue(e){
+  queue.push(e); arrangeQueue(); renderQueue();
+  toast('คิวที่ '+(queue.indexOf(e)+1)+': '+e.singer,'ok');
+  if (filling) playEntry(queue[0]);                  // เพลงคั่นเวลาหลีกให้คนร้อง
 }
 function renderQueue(){
   renderTabQ();
@@ -1153,7 +1326,7 @@ function renderQueue(){
     var div=document.createElement('div');
     div.className='pl-item q-item';
     div.innerHTML='<span class="pl-num">'+(i+1)+'</span>'
-      +'<div class="pl-info"><div class="q-singer">'+esc(e.singer)+'</div><div class="q-song">'+esc(e.item.title)+'</div></div>'
+      +'<div class="pl-info"><div class="q-singer">'+(fairOn&&e.pin?'<span title="เลื่อนเองไว้ — โหมดสลับคิวจะไม่ย้าย">📌 </span>':'')+esc(e.singer)+'</div><div class="q-song">'+esc(e.item.title)+'</div></div>'
       +'<div class="q-ctrls"></div>';
     var box=div.querySelector('.q-ctrls');
     [['▲','เลื่อนขึ้น',function(){ moveEntry(e,-1); }],
@@ -1173,7 +1346,7 @@ function renderQueue(){
 function moveEntry(e,d){
   var i=queue.indexOf(e), j=i+d;
   if (i<0||j<0||j>=queue.length) return;
-  queue[i]=queue[j]; queue[j]=e; renderQueue();
+  queue[i]=queue[j]; queue[j]=e; if (fairOn) e.pin=true; renderQueue();
 }
 function removeEntry(e){
   queue=queue.filter(function(x){ return x!==e; }); renderQueue();
@@ -1191,7 +1364,8 @@ function takeEntry(e){
   else if (!curRemoved) { var n=nextIdx(); removedNextId = n>=0 ? playlist[n].id : null; }
   queue=queue.filter(function(x){ return x!==e; });
   curIdx=-1; curRemoved=true; finished=false;
-  nowEntry=e; nowItem=e.item;
+  nowEntry=e; nowItem=e.item; filling=false;
+  countTurn(e); logAdd(e);
 }
 function playEntry(e, noGap){
   clearTimeout(errTimer);
@@ -1216,21 +1390,17 @@ function askSinger(target){
 function saveSinger(){
   var name=document.getElementById('singerInp').value.trim(), t=singerTarget;
   if (!name || !t) return;
-  if (t.entry) t.entry.singer=name;
-  else {
-    queue.push({ qid:newId(), singer:name, item:t.item });
-    toast('คิวที่ '+queue.length+': '+name,'ok');
-  }
+  if (t.entry) { t.entry.singer=name; arrangeQueue(); renderQueue(); }
+  else addToQueue({ qid:newId(), singer:name, item:t.item });
   var names=[name].concat(singerNames().filter(function(n){ return n!==name; })).slice(0,50);
   try{ localStorage.setItem('yp5_singers',JSON.stringify(names)); }catch(_){}
-  renderQueue();
 }
 
 // ── แถบบนจอ 2: ใครกำลังร้อง / อะไรถัดไป ──
 function stripInfo(){
   var next=null, n;
   if (queue.length) next={ singer:queue[0].singer, title:queue[0].item.title };
-  else if (!(repeatMode===2 && nowItem && !nowEntry)) {
+  else if (!filling && !(repeatMode===2 && nowItem && !nowEntry)) {
     n=nextIdx();
     if (n<0 && repeatMode===1 && playlist.length) n=0;
     if (n>=0) next={ singer:'', title:playlist[n].title };
@@ -1241,7 +1411,7 @@ function stripInfo(){
     list: queue.slice(0,6).map(function(e){ return { singer:e.singer, title:e.item.title }; }),
     total: queue.length,
     qr: reqOn && reqQr ? reqQr : '',                 // จอ 2 แสดงเมื่อ qrPin หรือเมาส์อยู่บนจอ
-    qrPin: qrPin,
+    qrPin: qrPin, ann: annText, fx: fx && { id:fx.id, singer:fx.singer, score:fx.score },
     gap: gap && { id:gap.id, end:gap.end, singer:nowEntry.singer, title:nowItem.title }
   };
 }
@@ -1254,6 +1424,7 @@ function sendStrip(){
 // ═══════════════════════════════════════════
 function saveState(){
   var l=activeList(); l.items=playlist; l.name=plName;
+  stampLists();
   try{
     localStorage.setItem('yp5_lists',JSON.stringify(lists));
     localStorage.setItem('yp5_active',activeId);
@@ -1271,6 +1442,7 @@ function handleLoad(e){
   r.onload=function(ev){
     try{
       var d=JSON.parse(ev.target.result);
+      if (d.youplay==='backup' && Array.isArray(d.lists)) { restoreAll(d); return; }
       if(d.items&&Array.isArray(d.items)){
         var items=cleanItems(d.items);
         if(d.items.length&&!items.length) throw new Error('no valid items');
@@ -1370,6 +1542,7 @@ function hideInline() {
 
 // Fully stop: reset all controller state + hide inline
 function resetPlayerState(msg) {
+  filling = false; clearFx();
   clearGap();
   clearTimeout(errTimer); errCount = 0;
   nowItem = null; nowEntry = null; finished = false;
@@ -1439,13 +1612,14 @@ function playIdx(i, startAt) {
   if (i < 0 || i >= playlist.length) return;
   clearTimeout(errTimer);
   curIdx = i; curRemoved = false; removedNextId = null;
-  nowEntry = null;
+  nowEntry = null; filling = false;
   nowItem = playlist[i];
   playNow(startAt);
 }
 
 // เล่น nowItem — แยกจาก playIdx เพราะเพลงอาจไม่ได้อยู่ใน playlist ที่เปิดอยู่
 function playNow(startAt) {
+  clearFx(); fxDone = null;
   clearTimeout(errTimer);
   clearGap();
   finished = false;
@@ -1485,6 +1659,7 @@ function markPlaying() {
 // ช่วงพักก่อนร้อง — ประกาศชื่อคนร้องพร้อมนับถอยหลัง
 // ═══════════════════════════════════════════
 function startGap() {
+  clearFx();
   clearGap();
   gap = { id:newId(), end:Date.now() + gapSec*1000 };
   playing = false; popHasVideo = false; lastPopTime = 0;
@@ -1596,7 +1771,7 @@ function screen2Gone() {
   popWin = null; isPopped = false; popHasVideo = false; lastPopTime = 0;
   updateScreenBtn();
   showFSCtrl(false);
-  if (gap) return;                                   // กำลังพักก่อนร้อง → นับต่อที่จอหลัก
+  if (gap || fx) return;                             // กำลังพักก่อนร้อง → นับต่อที่จอหลัก
   if (nowItem && !finished) playNow(resumeAt);
   else resetPlayerState('ปิดจอ 2 แล้ว');
 }
@@ -1660,7 +1835,7 @@ function onPopMsg(e) {
   // จอ 2 โหลดเสร็จ (เปิดใหม่หรือรีเฟรช) → ส่งสถานะปัจจุบันให้
   if (d.type === 'yp_ready' && isPopped) {
     if (!popReady) { popReady = true; autoFS(); }
-    if (nowItem && !finished && !gap) sendPlay(lastPopTime);
+    if (nowItem && !finished && !gap && !fx) sendPlay(lastPopTime);
     else { popWin.postMessage({ type:'yp_vol', vol:effVol() }, '*'); sendStrip(); }
   }
   if (d.type === 'yp_gap_end' && gap && d.id === gap.id) playNow(0);
@@ -1705,6 +1880,7 @@ function onPopMsg(e) {
 // PLAY CONTROLS
 // ═══════════════════════════════════════════
 function doPlayPause() {
+  if (fx) { clearFx(); autoAdvance(); return; }   // ข้ามเอฟเฟกต์ร้องจบ
   if (gap) { playNow(0); return; }          // กำลังพักก่อนร้อง → เริ่มเลย
   // ไม่มีเพลงค้างอยู่ แต่มีคนรอร้อง → เรียกคิวแรก
   if (queue.length && (!nowItem || finished)) { playNext(); return; }
@@ -1753,7 +1929,7 @@ function doStop() {
   resetPlayerState('หยุดเล่นแล้ว');
 }
 function doPrev() {
-  if (nowEntry) { playNow(0); return; }   // กำลังร้อง → เริ่มเพลงใหม่
+  if (nowEntry || filling) { playNow(0); return; }   // กำลังร้อง → เริ่มเพลงใหม่
   if (curRemoved) { var n = nextIdx(); playIdx((n < 0 ? playlist.length : n) - 1); return; }
   if (curIdx > 0) playIdx(curIdx-1);
 }
@@ -1762,6 +1938,7 @@ function doNext() { playNext(); }
 // เล่นรายการถัดไป: คิวร้องก่อน แล้วจึง playlist — คืน false ถ้าไม่มีอะไรให้เล่น
 function playNext() {
   if (queue.length) { playEntry(queue[0]); return true; }
+  if (filling && startFill()) return true;
   var n = nextIdx();
   if (n < 0) return false;
   playIdx(n);
@@ -1778,7 +1955,7 @@ function resumeIdx() { return curIdx >= 0 ? curIdx : Math.max(0, nextIdx()); }
 
 // วิดีโอเล่นไม่ได้ (ถูกลบ / เป็นส่วนตัว / เจ้าของห้ามฝัง) → แจ้งแล้วข้ามไปเพลงถัดไป
 function onPlayError(code) {
-  if (gap || !nowItem) return;
+  if (gap || fx || !nowItem) return;
   var item = nowItem;
   var why  = (code === 101 || code === 150) ? 'เจ้าของไม่อนุญาตให้เล่นนอก YouTube'
            : code === 100 ? 'วิดีโอถูกลบหรือเป็นส่วนตัว'
@@ -1789,29 +1966,31 @@ function onPlayError(code) {
   setSt('err', msg); toast(msg, 'err');
   clearTimeout(errTimer);
   if (!nowEntry) errCount++;
-  if (!queue.length && errCount >= playlist.length) {      // ลองครบทุกเพลงแล้ว → หยุด ไม่วนต่อ
+  else { turns=turnsBefore(nowEntry); nowEntry.before=null; logDrop(nowEntry); }   // ไม่ได้ร้อง → ไม่นับรอบ
+  if (!queue.length && !(nowEntry && fillList()) && errCount >= (filling && fillList() || {items:playlist}).items.length) {      // ลองครบทุกเพลงแล้ว → หยุด ไม่วนต่อ
     errCount = 0; setFinished();
     return;
   }
   errTimer = setTimeout(function() {
     if (playNext()) return;
-    if (repeatMode === 1 && playlist.length) playIdx(0); else setFinished();
+    if (repeatMode === 1 && playlist.length) playIdx(0); else endOrFill();
   }, 1500);
 }
 
 // Auto-advance when a track finishes on its own — honours repeat mode
 function autoAdvance() {
-  if (gap || !nowItem || finished) return;   // เหตุการณ์ "จบ" ที่มาช้าหลังหยุดหรือเปลี่ยนเพลงแล้ว
+  if (gap || fx || !nowItem || finished) return;   // เหตุการณ์ "จบ" ที่มาช้าหลังหยุดหรือเปลี่ยนเพลงแล้ว
+  if (nowEntry && fxMode !== '0' && fxDone !== nowEntry) { fxDone = nowEntry; startFx(); return; }   // ปรบมือก่อน แล้วกลับมาที่นี่อีกครั้ง
   if (queue.length) { playNext(); return; }   // มีคนรอร้อง → มาก่อนการเล่นซ้ำ
   // repeat one — รวมกรณีเปิดดู playlist อื่นอยู่ (แต่ไม่ซ้ำเพลงที่ถูกลบไปแล้ว)
-  if (repeatMode === 2 && nowItem && !nowEntry && lists.some(function(l){
+  if (repeatMode === 2 && nowItem && !nowEntry && !filling && lists.some(function(l){
         return l.items.some(function(p){ return p.id === nowItem.id; }); })) {
     playNow(0);
     return;
   }
   if (playNext()) return;
   if (repeatMode === 1 && playlist.length) { playIdx(0); return; }   // repeat all → back to start
-  setFinished();                          // repeat off at end → stop naturally
+  endOrFill();                            // repeat off at end → stop naturally
 }
 
 function cycleRepeat() {
@@ -1939,6 +2118,7 @@ function renderTabQ() {
 function openReqDlg() {
   reqOn = true;
   try { localStorage.setItem('yp5_req', '1'); } catch(_) {}
+  renderListSelects();
   document.getElementById('reqAuto').checked = reqAuto;
   renderReqDlg();
   document.getElementById('reqDlg').showModal();
@@ -1977,14 +2157,18 @@ function renderQrMini() {
 }
 function renderReqDlg() {
   renderQrMini();
-  var b = document.getElementById('reqBody'), h;
+  var b = document.getElementById('reqBody'), h = qrBody(reqQr, reqUrl, 'QR สำหรับขอเพลง');
+  if (b.innerHTML !== h && b.dataset.h !== h) { b.innerHTML = h; b.dataset.h = h; }
+}
+function qrBody(qr, url, alt) {
+  var h;
   if (reqErr === 'local') h = '<p>มือถือยังเข้าเครื่องนี้ไม่ได้ เพราะเซิร์ฟเวอร์เปิดไว้เฉพาะในเครื่อง</p>'
     + '<p>ปิดเซิร์ฟเวอร์ แล้วเปิดใหม่ใน PowerShell ด้วยคำสั่งนี้ มือถือต้องต่อ WiFi เดียวกัน</p>'
     + '<p class="qr-url"><kbd class="kb">$env:HOST="0.0.0.0"; node server.js</kbd></p>';
   else if (reqErr) h = '<p>เชื่อมต่อเซิร์ฟเวอร์ไม่ได้ กำลังลองใหม่ ตรวจ' + (window.YP_API ? 'ที่อยู่ใน config.js และ ALLOW_ORIGINS ของ Worker' : 'ว่า server.js เป็นรุ่นล่าสุดและทำงานอยู่') + '</p>';
-  else if (reqQr) h = '<div class="qr-box"><img src="' + reqQr + '" alt="QR สำหรับขอเพลง"></div><p class="qr-url">' + esc(reqUrl) + '</p>';
+  else if (qr) h = '<div class="qr-box"><img src="' + qr + '" alt="' + alt + '"></div><p class="qr-url">' + esc(url) + '</p>';
   else h = '<p>กำลังเตรียม QR...</p>';
-  if (b.innerHTML !== h && b.dataset.h !== h) { b.innerHTML = h; b.dataset.h = h; }
+  return h;
 }
 function makeQr(url) {
   var q = qrcode(0, 'M'), n, d = '', r, c;
@@ -1999,27 +2183,37 @@ async function syncReq() {
   clearTimeout(reqTimer);
   reqBusy = true; reqAgain = false;
   var cred = reqRoom(), sent = reqOutbox.slice(), was = reqErr + reqQr;
+  var songs = reqOn ? shareSongs() : [], songsV = songs.length ? hashOf(JSON.stringify(songs)) : '', sendSongs = songsV && songsV !== songsHave, rk = remKey;
   var brief = function(e){ return { singer:e.singer, title:e.item.title, req:e.req||'' }; };
   try {
     var r = await fetch(apiUrl('api/room'), { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({
       room:cred.room, key:cred.key, open:reqOn, handled:sent,
-      now: nowEntry && !finished ? brief(nowEntry) : null, queue:queue.slice(0,100).map(brief) }) });
+      now: nowEntry && !finished ? brief(nowEntry) : null, queue:queue.slice(0,100).map(brief),
+      songsV:songsV, songs:sendSongs ? songs : undefined, rk:remKey,
+      rs:{ playing:playing && !finished, gap:!!gap, vol:effVol(), title:nowItem && !finished ? nowItem.title : '' } }) });
     if (r.status === 403) { reqRoom(true); reqQr = ''; reqUrl = ''; reqAgain = true; }
     if (!r.ok) throw new Error(r.status);
     var d = await r.json();
     reqOutbox = reqOutbox.filter(function(h){ return sent.indexOf(h) < 0; });
-    if (reqOn) {
+    if (typeof d.songsV === 'string') { songsHave = d.songsV; if (songsV !== songsHave && !sendSongs) reqAgain = true; }
+    if (rk === remKey && runCmds(d.cmds)) reqAgain = true;      // ทำตามรีโมตแล้วแจ้งสถานะใหม่ทันที
+    if (reqOn || remKey) {
       var here = /^(localhost|127\.\d+\.\d+\.\d+|\[::1\])$/.test(location.hostname), base = here ? d.lan : location.href;
       reqErr = base ? '' : 'local';
       var url = base ? new URL('request.html?r=' + cred.room, base).href : '';
-      if (url !== reqUrl) { reqUrl = url; reqQr = url ? makeQr(url) : ''; }
-      takeReqs(d.requests || []);
+      if (reqOn) {
+        if (url !== reqUrl) { reqUrl = url; reqQr = url ? makeQr(url) : ''; }
+        takeReqs(d.requests || []);
+      }
+      var ru = base && remKey ? new URL('remote.html?r=' + cred.room + '#k=' + remKey, base).href : '';
+      if (ru !== remUrl) { remUrl = ru; remQr = ru ? makeQr(ru) : ''; }
     }
-  } catch(_) { if (reqOn) reqErr = 'net'; }
+  } catch(_) { if (reqOn || remKey) reqErr = 'net'; }
   reqBusy = false;
   if (was !== reqErr + reqQr) sendStrip();
-  renderReqDlg();
+  renderReqDlg(); renderRemote();
   if (reqAgain) syncReq();
+  else if (remKey) reqTimer = setTimeout(syncReq, 1500);      // รีโมตต้องตอบสนองไว
   else if (reqOn || reqOutbox.length) reqTimer = setTimeout(syncReq, 3000);
 }
 function takeReqs(list) {
@@ -2040,9 +2234,7 @@ function answerReq(r, ok) {
   reqs = reqs.filter(function(x){ return x !== r; });
   reqOutbox.push({ id:r.id, ok:ok });
   if (ok) {
-    queue.push({ qid:newId(), singer:r.singer, item:r.item, req:r.id });
-    renderQueue();
-    toast('คิวที่ ' + queue.length + ': ' + r.singer, 'ok');
+    addToQueue({ qid:newId(), singer:r.singer, item:r.item, req:r.id });
   }
   renderReqs(); syncReq();
 }
@@ -2062,6 +2254,11 @@ function renderReqs() {
   });
 }
 renderReqs();
+['สุขสันต์วันเกิด 🎂','อาหารพร้อมแล้ว 🍽️','ขอเพลงได้เลย สแกน QR 🎤','เพลงสุดท้ายแล้ว ขอบคุณทุกคน 🙏'].forEach(function(t){
+  var b=document.createElement('button'); b.type='button'; b.className='btn-sm'; b.textContent=t;
+  b.onclick=function(){ el('annInp').value=t; }; el('annPre').appendChild(b);
+});
+initExtras();
 renderQrMini();
 if (reqOn) syncReq();
 
