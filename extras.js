@@ -435,7 +435,7 @@ function renderSync() {
 // เพิ่ม/ลบได้อิสระ เก็บเป็นรายการรอบันทึกในเครื่องก่อน แล้วถามรหัสตอนกดบันทึก
 // มีได้หลายชุด · cenL = ชุดที่บันทึกแล้ว · cenDr = สิ่งที่แก้แต่ยังไม่บันทึก แยกตามชุด {name, made, drop, add:[เพลง], del:[id]}
 var cenKey = lsGet('yp5_cenkey', '') || '', cenAt = 0, cenV = 0, cenL = [], cenDr = {}, cenSel = lsGet('yp5_censel', '') || '';
-var CEN_ERR = { key:'รหัสไม่ถูกต้อง ลองใส่อีกครั้ง', nokey:'ยังไม่ได้ตั้งรหัส playlist กลางใน Cloudflare', busy:'ใส่รหัสผิดหลายครั้ง รอ 1 นาทีแล้วลองใหม่', full:'playlist กลางเก็บได้รวม 2,000 เพลง ลบเพลงที่ไม่ใช้ก่อน', lists:'มีชุดกลางได้ไม่เกิน 50 ชุด ลบชุดที่ไม่ใช้ก่อน', big:'เพลงที่รอบันทึกมากเกินไป เอาออกบางส่วนแล้วบันทึกทีละรอบ' };
+var CEN_ERR = { key:'รหัสไม่ถูกต้อง ลองใส่อีกครั้ง', nokey:'ยังไม่ได้ตั้งรหัส playlist กลางใน Cloudflare', busy:'ใส่รหัสผิดหลายครั้ง รอ 1 นาทีแล้วลองใหม่', full:'playlist กลางเก็บได้รวม 10,000 เพลง ลบเพลงที่ไม่ใช้ก่อน', lists:'มีชุดกลางได้ไม่เกิน 50 ชุด ลบชุดที่ไม่ใช้ก่อน', big:'เพลงที่รอบันทึกมากเกินไป เอาออกบางส่วนแล้วบันทึกทีละรอบ' };
 function cenBase(id) { return cenL.find(function(l){ return l.id === id; }); }
 function cenEd(id) { return cenDr[id] || (cenDr[id] = { add:[], del:[] }); }
 // ทุกชุดตามที่จะเป็นหลังบันทึก
@@ -462,7 +462,10 @@ function cenDraft() {
     var d = cenDr[id], b = cenBase(id);
     if (!b) { if (d.drop || (!d.made && !d.add.length)) delete cenDr[id]; else { d.made = true; d.del = []; d.name = d.name || 'เพลงกลาง'; } return; }
     d.made = false;
-    d.add = d.add.filter(function(p){ return !cenHas(b.items, p.id); }); d.del = d.del.filter(function(x){ return cenHas(b.items, x); });
+    if (d.add.length || d.del.length) {
+      var at = new Set(b.items.map(function(p){ return p.id; }));
+      d.add = d.add.filter(function(p){ return !at.has(p.id); }); d.del = d.del.filter(function(x){ return at.has(x); });
+    }
     if (d.name === b.name) delete d.name;
     if (!d.drop && !d.name && !d.add.length && !d.del.length) delete cenDr[id];
   });
@@ -579,7 +582,7 @@ function cenCopy() {
 function cenAddAll() {
   if (!playlist.length) { toast('playlist นี้ยังไม่มีเพลง'); return; }
   var l = cenCur() || cenMake(plName);
-  var add = playlist.filter(function(p){ return !cenHas(l.items, p.id) && !cenHas(l.add, p.id); });
+  var at = new Set(l.items.concat(l.add).map(function(p){ return p.id; })), add = playlist.filter(function(p){ return !at.has(p.id); });
   if (!add.length) { toast('ทุกเพลงใน "' + plName + '" อยู่ในชุดกลางนี้แล้ว'); return; }
   var d = cenEd(l.id); d.add = d.add.concat(cleanItems(add)); cenDraft();
 }
@@ -637,22 +640,28 @@ var cenBusy = false;
 async function cenCommit(key) {
   if (cenBusy) return false;
   cenBusy = true; el('cenPwBtn').disabled = el('cenSaveBtn').disabled = true;
-  var r, d = {}, ops = [];
+  var r, d = {}, ops = [], added = 0, removed = 0;
   Object.keys(cenDr).forEach(function(id) {
     var x = cenDr[id], b = cenBase(id);
     if (x.drop) { ops.push({ t:'drop', id:id }); return; }
-    if (!b || x.add.length) ops.push({ t:'add', id:id, name:x.name || b.name, items:cenSlim(x.add) });
+    if (!b || x.add.length) for (var i = 0; i === 0 || i < x.add.length; i += 1500) ops.push({ t:'add', id:id, name:x.name || b.name, items:cenSlim(x.add.slice(i, i+1500)) });
     if (b && x.name) ops.push({ t:'name', id:id, name:x.name });
     if (x.del.length) ops.push({ t:'del', id:id, ids:x.del });
   });
-  try {
-    r = await fetch(apiUrl('api/central'), { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({ key:key, ops:ops }) });
-    d = await r.json();
-  } catch(_) {}
+  // เพลงเยอะ → ทยอยส่งรอบละไม่เกิน 1,500 เพลง รอบที่สำเร็จแล้วไม่ต้องส่งซ้ำ
+  while (ops.length) {
+    var part = [], n = 0; r = null; d = {};
+    do { n += (ops[0].items || []).length; part.push(ops.shift()); } while (ops.length && n + (ops[0].items || []).length <= 1500);
+    try {
+      r = await fetch(apiUrl('api/central'), { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({ key:key, ops:part }) });
+      d = await r.json();
+    } catch(_) { r = null; }
+    if (!r || !r.ok) break;
+    added += d.added || 0; removed += d.removed || 0; cenTake(d);
+  }
   cenBusy = false; el('cenPwBtn').disabled = el('cenSaveBtn').disabled = false;
   if (r && r.ok) {
-    cenTake(d);
-    toast('บันทึก playlist กลางแล้ว' + (d.added ? ' เพิ่ม ' + d.added + ' เพลง' : '') + (d.removed ? ' ลบ ' + d.removed + ' เพลง' : ''), 'ok');
+    toast('บันทึก playlist กลางแล้ว' + (added ? ' เพิ่ม ' + added.toLocaleString() + ' เพลง' : '') + (removed ? ' ลบ ' + removed.toLocaleString() + ' เพลง' : ''), 'ok');
     return true;
   }
   if (d.error === 'key' && cenKey) { cenLock(); cenSave(); }      // รหัสที่จำไว้ถูกเปลี่ยนแล้ว → ถามใหม่
