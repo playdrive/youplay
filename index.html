@@ -29,6 +29,7 @@ body{font-family:'Sarabun',sans-serif;background:var(--bg);color:var(--txt);heig
 .topbar::after{content:'';position:absolute;bottom:-1px;left:0;right:0;height:1px;background:linear-gradient(90deg,transparent,var(--r),var(--g),transparent);opacity:.5;}
 .logo{font-family:'Sarabun',sans-serif;font-weight:700;font-size:18px;letter-spacing:-1.5px;white-space:nowrap;}
 .logo em{color:var(--r);font-style:normal;}.logo span{color:var(--g);}
+.yt-btn{display:flex;align-items:center;align-self:stretch;}
 .top-acts{margin-left:auto;display:flex;flex-wrap:wrap;justify-content:flex-end;align-items:center;gap:10px;}
 .url-row{flex:1;min-width:300px;display:flex;gap:7px;max-width:720px;}
 .url-row input{flex:1;min-width:0;background:var(--s2);border:1px solid var(--bdr);border-radius:var(--rad2);color:var(--txt);font-family:'Sarabun',sans-serif;font-size:13px;padding:8px 13px;outline:none;transition:border-color .2s;}
@@ -350,7 +351,7 @@ input[type=range].vslider::-webkit-slider-thumb{-webkit-appearance:none;width:12
   </div>
   <div class="top-acts">
   <button class="btn-sm" id="modeBtn" onclick="toggleMode()" title="ค้นและแสดงเฉพาะคลิปที่ชื่อมีคำว่า คาราโอเกะ / karaoke">🎤 คาราโอเกะ</button>
-  <button class="btn-sm" onclick="openYT()" title="เปิดเว็บ YouTube ในแท็บใหม่">YouTube ↗</button>
+  <button class="btn-sm yt-btn" onclick="openYT()" title="เปิดเว็บ YouTube ในแท็บใหม่"><img src="youtube-logo.svg" alt="เปิดเว็บ YouTube" width="93" height="20"></button>
   <button class="btn-sm" id="scr2PermBtn" onclick="requestMultiScreen()" title="ขอสิทธิ์อ่านข้อมูลหน้าจอทั้งหมด เพื่อให้เปิดจอ 2 ไปที่หน้าจอที่สองได้อัตโนมัติ">🖥 อนุญาตใช้ Multi-Screen</button>
   <button class="btn-sm" onclick="savePl()" title="บันทึก playlist นี้เป็นไฟล์">💾</button>
   <button class="btn-sm" onclick="document.getElementById('loadFile').click()" title="เปิดไฟล์ playlist (เพิ่มเป็นชุดใหม่)">📂</button>
