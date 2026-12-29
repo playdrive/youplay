@@ -181,6 +181,16 @@ body:has(.qr-mini:not([hidden])) .toasts{margin-bottom:150px;}   /* ข้อค
 .search-head{display:flex;align-items:center;gap:10px;padding:10px 12px;border-bottom:1px solid var(--bdr);font-size:16px;flex-shrink:0;}
 .search-head span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
 .search-area .queue-area{grid-template-columns:repeat(auto-fill,minmax(230px,1fr));}
+.pl-found{flex-shrink:0;max-height:45%;overflow-y:auto;border-bottom:1px solid var(--bdr);background:var(--s1);padding:0 12px 6px;}
+.pl-found[hidden]{display:none;}
+.search-area.live .pl-found{max-height:none;flex:0 1 auto;}
+.pl-found h4{position:sticky;top:0;background:var(--s1);font-size:16px;color:var(--g);padding:10px 0 6px;}
+.pf-row{display:flex;align-items:center;gap:10px;padding:6px 0;border-top:1px solid var(--bdr);}
+.pf-row img{width:72px;aspect-ratio:16/9;object-fit:cover;border-radius:5px;background:var(--s3);flex-shrink:0;}
+.pf-row>div{flex:1;min-width:0;}
+.pf-row .q-singer{font-size:16px;}
+.pf-row button{flex-shrink:0;}
+.pf-row button:focus-visible{outline:2px solid var(--g);outline-offset:1px;}
 .rcard{background:var(--s1);border:1px solid var(--bdr);border-radius:var(--rad);overflow:hidden;display:flex;flex-direction:column;}
 .rcard .vcard-body{flex:1;}
 .rcard .vcard-thumb{flex-shrink:0;}
@@ -371,9 +381,9 @@ input[type=range].vslider::-webkit-slider-thumb{-webkit-appearance:none;width:12
 <div class="topbar">
   <div class="logo"><em>▶ You</em><span>Play</span></div>
   <div class="url-row">
-    <input id="urlInput" type="search" aria-label="ค้นหาเพลงจาก YouTube หรือวาง URL"
-      placeholder="ค้นชื่อเพลงหรือศิลปินจาก YouTube (หรือวาง URL)"
-      onkeydown="if(event.key==='Enter')handleInput()">
+    <input id="urlInput" type="search" aria-label="ค้นหาเพลงจาก playlist และ YouTube หรือวาง URL"
+      placeholder="ค้นเพลงจาก playlist และ YouTube หรือวาง URL"
+      oninput="liveFind()" onkeydown="if(event.key==='Enter')handleInput()">
     <button class="btn" onclick="handleInput()">🔍 ค้นหา</button>
   </div>
   <div class="top-acts">
@@ -424,6 +434,7 @@ input[type=range].vslider::-webkit-slider-thumb{-webkit-appearance:none;width:12
         <span id="searchTitle" role="status"></span>
         <button class="btn-sm" onclick="closeSearch()">✕ ปิดผลค้นหา</button>
       </div>
+      <div class="pl-found" id="plFound" hidden></div>
       <div class="queue-area" id="searchList"></div>
     </div>
 
@@ -819,8 +830,8 @@ function renderMode() {
   btn.classList.toggle('on', isKaraoke);
   btn.setAttribute('aria-pressed', isKaraoke);
   document.getElementById('urlInput').placeholder = isKaraoke
-    ? 'ค้นเพลงคาราโอเกะจาก YouTube (หรือวาง URL)'
-    : 'ค้นชื่อเพลงหรือศิลปินจาก YouTube (หรือวาง URL)';
+    ? 'ค้นคาราโอเกะจาก playlist และ YouTube หรือวาง URL'
+    : 'ค้นเพลงจาก playlist และ YouTube หรือวาง URL';
 }
 // โหมดคาราโอเกะ → เติมคำค้นภาษาไทย (ถ้ายังไม่ได้พิมพ์ไว้เอง)
 function searchText(q) {
@@ -858,7 +869,7 @@ function handleInput() {
   var raw = document.getElementById('urlInput').value.trim();
   if (!raw) { toast('พิมพ์ชื่อเพลงที่อยากค้นหาก่อน', 'err'); return; }
   // ไม่ใช่ลิงก์ → ค้นหา (คำ 11 ตัวอักษรอาจบังเอิญเหมือน Video ID จึงดูที่ลิงก์เท่านั้น)
-  if (!/youtu\.be\/|youtube(-nocookie)?\.com\//i.test(raw)) {
+  if (!isYtUrl(raw)) {
     document.getElementById('urlInput').select();   // พิมพ์คำใหม่ทับได้เลย
     searchSongs(raw);
     return;
@@ -875,18 +886,21 @@ function handleInput() {
 // ═══════════════════════════════════════════
 var searchSeq = 0;         // กันผลของคำค้นเก่ามาทับคำค้นใหม่
 var searchItems = [];
+var findText = '';         // คำที่ใช้หาใน playlist
 var searchRaw = '';        // คำที่ผู้ใช้พิมพ์ (ก่อนเติม "คาราโอเกะ")
 
 // ที่อยู่ API ตาม config.js (ว่าง = เซิร์ฟเวอร์เดียวกับหน้าเว็บ)
 function apiUrl(p) { return (window.YP_API ? window.YP_API.replace(/\/*$/, '/') : '') + p; }
 async function searchSongs(raw) {
-  searchRaw = raw;
+  searchRaw = raw; findText = raw;
+  document.getElementById('searchArea').classList.remove('live');
   var onlyK = isKaraoke;
   var seq = ++searchSeq, q = searchText(raw);
   var title = document.getElementById('searchTitle'), list = document.getElementById('searchList');
   document.getElementById('searchArea').hidden = false;
   document.getElementById('queueArea').hidden  = true;
   searchItems = [];
+  renderFound();
   title.textContent = 'กำลังค้นหา "' + q + '"...';
   list.innerHTML = '<div class="search-msg"><div class="ring" style="margin:auto"></div></div>';
   var items, err = '';
@@ -935,7 +949,52 @@ async function searchSongs(raw) {
   updateResultBtns();
 }
 // ปุ่มในผลค้นหาต้องตรงกับ playlist ที่เปิดอยู่เสมอ
+// ── หาในทุก playlist ── พิมพ์แล้วขึ้นทันที ไม่ต้องกดค้นหาและไม่ใช้โควตา YouTube
+function isYtUrl(t) { return /youtu\.be\/|youtube(-nocookie)?\.com\//i.test(t); }
+function findInLists(raw) {
+  var w = raw.toLowerCase().split(/\s+/).filter(Boolean), at = {}, out = [];
+  if (!w.length || isYtUrl(raw)) return out;
+  [activeList()].concat(lists.filter(function(l){ return l.id !== activeId; })).forEach(function(l) {
+    l.items.forEach(function(p) {
+      if (at[p.id]) { if (at[p.id].names.indexOf(l.name) < 0) at[p.id].names.push(l.name); return; }
+      var t = (p.title + ' ' + p.ch).toLowerCase();
+      if (w.every(function(x){ return t.indexOf(x) >= 0; })) out.push(at[p.id] = { item:p, list:l.id, names:[l.name] });
+    });
+  });
+  return out;
+}
+function renderFound() {
+  var box = document.getElementById('plFound'), hits = findInLists(findText);
+  box.hidden = !hits.length; box.innerHTML = '';
+  if (!hits.length) return 0;
+  box.innerHTML = '<h4>ใน playlist ของคุณ (' + hits.length + ')</h4>';
+  hits.slice(0,100).forEach(function(h) {
+    var d = document.createElement('div'); d.className = 'pf-row';
+    d.innerHTML = '<img src="' + h.item.thumb + '" alt="" loading="lazy"><div><div class="q-singer" title="' + esc(h.item.title) + '">' + esc(h.item.title) + '</div><div class="q-song">📋 ' + esc(h.names.join(', ')) + '</div></div>'
+      + '<button class="btn-sm">▶ เล่น</button><button class="btn-sm">🎤 เข้าคิว</button>';
+    var b = d.querySelectorAll('button');
+    b[0].setAttribute('aria-label', 'เล่น: ' + h.item.title); b[1].setAttribute('aria-label', 'เข้าคิวร้อง: ' + h.item.title);
+    b[0].onclick = function() {
+      if (activeId !== h.list) openList(h.list);
+      playIdx(playlist.findIndex(function(p){ return p.id === h.item.id; }));
+    };
+    b[1].onclick = function() { askSinger({ item:h.item }); };
+    box.appendChild(d);
+  });
+  return hits.length;
+}
+function liveFind() {
+  var area = document.getElementById('searchArea'), t = document.getElementById('urlInput').value.trim();
+  findText = t;
+  if (!area.hidden && !area.classList.contains('live')) { renderFound(); return; }   // มีผลจาก YouTube แสดงอยู่ → คงไว้
+  if (!renderFound()) { if (!area.hidden) closeSearch(); return; }
+  searchRaw = ''; area.classList.add('live'); area.hidden = false;
+  document.getElementById('queueArea').hidden = true;
+  document.getElementById('searchTitle').textContent = 'ค้นหา "' + t + '"';
+  document.getElementById('searchList').innerHTML = '<div class="search-msg">กด Enter เพื่อหาเพิ่มจาก YouTube</div>';
+}
 function updateResultBtns() {
+  if (!document.getElementById('searchArea').hidden) renderFound();
   document.querySelectorAll('#searchList [data-id]').forEach(function(b) {
     var has = playlist.some(function(p){ return p.id === b.dataset.id; });
     b.disabled = has;
@@ -945,6 +1004,7 @@ function updateResultBtns() {
 function closeSearch() {
   searchSeq++;
   document.getElementById('searchArea').hidden = true;
+  document.getElementById('searchArea').classList.remove('live');
   document.getElementById('queueArea').hidden  = false;
 }
 
