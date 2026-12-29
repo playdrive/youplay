@@ -21,15 +21,17 @@ body{color:#dde8ff;font-family:'Sarabun',sans-serif,'Segoe UI',sans-serif;displa
 @keyframes pulse{0%,100%{transform:scale(1);opacity:1}50%{transform:scale(1.1);opacity:.7}}
 .fp-title{font-size:26px;font-weight:700;color:#fff;}
 
-/* แถบคนร้อง / เพลงถัดไป — อยู่เหนือวิดีโอ ไม่ทับเนื้อร้อง */
-#strip{display:none;flex-shrink:0;align-items:center;justify-content:space-between;gap:3vw;background:#0d0d1a;border-bottom:2px solid #2a2a55;padding:.5vw 1.6vw;font-size:clamp(18px,2vw,40px);line-height:1.4;}
+/* แถบคนร้อง / เพลงถัดไป — ลอยทับขอบบนของวิดีโอ คลิกทะลุไปที่วิดีโอได้
+   พื้นเข้มพอให้อ่านออกบนวิดีโอสีสว่าง แล้วจางหายด้านล่าง */
+:root{--strip-fs:clamp(18px,2vw,40px);}
+#strip{display:none;position:absolute;top:0;left:0;right:0;z-index:15;pointer-events:none;align-items:center;justify-content:space-between;gap:3vw;background:linear-gradient(rgba(8,8,20,.88),rgba(8,8,20,.74) 65%,rgba(8,8,20,0));padding:.5vw 1.6vw 1.5vw;font-size:var(--strip-fs);line-height:1.4;text-shadow:0 1px 3px #000,0 0 8px rgba(0,0,0,.8);}
 #strip.show{display:flex;}
 #strip>div{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
 #sNow{flex-shrink:0;max-width:45%;}
 #sNow b{color:#2dd4bf;}
-#sNext{color:#a9b6dd;margin-left:auto;}
+#sNext{color:#dde8ff;margin-left:auto;}
 #sNext b{color:#fff;}
-#strip.soon{background:#5a1230;border-bottom-color:#ff4d6d;}
+#strip.soon{background:linear-gradient(rgba(110,16,52,.95),rgba(110,16,52,.82) 65%,rgba(110,16,52,0));}
 #strip.soon #sNext{color:#fff;}
 #strip.soon #sNext b{color:#fbbf24;}
 
@@ -38,6 +40,7 @@ body{color:#dde8ff;font-family:'Sarabun',sans-serif,'Segoe UI',sans-serif;displa
    ลอยมุมขวาบน เพราะเนื้อร้องมักอยู่ด้านล่าง · คลิกทะลุไปที่วิดีโอได้ */
 #qrSide{display:none;position:absolute;top:2.5vh;right:1.5vw;z-index:15;width:12vw;padding-bottom:.5vw;border-radius:8px;background:#fff;color:#111;text-align:center;font-size:clamp(12px,1.25vw,26px);font-weight:700;line-height:1.3;pointer-events:none;}
 #qrSide img{display:block;width:100%;border-radius:8px;}
+#strip.show~#playerWrap #qrSide{top:calc(var(--strip-fs)*1.4 + 2vw + 1vh);}   /* อยู่ใต้แถบ */
 body:is(.mouse,.pin) #playerWrap.qr #qrSide{display:block;}
 /* แผ่นใสรับเมาส์ตอนเพิ่งเข้าจอ (วิดีโอไม่ส่งเหตุการณ์เมาส์ออกมา) แล้วหายไปทันทีเพื่อให้กดวิดีโอได้ */
 #shield{position:absolute;inset:0;z-index:10;}
