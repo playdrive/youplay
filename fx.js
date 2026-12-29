@@ -66,28 +66,30 @@ function fxHtml(fx, esc) {
   return '<canvas></canvas><div class="fx-t">' + (fx.fire ? '🎆' : '👏') + ' ขอบคุณ<b>' + esc(fx.singer) + '</b>'
     + (fx.score ? '<span class="fx-s">' + Number(fx.score) + '</span>คะแนน' : '') + '</div>';
 }
-// เสียงปรบมือจริง (applause.mp3: "cheering and clapping crowd 1" โดย AlaskaRobotics, CC0, freesound.org/s/221568)
-var fxAudio = null, clapBuf = null, clapLoad = null;
-// โหลดไว้ล่วงหน้าเมื่อเปิดเอฟเฟกต์ เพลงจบแล้วเสียงจะได้ขึ้นทันที
-function loadApplause() {
+// เสียงจริงของเอฟเฟกต์ (CC0 จาก freesound.org)
+//   applause.mp3  — "cheering and clapping crowd 1" โดย AlaskaRobotics, /s/221568
+//   fireworks.mp3 — "Firework Show (Short)" โดย RyanKingArt, /s/525157 (ตัด 6 วินาทีแรก)
+var fxAudio = null, fxBuf = {}, fxLoad = {};
+// โหลดไว้ล่วงหน้าเมื่อเลือกเอฟเฟกต์ เพลงจบแล้วเสียงจะได้ขึ้นทันที
+function loadSound(name) {
   var O = window.OfflineAudioContext || window.webkitOfflineAudioContext;
-  if (clapLoad || !O) return;
-  clapLoad = fetch('applause.mp3').then(function(r){ if (!r.ok) throw 0; return r.arrayBuffer(); })
+  if (fxLoad[name] || !O) return;
+  fxLoad[name] = fetch(name + '.mp3').then(function(r){ if (!r.ok) throw 0; return r.arrayBuffer(); })
     .then(function(b){ return new O(1, 1, 44100).decodeAudioData(b); })
-    .then(function(b){ clapBuf = b; }).catch(function(){ clapLoad = null; });   // โหลดไม่ได้ → ลองใหม่ครั้งหน้า
+    .then(function(b){ fxBuf[name] = b; }).catch(function(){ fxLoad[name] = null; });   // โหลดไม่ได้ → ลองใหม่ครั้งหน้า
 }
-// เล่นเสียงปรบมือ sec วินาที — คืนฟังก์ชันสำหรับหยุด
-function applause(level, sec) {
+// เล่นเสียง sec วินาที แล้วค่อยๆ เบาลง — คืนฟังก์ชันสำหรับหยุด
+function playSound(name, level, sec) {
   var C = window.AudioContext || window.webkitAudioContext, off = false, src = null;
   if (!C || level <= 0) return function(){};
-  loadApplause();
+  loadSound(name);
   var began = Date.now();
-  Promise.resolve(clapLoad).then(function() {
-    var late = (Date.now()-began)/1000;
-    if (off || !clapBuf || late > 2) return;
+  Promise.resolve(fxLoad[name]).then(function() {
+    var late = (Date.now()-began)/1000, buf = fxBuf[name];
+    if (off || !buf || late > 2) return;
     fxAudio = fxAudio || new C(); fxAudio.resume();
-    var t = fxAudio.currentTime, len = Math.min(sec-late, clapBuf.duration), v = fxAudio.createGain();
-    src = fxAudio.createBufferSource(); src.buffer = clapBuf;
+    var t = fxAudio.currentTime, len = Math.min(sec-late, buf.duration), v = fxAudio.createGain();
+    src = fxAudio.createBufferSource(); src.buffer = buf;
     v.gain.setValueAtTime(level/100, t);
     v.gain.setValueAtTime(level/100, t+Math.max(0,len-1.5));
     v.gain.linearRampToValueAtTime(0, t+len);

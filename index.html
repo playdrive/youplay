@@ -141,6 +141,7 @@ body{font-family:'Sarabun',sans-serif;background:var(--bg);color:var(--txt);heig
 .dlg [hidden]{display:none;}
 .dlg select{width:100%;color:var(--txt);}
 .dlg-col{display:flex;flex-direction:column;gap:8px;margin:12px 0;}
+.ann-fest{max-height:min(230px,30vh);overflow-y:auto;padding:2px;} .ann-pre .btn-sm{color:var(--txt);} .ann-pre .btn-sm.on{border-color:var(--y);} .ann-pre .btn-sm:focus-visible{outline:2px solid var(--g);} .dlg h4 small{font-weight:400;color:var(--txt2);}
 .ann-pre{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px;}
 .dlg h4{font-size:17px;margin:20px 0 4px;padding-top:16px;border-top:1px solid var(--bdr);}
 .sync-row{display:flex;gap:8px;} .sync-row input{flex:1;min-width:0;}
@@ -655,8 +656,10 @@ input[type=range].vslider::-webkit-slider-thumb{-webkit-appearance:none;width:12
   <form method="dialog" onsubmit="setAnn(document.getElementById('annInp').value)">
     <h3>ข้อความวิ่งบนจอ 2</h3>
     <label for="annInp">ข้อความ</label>
-    <input id="annInp" maxlength="120" required pattern=".*\S.*" title="ใส่ข้อความ" autocomplete="off">
+    <input id="annInp" oninput="annMark()" maxlength="120" required pattern=".*\S.*" title="ใส่ข้อความ" autocomplete="off">
     <div class="ann-pre" id="annPre"></div>
+    <h4>เทศกาล <small>ใกล้ถึงอยู่ก่อน</small></h4>
+    <div class="ann-pre ann-fest" id="annFest"></div>
     <div class="dlg-acts">
       <button type="button" class="btn-sm" id="annOff" onclick="setAnn('')">เอาประกาศออก</button>
       <button type="button" class="btn-sm" onclick="document.getElementById('annDlg').close()">ยกเลิก</button>
@@ -719,8 +722,8 @@ input[type=range].vslider::-webkit-slider-thumb{-webkit-appearance:none;width:12
 
 <script src="config.js"></script>
 <script src="qrcode.js"></script>
-<script src="fx.js?v=4"></script>
-<script src="extras.js?v=11"></script>
+<script src="fx.js?v=5"></script>
+<script src="extras.js?v=13"></script>
 <script>
 // ═══════════════════════════════════════════
 // STATE
@@ -2429,7 +2432,7 @@ function renderReqs() {
 renderReqs();
 ['สุขสันต์วันเกิด 🎂','อาหารพร้อมแล้ว 🍽️','ขอเพลงได้เลย สแกน QR 🎤','เพลงสุดท้ายแล้ว ขอบคุณทุกคน 🙏'].forEach(function(t){
   var b=document.createElement('button'); b.type='button'; b.className='btn-sm'; b.textContent=t;
-  b.onclick=function(){ el('annInp').value=t; }; el('annPre').appendChild(b);
+  b.onclick=function(){ el('annInp').value=t; annMark(); }; el('annPre').appendChild(b);
 });
 initExtras();
 renderQrMini();

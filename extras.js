@@ -95,21 +95,86 @@ function setFill(id) {
 
 // ── เอฟเฟกต์ร้องจบ ──
 var fxMode = String(lsGet('yp5_fx', '3')), fx = null, FX_MS = 6000;
-function fxClap() { return fxMode === '1' || fxMode === '2'; }      // พลุ + คะแนน ไม่มีเสียงปรบมือ
+function fxSound() { return fxMode === '3' ? 'fireworks' : 'applause'; }
 function startFx() {
   fx = { id:newId(), singer:nowEntry.singer, fire:fxMode === '3', score:fxMode === '2' || fxMode === '3' ? 80 + Math.floor(Math.random()*21) : 0 };
-  var hush = fxClap() ? applause(effVol(), 6) : function(){}, calm = null, box = el('inlineFx');
+  var hush = playSound(fxSound(), effVol(), 6), calm = null, box = el('inlineFx');
   if (!isPopped) { box.innerHTML = fxHtml(fx, esc); box.hidden = false; calm = fxDraw(fx, box.querySelector('canvas'), FX_MS); }
   var timer = setTimeout(function(){ clearFx(); autoAdvance(); }, FX_MS);
   fx.stop = function(){ clearTimeout(timer); hush(); if (calm) calm(); box.hidden = true; box.innerHTML = ''; };
   sendStrip();
 }
 function clearFx() { if (!fx) return; var f = fx; fx = null; f.stop(); sendStrip(); }
-function setFx(v) { fxMode = v; lsSet('yp5_fx', v); if (fxClap()) loadApplause(); }
+function setFx(v) { fxMode = v; lsSet('yp5_fx', v); if (v !== '0') loadSound(fxSound()); }
 
 // ── ประกาศบนจอ 2 ──
 var annText = '';
-function openAnn() { el('annInp').value = annText; el('annOff').hidden = !annText; el('annDlg').showModal(); el('annInp').select(); }
+// ข้อความเทศกาล [เดือน, วัน, ชื่อปุ่ม, ข้อความ] · วันพระ/จันทรคติเลื่อนทุกปี วันที่ในนี้จึงเป็นค่าประมาณ ใช้เรียงลำดับเท่านั้น
+var FESTS = [
+  [1,1,'🎉 ปีใหม่','สวัสดีปีใหม่ {ปี} ขอให้มีความสุข สุขภาพแข็งแรง ร่ำรวยตลอดปี 🎉'],
+  [1,11,'🎈 วันเด็ก','สุขสันต์วันเด็กแห่งชาติ ขอให้เด็กๆ สนุกกันเต็มที่ 🎈'],
+  [1,16,'📚 วันครู','สุขสันต์วันครู ขอขอบพระคุณคุณครูทุกท่าน 💐'],
+  [2,5,'🧧 ตรุษจีน','ซินเจียยู่อี่ ซินนี้ฮวดไช้ เฮงๆ รวยๆ ตลอดปี 🧧'],
+  [2,14,'❤️ วาเลนไทน์','สุขสันต์วันวาเลนไทน์ ขอให้ทุกคนสมหวังในความรัก ❤️'],
+  [2,27,'🪷 มาฆบูชา','วันมาฆบูชา ขอให้ทุกท่านอิ่มบุญ มีความสุขความเจริญ 🪷'],
+  [4,5,'🏮 เช็งเม้ง','เทศกาลเช็งเม้ง รำลึกถึงบรรพบุรุษ พร้อมหน้ากันทั้งครอบครัว 🏮'],
+  [4,6,'🏵️ วันจักรี','วันจักรี น้อมรำลึกในพระมหากรุณาธิคุณแห่งพระบรมราชจักรีวงศ์'],
+  [4,13,'💦 สงกรานต์','สุขสันต์วันสงกรานต์ สวัสดีปีใหม่ไทย เล่นน้ำปลอดภัย เดินทางสวัสดิภาพ 💦'],
+  [4,13,'👵 วันผู้สูงอายุ','วันผู้สูงอายุ ขอให้คุณปู่ย่าตายายสุขภาพแข็งแรง อายุยืนยาว 🙏'],
+  [4,14,'👨‍👩‍👧 วันครอบครัว','สุขสันต์วันครอบครัว ขอให้ทุกบ้านอบอุ่นและมีความสุข 🏡'],
+  [5,1,'👷 วันแรงงาน','สุขสันต์วันแรงงาน ขอบคุณคนทำงานทุกคน วันนี้พักให้เต็มที่ 💪'],
+  [5,4,'🏵️ วันฉัตรมงคล','ทรงพระเจริญ เนื่องในวันฉัตรมงคล'],
+  [5,12,'🌾 พืชมงคล','วันพืชมงคล ขอให้พืชผลอุดมสมบูรณ์ ขอบคุณเกษตรกรไทย 🌾'],
+  [5,20,'🪷 วิสาขบูชา','วันวิสาขบูชา ขอให้ทุกท่านอิ่มบุญ มีความสุขความเจริญ 🪷'],
+  [5,25,'🚀 บุญบั้งไฟ','งานบุญบั้งไฟ ม่วนซื่นโฮแซว ขอให้ฝนฟ้าตกต้องตามฤดูกาล 🚀'],
+  [6,3,'🏵️ วันเฉลิมฯ พระราชินี','ทรงพระเจริญ เนื่องในวันเฉลิมพระชนมพรรษา สมเด็จพระนางเจ้าฯ พระบรมราชินี'],
+  [6,28,'👻 ผีตาโขน','งานบุญหลวงและการละเล่นผีตาโขน มาม่วนนำกันเด้อ 👻'],
+  [7,18,'🪷 อาสาฬหบูชา','วันอาสาฬหบูชา ขอให้ทุกท่านอิ่มบุญ มีความสุขความเจริญ 🪷'],
+  [7,19,'🕯️ เข้าพรรษา','เทศกาลเข้าพรรษา ทำบุญ ถวายเทียน ลด ละ เลิก เพื่อสุขภาพที่ดี 🕯️'],
+  [7,28,'🏵️ วันเฉลิมฯ ในหลวง','ทรงพระเจริญ เนื่องในวันเฉลิมพระชนมพรรษา พระบาทสมเด็จพระเจ้าอยู่หัว'],
+  [8,12,'🤍 วันแม่','สุขสันต์วันแม่ รักแม่ที่สุดในโลก 🤍'],
+  [8,25,'🏮 สารทจีน','เทศกาลสารทจีน ขอให้ครอบครัวร่มเย็น กิจการรุ่งเรือง 🏮'],
+  [9,25,'🥮 ไหว้พระจันทร์','สุขสันต์วันไหว้พระจันทร์ ขอให้ครอบครัวพร้อมหน้า กลมเกลียว 🥮'],
+  [9,28,'🙏 สารทไทย','บุญสารทไทย บุญเดือนสิบ ร่วมทำบุญอุทิศให้บรรพบุรุษ 🙏'],
+  [10,8,'🥬 กินเจ','เทศกาลกินเจ อิ่มบุญ อิ่มใจ สุขภาพดีถ้วนหน้า 🥬'],
+  [10,13,'🏵️ วันนวมินทรมหาราช','วันนวมินทรมหาราช น้อมรำลึกในพระมหากรุณาธิคุณ'],
+  [10,16,'🪷 ออกพรรษา','เทศกาลออกพรรษา ตักบาตรเทโว ขอให้ทุกท่านอิ่มบุญ 🪷'],
+  [10,17,'🐉 บั้งไฟพญานาค','บั้งไฟพญานาค ไหลเรือไฟ งานบุญริมโขง ยินดีต้อนรับทุกท่าน 🐉'],
+  [10,23,'🏵️ วันปิยมหาราช','วันปิยมหาราช น้อมรำลึกในพระมหากรุณาธิคุณ'],
+  [10,30,'🎃 ฮาโลวีน','Happy Halloween คืนนี้ใครร้องเพี้ยน ผีหลอกนะ 🎃'],
+  [11,1,'🙏 ทอดกฐิน','ขออนุโมทนาบุญกับงานทอดกฐิน อิ่มบุญกันถ้วนหน้า 🙏'],
+  [11,14,'🪔 ลอยกระทง','สุขสันต์วันลอยกระทง ขอให้ทุกข์โศกลอยไป มีแต่สิ่งดีๆ เข้ามา 🪔'],
+  [11,14,'🏮 ยี่เป็ง','สุขสันต์วันยี่เป็ง ม่วนอกม่วนใจ๋ ขอหื้อมีความสุขกู้คน 🏮'],
+  [12,5,'💛 วันพ่อ','สุขสันต์วันพ่อแห่งชาติ รักพ่อที่สุดในโลก 💛'],
+  [12,10,'📜 วันรัฐธรรมนูญ','วันรัฐธรรมนูญ สุขสันต์วันหยุด พักผ่อนกันให้เต็มที่ 📜'],
+  [12,25,'🎄 คริสต์มาส','Merry Christmas สุขสันต์วันคริสต์มาส 🎄'],
+  [12,31,'🎆 ส่งท้ายปี','ส่งท้ายปีเก่า ต้อนรับปีใหม่ {ปี} มานับถอยหลังด้วยกัน 🎆'],
+  ['2027-03-10',0,'🌙 ฮารีรายอ อีดิลฟิตรี','สุขสันต์วันฮารีรายออีดิลฟิตรี ขอให้มีความสุขทุกครอบครัว 🌙'],
+  ['2027-05-17',0,'🕌 ฮารีรายอ อีดิลอัฎฮา','สุขสันต์วันฮารีรายออีดิลอัฎฮา ขอให้มีความสุขทุกครอบครัว 🕌']
+];
+// เรียงตามวันที่จะถึง · เลยไปแล้วไม่เกิน 3 วันยังนับว่าอยู่ในเทศกาล
+function festList(now) {
+  var day = 864e5, from = new Date(now.getFullYear(), now.getMonth(), now.getDate()-3), y = now.getFullYear();
+  return FESTS.map(function(f, i) {
+    var at;
+    if (typeof f[0] === 'string') {      // ปฏิทินอิสลาม ปีละราว 354 วัน
+      var p = f[0].split('-'), t = new Date(+p[0], p[1]-1, +p[2]).getTime(), step = 354.367*day;
+      at = new Date(t + Math.ceil((from-t)/step)*step);
+    } else { at = new Date(y, f[0]-1, f[1]); if (at < from) at = new Date(y+1, f[0]-1, f[1]); }
+    var ny = at.getFullYear() + 543 + (f[0] === 12 ? 1 : 0);
+    return { at:at.getTime(), i:i, name:f[2], text:f[3].replace('{ปี}', ny) };
+  }).sort(function(a, b){ return a.at-b.at || a.i-b.i; });
+}
+function annMark() { document.querySelectorAll('#annDlg .ann-pre .btn-sm').forEach(function(b){ b.classList.toggle('on', (b.dataset.t || b.textContent) === el('annInp').value); }); }
+function renderFest() {
+  var box = el('annFest'); box.innerHTML = '';
+  festList(new Date()).forEach(function(f) {
+    var b = document.createElement('button'); b.type = 'button'; b.className = 'btn-sm'; b.textContent = f.name; b.title = b.dataset.t = f.text;
+    b.onclick = function(){ el('annInp').value = f.text; annMark(); }; box.appendChild(b);
+  });
+  annMark(); box.scrollTop = 0;
+}
+function openAnn() { el('annInp').value = annText; el('annOff').hidden = !annText; renderFest(); el('annDlg').showModal(); el('annFest').scrollTop = 0; el('annInp').select(); }
 function setAnn(t) {
   annText = String(t||'').trim().slice(0,120);
   el('annBtn').setAttribute('aria-pressed', !!annText);
@@ -603,7 +668,7 @@ function initExtras() {
   }
   resetSigs(); renderListSelects(); renderRemote();
   el('fxSel').value = fxMode; if (!el('fxSel').value) el('fxSel').value = fxMode = '3';
-  if (fxClap()) loadApplause();
+  if (fxMode !== '0') loadSound(fxSound());
   var m = /^#sync=([a-z0-9]+)$/i.exec(location.hash);
   if (m) {
     history.replaceState(null, '', location.pathname + location.search);
