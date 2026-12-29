@@ -25,6 +25,7 @@ const MIME = {
   '.css':  'text/css; charset=utf-8',
   '.svg':  'image/svg+xml',
   '.png':  'image/png',
+  '.mp3':  'audio/mpeg',
   '.jpg':  'image/jpeg',
   '.json': 'application/json; charset=utf-8',
   '.webmanifest': 'application/manifest+json; charset=utf-8',

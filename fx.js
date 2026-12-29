@@ -27,24 +27,32 @@ function fxHtml(fx, esc) {
   return '<canvas></canvas><div class="fx-t">👏 ขอบคุณ<b>' + esc(fx.singer) + '</b>'
     + (fx.score ? '<span class="fx-s">' + Number(fx.score) + '</span>คะแนน' : '') + '</div>';
 }
-// เสียงปรบมือสังเคราะห์ (ไม่ต้องโหลดไฟล์เสียง) — คืนฟังก์ชันสำหรับหยุด
-var fxAudio = null;
+// เสียงปรบมือจริง (applause.mp3: "cheering and clapping crowd 1" โดย AlaskaRobotics, CC0, freesound.org/s/221568)
+var fxAudio = null, clapBuf = null, clapLoad = null;
+// โหลดไว้ล่วงหน้าเมื่อเปิดเอฟเฟกต์ เพลงจบแล้วเสียงจะได้ขึ้นทันที
+function loadApplause() {
+  var O = window.OfflineAudioContext || window.webkitOfflineAudioContext;
+  if (clapLoad || !O) return;
+  clapLoad = fetch('applause.mp3').then(function(r){ if (!r.ok) throw 0; return r.arrayBuffer(); })
+    .then(function(b){ return new O(1, 1, 44100).decodeAudioData(b); })
+    .then(function(b){ clapBuf = b; }).catch(function(){ clapLoad = null; });   // โหลดไม่ได้ → ลองใหม่ครั้งหน้า
+}
+// เล่นเสียงปรบมือ sec วินาที — คืนฟังก์ชันสำหรับหยุด
 function applause(level, sec) {
-  var C = window.AudioContext || window.webkitAudioContext;
+  var C = window.AudioContext || window.webkitAudioContext, off = false, src = null;
   if (!C || level <= 0) return function(){};
-  try {
+  loadApplause();
+  var began = Date.now();
+  Promise.resolve(clapLoad).then(function() {
+    var late = (Date.now()-began)/1000;
+    if (off || !clapBuf || late > 2) return;
     fxAudio = fxAudio || new C(); fxAudio.resume();
-    var rate = fxAudio.sampleRate, n = Math.floor(rate*sec), buf = fxAudio.createBuffer(2, n, rate);
-    for (var ch = 0; ch < 2; ch++) {
-      var d = buf.getChannelData(ch), claps = Math.floor(sec*90), len = Math.floor(rate*.018);
-      for (var k = 0; k < claps; k++) {
-        var at = Math.floor(Math.random()*(n-len)), p = at/n, amp = (.15+Math.random()*.35)*Math.min(1,p*8)*Math.min(1,(1-p)*2.5);
-        for (var i = 0; i < len; i++) d[at+i] += (Math.random()*2-1)*amp*Math.exp(-i/(len*.22));
-      }
-    }
-    var src = fxAudio.createBufferSource(), f = fxAudio.createBiquadFilter(), v = fxAudio.createGain();
-    f.type = 'bandpass'; f.frequency.value = 1500; f.Q.value = .6; v.gain.value = level/100*.8;
-    src.buffer = buf; src.connect(f); f.connect(v); v.connect(fxAudio.destination); src.start();
-    return function(){ try { src.stop(); } catch(_) {} };
-  } catch(_) { return function(){}; }
+    var t = fxAudio.currentTime, len = Math.min(sec-late, clapBuf.duration), v = fxAudio.createGain();
+    src = fxAudio.createBufferSource(); src.buffer = clapBuf;
+    v.gain.setValueAtTime(level/100, t);
+    v.gain.setValueAtTime(level/100, t+Math.max(0,len-1.5));
+    v.gain.linearRampToValueAtTime(0, t+len);
+    src.connect(v); v.connect(fxAudio.destination); src.start(t, 0, len);
+  }).catch(function(){});
+  return function(){ off = true; try { src.stop(); } catch(_) {} };
 }

@@ -88,14 +88,14 @@ function setFill(id) {
 var fxMode = String(lsGet('yp5_fx', '0')), fx = null, FX_MS = 6000;
 function startFx() {
   fx = { id:newId(), singer:nowEntry.singer, score:fxMode === '2' ? 80 + Math.floor(Math.random()*21) : 0 };
-  var hush = applause(effVol(), 4.5), calm = null, box = el('inlineFx');
+  var hush = applause(effVol(), 6), calm = null, box = el('inlineFx');
   if (!isPopped) { box.innerHTML = fxHtml(fx, esc); box.hidden = false; calm = confetti(box.querySelector('canvas'), FX_MS); }
   var timer = setTimeout(function(){ clearFx(); autoAdvance(); }, FX_MS);
   fx.stop = function(){ clearTimeout(timer); hush(); if (calm) calm(); box.hidden = true; box.innerHTML = ''; };
   sendStrip();
 }
 function clearFx() { if (!fx) return; var f = fx; fx = null; f.stop(); sendStrip(); }
-function setFx(v) { fxMode = v; lsSet('yp5_fx', v); }
+function setFx(v) { fxMode = v; lsSet('yp5_fx', v); if (v !== '0') loadApplause(); }
 
 // ── ประกาศบนจอ 2 ──
 var annText = '';
@@ -314,9 +314,85 @@ function renderSync() {
   el('syncSt').className = syncErr ? 'sync-err' : '';
 }
 
+// ── playlist กลาง (ทุกคนที่เปิดเว็บเห็นชุดเดียวกัน แก้ได้เมื่อมีรหัส) ──
+var cenD = lsGet('yp5_cen', null) || {}, cenKey = lsGet('yp5_cenkey', '') || '', cenAt = 0;
+var cenV = Number(cenD.v) || 0, cenItems = [];
+var CEN_ERR = { key:'รหัสไม่ถูกต้อง', nokey:'ยังไม่ได้ตั้งรหัส playlist กลางใน Cloudflare', busy:'ใส่รหัสผิดหลายครั้ง รอ 1 นาทีแล้วลองใหม่', full:'playlist กลางเต็มแล้ว (2,000 เพลง) ลบเพลงที่ไม่ใช้ก่อน', big:'เพลงในชุดนี้มากเกินไป แบ่งเป็นชุดเล็กลงแล้วส่งใหม่' };
+function cenTake(d) {
+  if (!Array.isArray(d.items)) return;
+  cenV = d.v; cenItems = cleanItems(d.items);
+  lsSet('yp5_cen', { v:cenV, items:cenItems.map(function(p){ return { id:p.id, title:p.title, ch:p.ch }; }) });
+  renderCen(); if (!el('searchArea').hidden) renderFound();
+}
+async function cenLoad() {
+  if (!canSync() || Date.now() - cenAt < 60000) return;
+  cenAt = Date.now();
+  try { var r = await fetch(apiUrl('api/central?v=' + (cenItems.length ? cenV : ''))); if (r.ok) cenTake(await r.json()); } catch(_) { cenAt = 0; }
+}
+function findCentral(raw) {
+  var w = raw.toLowerCase().split(/\s+/).filter(Boolean), mine = {};
+  if (!w.length || isYtUrl(raw)) return [];
+  lists.forEach(function(l){ l.items.forEach(function(p){ mine[p.id] = 1; }); });
+  return cenItems.filter(function(p){ var t = (p.title + ' ' + p.ch).toLowerCase(); return !mine[p.id] && w.every(function(x){ return t.indexOf(x) >= 0; }); });
+}
+function cenRow(item, del) {
+  var d = document.createElement('div'), has = playlist.some(function(p){ return p.id === item.id; }); d.className = 'pf-row';
+  d.innerHTML = '<img src="' + item.thumb + '" alt="" loading="lazy"><div><div class="q-singer" title="' + esc(item.title) + '">' + esc(item.title) + '</div><div class="q-song">' + esc(item.ch) + '</div></div>'
+    + '<button class="btn-sm">' + (has ? '✓ เพิ่มแล้ว' : '+ เพิ่ม') + '</button><button class="btn-sm">🎤 เข้าคิว</button>' + (del ? '<button class="btn-sm" title="ลบออกจาก playlist กลาง">🗑</button>' : '');
+  var b = d.querySelectorAll('button');
+  b[0].disabled = has;
+  b[0].setAttribute('aria-label', 'เพิ่มเข้า playlist: ' + item.title); b[1].setAttribute('aria-label', 'เข้าคิวร้อง: ' + item.title);
+  b[0].onclick = function(){ if (addToPl(item)) { addQueueCard(item); renderCen(); } };
+  b[1].onclick = function(){ askSinger({ item:item }); };
+  if (del) { b[2].setAttribute('aria-label', 'ลบออกจาก playlist กลาง: ' + item.title);
+    b[2].onclick = function(){ if (confirm('ลบ "' + item.title + '" ออกจาก playlist กลาง? ทุกคนจะไม่เห็นเพลงนี้')) cenEdit({ del:[item.id] }); }; }
+  return d;
+}
+function openCen() { el('cenQ').value = ''; el('cenDlg').showModal(); renderCen(); cenLoad(); }
+function renderCen() {
+  el('cenBtn').hidden = !canSync();
+  el('cenBtn').textContent = '🌐 playlist กลาง' + (cenItems.length ? ' (' + cenItems.length + ')' : '');
+  if (!el('cenDlg').open) return;
+  var w = el('cenQ').value.toLowerCase().split(/\s+/).filter(Boolean), box = el('cenList');
+  var hit = cenItems.filter(function(p){ var t = (p.title + ' ' + p.ch).toLowerCase(); return w.every(function(x){ return t.indexOf(x) >= 0; }); });
+  el('cenSum').textContent = !cenItems.length ? 'ยังไม่มีเพลงกลาง' : !hit.length ? 'ไม่พบเพลงนี้ใน playlist กลาง'
+    : (w.length ? 'พบ ' + hit.length : 'ทุกคนใช้ร่วมกัน ' + hit.length) + ' เพลง' + (hit.length > 200 ? ' แสดง 200 เพลงแรก พิมพ์ชื่อเพื่อหาต่อ' : '');
+  box.innerHTML = '';
+  hit.slice(0,200).forEach(function(p){ box.appendChild(cenRow(p, !!cenKey)); });
+  el('cenLogin').hidden = !!cenKey; el('cenTools').hidden = !cenKey;
+  el('cenPush').textContent = 'ส่ง "' + plName + '" (' + playlist.length + ' เพลง) ขึ้นกลาง';
+}
+async function cenEdit(body, key) {
+  var r, d = {};
+  try {
+    r = await fetch(apiUrl('api/central'), { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(Object.assign({ key:key || cenKey }, body)) });
+    d = await r.json();
+  } catch(_) {}
+  if (r && r.ok) { cenTake(d); return d; }
+  if (d.error === 'key' && !key) cenLock();
+  toast(CEN_ERR[d.error] || 'แก้ playlist กลางไม่ได้ ตรวจอินเทอร์เน็ตแล้วลองใหม่', 'err');
+  return null;
+}
+async function cenUnlock() {
+  var k = el('cenPw').value.trim();
+  if (!k) { el('cenPw').focus(); return; }
+  if (await cenEdit({}, k)) { cenKey = k; lsSet('yp5_cenkey', k); el('cenPw').value = ''; renderCen(); toast('แก้ playlist กลางได้แล้ว', 'ok'); }
+}
+function cenLock() { cenKey = ''; lsSet('yp5_cenkey', ''); renderCen(); }
+async function cenPush() {
+  if (!playlist.length) { toast('playlist นี้ยังไม่มีเพลง', 'err'); return; }
+  el('cenPush').disabled = true;
+  var d = await cenEdit({ add:playlist.map(function(p){ return { id:p.id, title:p.title, ch:p.ch }; }) });
+  el('cenPush').disabled = false;
+  if (d) toast(d.added ? 'ส่งขึ้นกลาง ' + d.added + ' เพลงแล้ว' : 'ทุกเพลงในชุดนี้อยู่ใน playlist กลางแล้ว', 'ok');
+}
+
 function initExtras() {
+  if (canSync()) cenItems = cleanItems(cenD.items);
+  renderCen(); cenLoad();
   resetSigs(); renderListSelects(); renderRemote();
   el('fxSel').value = fxMode; if (!el('fxSel').value) el('fxSel').value = fxMode = '0';
+  if (fxMode !== '0') loadApplause();
   var m = /^#sync=([a-z0-9]+)$/i.exec(location.hash);
   if (m) {
     history.replaceState(null, '', location.pathname + location.search);
@@ -326,6 +402,6 @@ function initExtras() {
     }
   }
   if (syncS) syncNow();
-  document.addEventListener('visibilitychange', function(){ if (!document.hidden) syncNow(); });
+  document.addEventListener('visibilitychange', function(){ if (!document.hidden) { syncNow(); cenLoad(); } });
   if (remKey && !reqOn) syncReq();
 }

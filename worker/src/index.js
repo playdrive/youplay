@@ -1,6 +1,7 @@
 // ═══════════════════════════════════════════════════════════
 // YouPlay API สำหรับ Cloudflare Workers — ทำงานเหมือน /api/ ใน server.js
 //   GET  /api/search?q=   POST /api/room   GET|POST /api/request   POST /api/remote
+//   GET|POST /api/central  (playlist กลาง — อ่านได้ทุกคน แก้ได้เมื่อมีรหัส CENTRAL_KEY · มีเฉพาะที่นี่)
 //   POST /api/sync  (ซิงก์ playlist ข้ามเครื่อง — มีเฉพาะที่นี่)
 // แก้กติกาที่นี่แล้วต้องแก้ใน server.js ด้วย (และกลับกัน)
 // ใส่ YouTube API key (ไม่บังคับ):  npx wrangler secret put YOUTUBE_API_KEY
@@ -191,6 +192,42 @@ export class Sync extends DurableObject {
   async alarm() { await this.ctx.storage.deleteAll(); }
 }
 
+// ── playlist กลาง (มีตัวเดียวทั้งระบบ) ──
+// รหัสแก้ไข:  npx wrangler secret put CENTRAL_KEY · เพิ่ม/ลบทีละเพลง จึงช่วยกันแก้หลายคนได้โดยไม่ทับกัน
+const CENTRAL_MAX = 2000;
+const sameKey = async (a, b) => {
+  const h = async (s) => new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s)));
+  const [x, y] = await Promise.all([h(a), h(b)]);
+  return x.reduce((n, v, i) => n | (v ^ y[i]), 0) === 0;
+};
+export class Central extends DurableObject {
+  wrong = [];
+  async load() { const s = await this.ctx.storage.get('s'); return s ? { v: s.v, items: JSON.parse(s.items) } : { v: 0, items: [] }; }
+  async list(v) {
+    const c = await this.load();
+    return String(c.v) === v ? { status: 200, v: c.v } : { status: 200, ...c };
+  }
+  async edit(d) {
+    const now = Date.now();
+    this.wrong = this.wrong.filter((t) => now - t < 60000);
+    if (!this.env.CENTRAL_KEY) return { status: 403, error: 'nokey' };
+    if (this.wrong.length >= 10) return { status: 429, error: 'busy' };        // กันไล่เดารหัส
+    if (typeof d.key !== 'string' || !(await sameKey(d.key, this.env.CENTRAL_KEY))) { this.wrong.push(now); return { status: 403, error: 'key' }; }
+    const c = await this.load(), del = new Set(Array.isArray(d.del) ? d.del : []), before = c.items.length;
+    let items = c.items.filter((x) => !del.has(x.id));
+    const has = new Set(items.map((x) => x.id)), removed = before - items.length;
+    let added = 0;
+    for (const x of Array.isArray(d.add) ? d.add : []) {
+      if (!x || !RE_VID.test(x.id) || has.has(x.id)) continue;
+      if (items.length >= CENTRAL_MAX) return { status: 409, error: 'full', max: CENTRAL_MAX };
+      has.add(x.id); added++;
+      items.push({ id: x.id, title: text(x.title, 120) || 'YouTube Video', ch: text(x.ch, 60) });
+    }
+    if (added || removed) { c.v++; c.items = items; await this.ctx.storage.put('s', { v: c.v, items: JSON.stringify(items) }); }
+    return { status: 200, ...c, added, removed };
+  }
+}
+
 // ── เส้นทาง ──
 async function route(req, env, url) {
   const p = url.pathname, one = (ns, name) => ns.get(ns.idFromName(name));
@@ -198,6 +235,7 @@ async function route(req, env, url) {
   if (req.method === 'GET') {
     if (p === '/api/health') return json({ status: 'ok', app: 'play', ts: Date.now() });
     if (p === '/api/search') return reply(await one(env.SEARCH, 'all').query(url.searchParams.get('q')));
+    if (p === '/api/central') return reply(await one(env.CENTRAL, 'all').list(url.searchParams.get('v')));
     if (p === '/api/request') {
       const room = url.searchParams.get('room') || '';
       return RE_ROOM.test(room) ? reply(await one(env.ROOM, room).state(url.searchParams.get('me'), url.searchParams.get('v') || '')) : json({ open: false });
@@ -211,6 +249,13 @@ async function route(req, env, url) {
     if (p === '/api/room') return RE_HEX.test(d.key) ? reply(await room.host(d)) : json({ error: 'bad' }, 400);
     if (p === '/api/remote') return RE_HEX.test(d.rk) ? reply(await room.remote(d)) : json({ error: 'bad' }, 400);
     return RE_HEX.test(d.me) && RE_VID.test(d.id) ? reply(await room.ask(d)) : json({ error: 'bad' }, 400);
+  }
+  if (req.method === 'POST' && p === '/api/central') {
+    if (Number(req.headers.get('Content-Length') || 0) > SYNC_MAX * 3) return json({ error: 'big' }, 413);
+    const t = await req.text();
+    if (t.length > SYNC_MAX) return json({ error: 'big' }, 413);
+    let d; try { d = JSON.parse(t); } catch (_) {}
+    return d && typeof d === 'object' ? reply(await one(env.CENTRAL, 'all').edit(d)) : json({ error: 'bad' }, 400);
   }
   if (req.method === 'POST' && p === '/api/sync') {
     if (Number(req.headers.get('Content-Length') || 0) > SYNC_MAX * 3) return json({ error: 'big' }, 413);

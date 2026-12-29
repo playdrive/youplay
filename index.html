@@ -123,7 +123,9 @@ body{font-family:'Sarabun',sans-serif;background:var(--bg);color:var(--txt);heig
 .log-list{max-height:50vh;overflow-y:auto;margin-top:8px;}
 .log-row{display:flex;align-items:center;gap:6px;padding:8px 0;border-bottom:1px solid var(--bdr);}
 .log-row>div{flex:1;min-width:0;} .log-row small{font-size:13px;font-weight:400;color:var(--txt2);} .log-row .btn-sm{flex-shrink:0;padding:7px 9px;}
-#logDlg,#dataDlg{width:min(560px,94vw);}
+.cen-own{margin-top:12px;} .cen-own summary{cursor:pointer;color:var(--txt2);} .cen-line{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px;} .cen-line input{flex:1;min-width:160px;} .cen-line[hidden],#cenLogin[hidden]{display:none;}
+#cenBtn{width:100%;margin-top:8px;} #cenBtn[hidden]{display:none;}
+#logDlg,#cenDlg,#dataDlg{width:min(560px,94vw);}
 .dlg [hidden]{display:none;}
 .dlg select{width:100%;color:var(--txt);}
 .dlg-col{display:flex;flex-direction:column;gap:8px;margin:12px 0;}
@@ -474,7 +476,7 @@ input[type=range].vslider::-webkit-slider-thumb{-webkit-appearance:none;width:12
         <div class="q-acts">
           <button class="btn" id="qNextBtn" onclick="singNext()">▶ เรียกคิวถัดไป</button>
           <button class="btn-sm" id="annBtn" onclick="openAnn()" title="ข้อความวิ่งบนจอ 2" aria-label="ข้อความวิ่งบนจอ 2">📢</button>
-          <button class="btn-sm" onclick="openLog()" title="ประวัติเพลงที่ร้องแล้ว" aria-label="ประวัติเพลงที่ร้องแล้ว">🕘</button>
+          <button class="btn-sm" onclick="openLog()" title="ประวัติเพลงที่ร้องแล้ว" aria-label="ประวัติเพลงที่ร้องแล้ว">🎵</button>
           <button class="btn-sm" onclick="clearQueue()" title="ล้างคิวทั้งหมด" aria-label="ล้างคิวทั้งหมด">🧹</button>
         </div>
         <details class="q-set" id="qSet"><summary>⚙ ตั้งค่าคิวและเพลงคั่น</summary>
@@ -517,6 +519,7 @@ input[type=range].vslider::-webkit-slider-thumb{-webkit-appearance:none;width:12
         <button class="btn-sm" onclick="clearPl()" title="ล้างเพลงใน playlist นี้" aria-label="ล้างเพลงใน playlist นี้">🧹</button>
         <button class="btn-sm" onclick="deleteList()" title="ลบ playlist นี้" aria-label="ลบ playlist นี้">🗑</button>
       </div>
+      <button class="btn-sm" id="cenBtn" onclick="openCen()" title="เพลงที่ทุกคนใช้ร่วมกัน ค้นได้โดยไม่ใช้โควตา YouTube" hidden></button>
     </div>
     <div class="pl-list" id="plList">
       <div class="pl-empty">
@@ -636,6 +639,24 @@ input[type=range].vslider::-webkit-slider-thumb{-webkit-appearance:none;width:12
   </div>
 </dialog>
 
+<dialog class="dlg" id="cenDlg">
+  <h3>playlist กลาง</h3>
+  <p id="cenSum" role="status"></p>
+  <input id="cenQ" type="search" autocomplete="off" placeholder="ชื่อเพลงหรือศิลปิน" aria-label="หาใน playlist กลาง" oninput="renderCen()">
+  <div class="log-list" id="cenList"></div>
+  <details class="cen-own" id="cenOwn"><summary>เพิ่มหรือลบเพลงกลาง (ต้องมีรหัส)</summary>
+    <form id="cenLogin" onsubmit="event.preventDefault();cenUnlock()">
+      <label for="cenPw">รหัสแก้ไข playlist กลาง</label>
+      <div class="cen-line"><input id="cenPw" type="password" autocomplete="off"><button class="btn-sm">ยืนยันรหัส</button></div>
+    </form>
+    <div class="cen-line" id="cenTools" hidden>
+      <button class="btn-sm" id="cenPush" onclick="cenPush()"></button>
+      <button class="btn-sm" onclick="cenLock()">เอารหัสออกจากเครื่องนี้</button>
+    </div>
+  </details>
+  <div class="dlg-acts"><button class="btn" onclick="document.getElementById('cenDlg').close()">ปิด</button></div>
+</dialog>
+
 <dialog class="dlg" id="dataDlg">
   <h3>บันทึกและซิงก์ playlist</h3>
   <div class="dlg-col">
@@ -664,8 +685,8 @@ input[type=range].vslider::-webkit-slider-thumb{-webkit-appearance:none;width:12
 
 <script src="config.js"></script>
 <script src="qrcode.js"></script>
-<script src="fx.js?v=1"></script>
-<script src="extras.js?v=1"></script>
+<script src="fx.js?v=2"></script>
+<script src="extras.js?v=3"></script>
 <script>
 // ═══════════════════════════════════════════
 // STATE
@@ -964,10 +985,9 @@ function findInLists(raw) {
   return out;
 }
 function renderFound() {
-  var box = document.getElementById('plFound'), hits = findInLists(findText);
-  box.hidden = !hits.length; box.innerHTML = '';
-  if (!hits.length) return 0;
-  box.innerHTML = '<h4>ใน playlist ของคุณ (' + hits.length + ')</h4>';
+  var box = document.getElementById('plFound'), hits = findInLists(findText), cen = findCentral(findText);
+  box.hidden = !hits.length && !cen.length; box.innerHTML = '';
+  if (hits.length) box.innerHTML = '<h4>ใน playlist ของคุณ (' + hits.length + ')</h4>';
   hits.slice(0,100).forEach(function(h) {
     var d = document.createElement('div'); d.className = 'pf-row';
     d.innerHTML = '<img src="' + h.item.thumb + '" alt="" loading="lazy"><div><div class="q-singer" title="' + esc(h.item.title) + '">' + esc(h.item.title) + '</div><div class="q-song">📋 ' + esc(h.names.join(', ')) + '</div></div>'
@@ -981,7 +1001,9 @@ function renderFound() {
     b[1].onclick = function() { askSinger({ item:h.item }); };
     box.appendChild(d);
   });
-  return hits.length;
+  if (cen.length) box.insertAdjacentHTML('beforeend', '<h4>ใน playlist กลาง (' + cen.length + ')</h4>');
+  cen.slice(0,100).forEach(function(item) { box.appendChild(cenRow(item)); });
+  return hits.length + cen.length;
 }
 function liveFind() {
   var area = document.getElementById('searchArea'), t = document.getElementById('urlInput').value.trim();

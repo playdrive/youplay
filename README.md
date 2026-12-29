@@ -33,6 +33,12 @@ npx wrangler secret put YOUTUBE_API_KEY
 
 ถ้าใช้โดเมนของตัวเองแทน `github.io` ต้องเพิ่มโดเมนนั้นทั้งใน `ALLOW_ORIGINS` และเงื่อนไขใน `config.js`
 
+playlist กลาง (`/api/central`) ให้ทุกคนที่เปิดเว็บค้นเพลงชุดเดียวกันได้โดยไม่ใช้โควตา YouTube ตั้งรหัสสำหรับเพิ่ม/ลบเพลงจากโฟลเดอร์ `worker`:
+
+```powershell
+npx wrangler secret put CENTRAL_KEY
+```
+
 การซิงก์ playlist (`/api/sync`) มีเฉพาะใน Worker ใช้จากเว็บจริงเท่านั้น
 
 กติกาของ API อยู่สองที่ คือ `server.js` และ `worker/src/index.js` แก้ที่หนึ่งแล้วต้องแก้อีกที่ด้วย
