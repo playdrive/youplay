@@ -1,0 +1,36 @@
+# YouPlay
+
+เครื่องเล่น YouTube สำหรับคาราโอเกะ: หลาย playlist, คิวร้อง, จอ 2 และขอเพลงผ่าน QR
+
+## ใช้ในเครื่อง
+
+```powershell
+node server.js
+```
+
+เปิด http://127.0.0.1:8007 — ถ้าต้องการให้มือถือใน WiFi เดียวกันเข้าได้ ตั้ง `$env:HOST="0.0.0.0"` ก่อนรัน
+
+## ขึ้น GitHub Pages + Cloudflare Workers
+
+หน้าเว็บอยู่บน GitHub Pages ส่วนค้นเพลงและขอเพลงผ่าน QR อยู่ใน `worker/`
+
+1. แก้ `ALLOW_ORIGINS` ใน `worker/wrangler.toml` เป็นโดเมนของคุณ เช่น `https://ชื่อบัญชี.github.io` (ตัวพิมพ์เล็ก ไม่มี `/` ท้าย)
+2. ติดตั้ง Worker จากโฟลเดอร์ `worker`
+
+   ```powershell
+   npx wrangler login
+   npx wrangler deploy
+   ```
+
+3. นำที่อยู่ `https://youplay-api.….workers.dev` ที่ได้ ใส่ใน `YP_WORKER` ของ `config.js`
+4. push ขึ้น GitHub แล้วเปิด Settings → Pages → Deploy from a branch → `main` / `(root)`
+
+ถ้า YouTube ไม่ตอบผลค้นหาจาก Cloudflare ให้ใส่ YouTube Data API key (เก็บฝั่ง Worker คนอื่นมองไม่เห็น):
+
+```powershell
+npx wrangler secret put YOUTUBE_API_KEY
+```
+
+ถ้าใช้โดเมนของตัวเองแทน `github.io` ต้องเพิ่มโดเมนนั้นทั้งใน `ALLOW_ORIGINS` และเงื่อนไขใน `config.js`
+
+กติกาของ API อยู่สองที่ คือ `server.js` และ `worker/src/index.js` แก้ที่หนึ่งแล้วต้องแก้อีกที่ด้วย

@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <title>▶ YouPlay Player</title>
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAzMiAzMiI+PGRlZnM+PGxpbmVhckdyYWRpZW50IGlkPSJnIiB4MT0iMCIgeTE9IjAiIHgyPSIxIiB5Mj0iMSI+PHN0b3Agb2Zmc2V0PSIwJSIgc3RvcC1jb2xvcj0iI2ZmNGQ2ZCIvPjxzdG9wIG9mZnNldD0iMTAwJSIgc3RvcC1jb2xvcj0iI2M5MTg0YSIvPjwvbGluZWFyR3JhZGllbnQ+PC9kZWZzPjxyZWN0IHdpZHRoPSIzMiIgaGVpZ2h0PSIzMiIgcng9IjgiIGZpbGw9InVybCgjZykiLz48cG9seWdvbiBwb2ludHM9IjEzLDEwIDEzLDIyIDIyLDE2IiBmaWxsPSIjZmZmIi8+PC9zdmc+">
-<link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+<link href="fonts/sarabun.css" rel="stylesheet">
 <style>
 *{margin:0;padding:0;box-sizing:border-box;}
 html,body{width:100%;height:100%;background:#000;overflow:hidden;}
@@ -19,101 +19,62 @@ body{color:#dde8ff;font-family:'Sarabun',sans-serif,'Segoe UI',sans-serif;displa
 #fsProm.show{display:flex;}
 .fp-icon{font-size:60px;animation:pulse 1.4s ease-in-out infinite;}
 @keyframes pulse{0%,100%{transform:scale(1);opacity:1}50%{transform:scale(1.1);opacity:.7}}
-.fp-title{font-size:20px;font-weight:700;color:#fff;}
-.fp-sub{font-size:13px;color:#7788bb;}
+.fp-title{font-size:26px;font-weight:700;color:#fff;}
 
-/* Control bar */
-.bar{background:#0d0d1a;border-top:1px solid #2a2a55;padding:9px 13px;display:flex;align-items:center;gap:8px;flex-shrink:0;position:relative;z-index:50;}
-.bar::before{content:'';position:absolute;top:0;left:0;right:0;height:1px;background:linear-gradient(90deg,transparent,#ff4d6d,#2dd4bf,transparent);opacity:.5;}
-.info{flex:1;min-width:0;}
-.ttl{font-size:12px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#dde8ff;}
-.ch{font-size:10px;color:#7788bb;}
-.ctrls{display:flex;align-items:center;gap:6px;flex-shrink:0;}
-button{background:#1a1a36;border:1px solid #2a2a55;border-radius:7px;color:#dde8ff;cursor:pointer;font-size:13px;padding:5px 9px;font-family:inherit;transition:background .15s;white-space:nowrap;}
-button:hover{background:#222244;}
-.pp-btn{background:linear-gradient(135deg,#ff4d6d,#c9184a);border:none;border-radius:50%;width:38px;height:38px;font-size:15px;display:flex;align-items:center;justify-content:center;box-shadow:0 0 18px rgba(255,77,109,.4);padding:0;}
-.pp-btn:hover{opacity:.88;background:linear-gradient(135deg,#ff4d6d,#c9184a);}
-.sep{width:1px;height:22px;background:#2a2a55;flex-shrink:0;}
-.vol-row{display:flex;align-items:center;gap:5px;}
-.vol-ico{background:none;border:none;padding:0 3px;font-size:15px;cursor:pointer;color:#7788bb;}
-.vol-ico:hover{color:#dde8ff;background:none;}
-input[type=range]{-webkit-appearance:none;width:70px;height:4px;background:#1a1a36;border-radius:2px;outline:none;cursor:pointer;border:none;}
-input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:12px;height:12px;background:#ff4d6d;border-radius:50%;}
-.fs-btn{background:none;border:1px solid #3a3a70;border-radius:6px;color:#7788bb;font-size:14px;padding:4px 8px;cursor:pointer;}
-.fs-btn:hover{background:#1a1a36;color:#dde8ff;}
-.pl-panel{display:none;background:#0d0d1a;border-top:1px solid #2a2a55;flex-shrink:0;max-height:220px;overflow-y:auto;}
-.pl-panel.show{display:block;}
-.pl-panel::-webkit-scrollbar{width:4px;}
-.pl-panel::-webkit-scrollbar-thumb{background:#2a2a55;border-radius:2px;}
-.pl-row{display:flex;align-items:center;gap:8px;padding:7px 12px;cursor:pointer;border-bottom:1px solid #0f0f1e;border-left:3px solid transparent;transition:background .12s;}
-.pl-row:hover{background:#13132a;}
-.pl-row.active{background:rgba(255,77,109,.09);border-left-color:#ff4d6d;}
-.pl-row img{width:52px;height:33px;object-fit:cover;border-radius:4px;flex-shrink:0;}
-.pl-row .ri{flex:1;min-width:0;}
-.pl-row .rt{font-size:11.5px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#dde8ff;}
-.pl-row .rc{font-size:10px;color:#7788bb;}
-.pl-num{font-size:10px;color:#3a3a70;width:18px;text-align:center;flex-shrink:0;}
+/* แถบคนร้อง / เพลงถัดไป — อยู่เหนือวิดีโอ ไม่ทับเนื้อร้อง */
+#strip{display:none;flex-shrink:0;align-items:center;justify-content:space-between;gap:3vw;background:#0d0d1a;border-bottom:2px solid #2a2a55;padding:.5vw 1.6vw;font-size:clamp(18px,2vw,40px);line-height:1.4;}
+#strip.show{display:flex;}
+#strip>div{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+#sNow{flex-shrink:0;max-width:45%;}
+#sNow b{color:#2dd4bf;}
+#sNext{color:#a9b6dd;margin-left:auto;}
+#sNext b{color:#fff;}
+#strip.soon{background:#5a1230;border-bottom-color:#ff4d6d;}
+#strip.soon #sNext{color:#fff;}
+#strip.soon #sNext b{color:#fbbf24;}
 
-/* ═══════════════════════════════════════════
-   ACCESSIBILITY — ตัวอักษรใหญ่ขึ้น (สำหรับคนสายตาไม่ปกติ)
-   ═══════════════════════════════════════════ */
-.ttl{font-size:17px;}
-.ch{font-size:14px;}
-button{font-size:16px;padding:7px 12px;}
-.pp-btn{font-size:19px;width:46px;height:46px;}
-.vol-ico{font-size:19px;}
-.fs-btn{font-size:17px;padding:6px 11px;}
-.pl-row .rt{font-size:16px;}
-.pl-row .rc{font-size:14px;}
-.pl-num{font-size:14px;width:24px;}
-.pl-row img{width:64px;height:40px;}
-.fp-title{font-size:26px;}
-.fp-sub{font-size:16px;}
+
+/* หน้ารอ / ประกาศชื่อคนร้อง — แสดงเฉพาะตอนไม่มีวิดีโอเล่น */
+#stage{display:none;position:absolute;inset:0;z-index:20;background:radial-gradient(circle at 50% 35%,#1d1238,#07070e 70%);flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:4vh 6vw;gap:2vh;overflow:hidden;}
+#stage.show{display:flex;}
+#stage .s-small{font-size:clamp(20px,3vw,56px);color:#a9b6dd;}
+#stage .s-big{font-size:clamp(44px,9vw,170px);font-weight:700;line-height:1.25;color:#2dd4bf;max-width:100%;overflow-wrap:anywhere;}
+#stage .s-song{font-size:clamp(22px,3.4vw,64px);font-weight:600;color:#fff;line-height:1.4;max-width:100%;overflow-wrap:anywhere;}
+#stage .s-count{font-size:clamp(48px,8vw,150px);font-weight:700;color:#fbbf24;line-height:1.1;font-variant-numeric:tabular-nums;}
+#stage .s-logo{font-size:clamp(36px,6vw,110px);font-weight:700;color:#fff;}
+#stage .s-logo em{color:#ff4d6d;font-style:normal;}
+#stage .s-qr{position:absolute;right:2.5vw;bottom:3vh;width:clamp(110px,15vw,300px);font-size:clamp(14px,1.5vw,28px);color:#fff;line-height:1.4;}
+#stage .s-qr img{display:block;width:100%;border-radius:8px;margin-bottom:.6vh;}
+#stage.idleqr{padding-right:21vw;}
+#stage ol{list-style:none;width:min(1100px,100%);font-size:clamp(20px,2.6vw,48px);text-align:left;}
+#stage li{display:flex;gap:1.5vw;padding:.7vh 0;border-bottom:1px solid #2a2a55;white-space:nowrap;}
+#stage li b{color:#2dd4bf;flex-shrink:0;max-width:45%;overflow:hidden;text-overflow:ellipsis;}
+#stage li span{color:#dde8ff;overflow:hidden;text-overflow:ellipsis;}
 </style>
 </head>
 <body>
 
+<div id="strip" aria-live="polite"><div id="sNow"></div><div id="sNext"></div></div>
 <div id="playerWrap">
   <div id="ytPlayer"></div>
-  <div id="fsProm" onclick="enterFS()">
-    <div class="fp-icon">⛶</div>
-    <div class="fp-title">คลิกที่นี่เพื่อ Fullscreen</div>
-    <div class="fp-sub">หรือกดคีย์ <strong style="color:#fff;background:#333;padding:2px 8px;border-radius:4px;font-family:'Sarabun',sans-serif;">F11</strong></div>
+  <div id="stage"></div>
+  <div id="fsProm" onclick="promptClick()">
+    <div class="fp-icon">▶</div>
+    <div class="fp-title">คลิกที่นี่เพื่อเริ่มเล่นเพลง</div>
   </div>
 </div>
-
-<div class="bar">
-  <div class="info">
-    <div class="ttl" id="ttl">YouPlay</div>
-    <div class="ch"  id="ch"></div>
-  </div>
-  <div class="ctrls">
-    <button onclick="sendP('yp_prev')">⏮</button>
-    <button class="pp-btn" id="ppb" onclick="togglePP()">▶</button>
-    <button onclick="sendP('yp_next')">⏭</button>
-    <div class="sep"></div>
-    <button onclick="togglePl()">☰</button>
-    <div class="sep"></div>
-    <div class="vol-row">
-      <button class="vol-ico" id="vico" onclick="muteT()">🔊</button>
-      <input type="range" id="vs" min="0" max="100" value="80" oninput="setV(this.value)">
-    </div>
-    <div class="sep"></div>
-    <button class="fs-btn" id="fsBtnEl" onclick="toggleFS()" title="F11">⛶</button>
-    <button onclick="sendClose();window.close();" style="color:#ff6b6b;">✕</button>
-  </div>
-</div>
-<div class="pl-panel" id="plp"></div>
 
 <!-- YouTube IFrame API — gives us a real player OBJECT with loadVideoById() -->
 <script src="https://www.youtube.com/iframe_api"></script>
 <script>
-var pl=[], cur=-1, vol=80, muted=false, isFS=false;
+var vol=100, isFS=false;
 var player=null;
 var playerReady=false;
 var pending=null;
 var pendingSeek=0;
 var tickTimer=null;
+var strip=null, stageTimer=null;
+var blocked=false;   // เบราว์เซอร์ยังไม่ให้เล่นเสียงจนกว่าจะคลิกที่จอนี้
 
 function onYouTubeIframeAPIReady() {
   player = new YT.Player('ytPlayer', {
@@ -123,6 +84,8 @@ function onYouTubeIframeAPIReady() {
     events: {
       onReady:       onPlayerReady,
       onStateChange: onPlayerStateChange,
+      onError:       onPlayerError,
+      onAutoplayBlocked: onBlocked,
     }
   });
 }
@@ -136,17 +99,32 @@ function onPlayerReady() {
   }
 }
 
+// วิดีโอเล่นไม่ได้ → ให้จอหลักเป็นคนตัดสินใจข้ามเพลง
+function onPlayerError(e) {
+  stopTick();
+  sendP('yp_error', { code: e.data });
+}
+
+function onBlocked() {
+  blocked = true;
+  document.getElementById('fsProm').classList.add('show');
+  sendP('yp_blocked');
+}
+
 function onPlayerStateChange(e) {
+  // เพลงเก่าโหลดเสร็จช้า ระหว่างพักหรือหลังหยุด → ไม่ให้เล่นใต้หน้ารอ
+  if (e.data === 1 && strip && (strip.gap || strip.idle)) { player.pauseVideo(); return; }
+  if (e.data === 1 || e.data === 2) sendP('yp_state', { playing: e.data === 1 });
   if (e.data === 1) {
+    if (blocked) { blocked = false; hidePrompt(); }
     if (pendingSeek > 0) {
       var t = pendingSeek; pendingSeek = 0;
       player.seekTo(t, true);
     }
-    document.getElementById('ppb').textContent = '⏸';
     startTick();
   }
-  if (e.data === 2) { document.getElementById('ppb').textContent = '▶'; stopTick(); }
-  if (e.data === 0) { document.getElementById('ppb').textContent = '▶'; stopTick(); sendP('yp_ended'); }
+  if (e.data === 2) stopTick();
+  if (e.data === 0) { stopTick(); sendP('yp_ended'); }
 }
 
 function startTick() {
@@ -156,6 +134,8 @@ function startTick() {
     if (player.getPlayerState() !== 1) return;  // เฉพาะตอน playing
     var c   = player.getCurrentTime();
     var dur = player.getDuration() || 0;
+    // ใกล้จบ → เน้นแถบให้คนถัดไปเตรียมตัว
+    if (dur > 0) document.getElementById('strip').classList.toggle('soon', dur - c <= 20 && !!(strip && strip.next));
     if (dur > 0) {
       sendP('yp_tick', { cur: c, dur: dur });
     }
@@ -183,35 +163,15 @@ function doLoad(videoId, autoplay, startAt) {
   }
 }
 
-function loadVideo(i, autoplay, startAt) {
-  if (i < 0 || i >= pl.length) return;
-  cur = i;
-  var item = pl[i];
-  document.getElementById('ttl').textContent = item.title;
-  document.getElementById('ch').textContent  = item.ch || '';
+function loadItem(item, startAt) {
+  document.getElementById('strip').classList.remove('soon');
   document.title = '▶ ' + item.title;
-  document.getElementById('ppb').textContent = autoplay ? '⏸' : '▶';
-  doLoad(item.id, autoplay, startAt || 0);
-  renderPl();
-  sendP('yp_cur', { curIdx: cur });
+  doLoad(item.id, true, startAt || 0);
+  sendP('yp_cur', { id: item.id });
 }
 
-// ══════════════════════════════
-// INIT
-// ══════════════════════════════
-(function() {
-  try {
-    var d = JSON.parse(localStorage.getItem('yp5_popout') || '{}');
-    pl  = d.playlist || [];
-    cur = (d.curIdx >= 0) ? d.curIdx : -1;
-    if (cur >= 0 && cur < pl.length) {
-      loadVideo(cur, true, d.startAt || 0);
-    }
-  } catch(e) {}
-})();
-
 window.addEventListener('load', function() {
-  setTimeout(function() { showFSPrompt(); window.focus(); }, 500);
+  sendP('yp_ready');          // ขอสถานะปัจจุบันจากจอหลัก
 });
 
 // ══════════════════════════════
@@ -220,14 +180,15 @@ window.addEventListener('load', function() {
 window.addEventListener('message', function(ev) {
   var d = ev.data;
   if (!d || typeof d !== 'object' || !d.type) return;
-  if (d.type === 'yp_play')       { pl=d.playlist||pl; cur=d.curIdx; loadVideo(cur,true,d.startAt||0); }
-  if (d.type === 'yp_sync')       { pl=d.playlist||pl; if(d.curIdx!=null)cur=d.curIdx; renderPl(); }
-  if (d.type === 'yp_resume')     { if(playerReady)player.playVideo();  document.getElementById('ppb').textContent='⏸'; }
-  if (d.type === 'yp_pause')      { if(playerReady)player.pauseVideo(); document.getElementById('ppb').textContent='▶'; }
-  if (d.type === 'yp_stop')       { if(playerReady)player.stopVideo();  document.getElementById('ppb').textContent='▶'; stopTick(); }
+  if (d.type === 'yp_play' && d.item) { applyVol(d.vol); showStrip(d.strip); loadItem(d.item, d.startAt); }
+  if (d.type === 'yp_strip')      { showStrip(d.strip); }
+  if (d.type === 'yp_resume')     { if(strip){ strip.idle=false; showStrip(strip); } if(playerReady)player.playVideo(); }
+  if (d.type === 'yp_hold')       { pending=null; stopTick(); if(playerReady)player.pauseVideo(); }
+  if (d.type === 'yp_pause')      { if(playerReady)player.pauseVideo(); }
+  if (d.type === 'yp_stop')       { pending=null; document.title='▶ YouPlay Player'; if(playerReady)player.stopVideo(); stopTick(); }
   if (d.type === 'yp_seek')       { if(playerReady && d.sec != null) player.seekTo(d.sec, true); }
-  if (d.type === 'yp_vol')        { vol=d.vol; document.getElementById('vs').value=vol; updateVI(); if(playerReady)player.setVolume(vol); }
-  if (d.type === 'yp_fullscreen') { showFSPrompt(); }
+  if (d.type === 'yp_vol')        { applyVol(d.vol); }
+  if (d.type === 'yp_fullscreen') { if(d.go)enterFS(); else sendP('yp_fsfail'); }
   if (d.type === 'yp_exitfs')    { exitFS(); }
   if (d.type === 'yp_close')     { sendClose(); window.close(); }
 });
@@ -235,44 +196,67 @@ window.addEventListener('message', function(ev) {
 // ══════════════════════════════
 // CONTROLS
 // ══════════════════════════════
-function togglePP() {
-  if (!playerReady) return;
-  var st = player.getPlayerState();
-  if (st === YT.PlayerState.PLAYING) {
-    player.pauseVideo(); document.getElementById('ppb').textContent='▶';
-  } else {
-    player.playVideo();  document.getElementById('ppb').textContent='⏸';
+function showStrip(s){
+  strip=s||null;
+  var now=strip&&strip.now, next=strip&&strip.next;
+  document.getElementById('sNow').innerHTML = now ? '🎤 <b>'+esc(now)+'</b>' : '';
+  document.getElementById('sNext').innerHTML = next
+    ? 'ถัดไป: '+(next.singer?'<b>'+esc(next.singer)+'</b> — ':'')+esc(next.title)+(strip.more?' <small>(+อีก '+Number(strip.more)+' คิว)</small>':'')
+    : '';
+  var stage=!!(strip&&(strip.gap||strip.idle));
+  document.getElementById('strip').classList.toggle('show', !stage && !!(now||next));
+  renderStage();
+  if(!next) document.getElementById('strip').classList.remove('soon');
+}
+// หน้ารอ (idle) หรือประกาศชื่อพร้อมนับถอยหลัง (gap)
+function qrHtml(){ return '<div class="s-qr"><img alt="" src="'+esc(strip.qr)+'">สแกนเพื่อขอเพลง</div>'; }
+function renderStage(){
+  var el=document.getElementById('stage'), g=strip&&strip.gap, h='';
+  clearInterval(stageTimer);
+  el.classList.toggle('idleqr', !!(strip&&strip.qr&&!g));
+  el.classList.toggle('show', !!(strip&&(g||strip.idle)));
+  if(g){
+    el.innerHTML='<div class="s-small">🎤 ขอเชิญ</div><div class="s-big">'+esc(g.singer)+'</div><div class="s-song">'+esc(g.title)+'</div><div class="s-count" id="sCount"></div>'
+      +(strip.next&&strip.next.singer?'<div class="s-small">คนถัดไป: '+esc(strip.next.singer)+'</div>':'');
+    var tick=function(){
+      var left=Math.ceil((g.end-Date.now())/1000);
+      document.getElementById('sCount').textContent=Math.max(0,left);
+      if(left<=0){ clearInterval(stageTimer); sendP('yp_gap_end',{id:g.id}); }  // เผื่อจอหลักถูกย่อจนตัวจับเวลาช้า
+    };
+    stageTimer=setInterval(tick,200); tick();
+    if(strip.qr) el.insertAdjacentHTML('beforeend',qrHtml());
+  } else if(strip&&strip.idle){
+    var list=strip.list||[];
+    h='<div class="s-logo"><em>▶ You</em>Play คาราโอเกะ</div>';
+    if(list.length){
+      h+='<div class="s-small">คิวร้อง</div><ol>'+list.map(function(q,i){ return '<li>'+(i+1)+'. <b>'+esc(q.singer)+'</b><span>'+esc(q.title)+'</span></li>'; }).join('')+'</ol>';
+      if(strip.total>list.length) h+='<div class="s-small">และอีก '+Number(strip.total-list.length)+' คิว</div>';
+    } else h+='<div class="s-small">พร้อมแล้ว — จองคิวร้องได้เลย</div>';
+    el.innerHTML=h+(strip.qr?qrHtml():'');
   }
 }
-function setV(v){ vol=parseInt(v); updateVI(); if(playerReady)player.setVolume(vol); }
-function updateVI(){ document.getElementById('vico').textContent=vol===0?'🔇':vol<50?'🔉':'🔊'; }
-function muteT(){ muted=!muted; var s=document.getElementById('vs'); s.value=muted?0:vol; setV(muted?0:vol); }
-function togglePl(){ var p=document.getElementById('plp'); p.classList.toggle('show'); if(p.classList.contains('show'))renderPl(); }
-function renderPl(){
-  var p=document.getElementById('plp');
-  if(!p.classList.contains('show'))return;
-  var h='';
-  pl.forEach(function(item,i){
-    h+='<div class="pl-row'+(i===cur?' active':'')+'" ondblclick="loadVideo('+i+',true)">'
-      +'<span class="pl-num">'+(i+1)+'</span>'
-      +'<img src="'+item.thumb+'" onerror="this.src=\'https://i.ytimg.com/vi/'+item.id+'/hqdefault.jpg\'">'
-      +'<div class="ri"><div class="rt">'+item.title+'</div><div class="rc">'+(item.ch||'')+'</div></div>'
-      +'</div>';
-  });
-  p.innerHTML=h||'<div style="padding:16px;text-align:center;color:#3a3a70">ไม่มีวิดีโอ</div>';
+// ตั้งเสียงตามค่าที่จอหลักส่งมา
+function applyVol(v){
+  if(typeof v!=='number'||isNaN(v))return;
+  vol=v;
+  if(playerReady)player.setVolume(vol);
 }
+function esc(s){ return String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;'); }
 
 // ══════════════════════════════
 // FULLSCREEN
 // ══════════════════════════════
-function showFSPrompt(){ document.getElementById('fsProm').classList.add('show'); window.focus(); }
+function hidePrompt(){ document.getElementById('fsProm').classList.remove('show'); }
+function promptClick(){
+  blocked=false; hidePrompt();
+  if(playerReady)player.playVideo();
+  enterFS();
+}
 function enterFS(){
-  document.getElementById('fsProm').classList.remove('show');
-  window.focus();
   var el=document.documentElement;
   var req=el.requestFullscreen||el.webkitRequestFullscreen||el.mozRequestFullScreen;
   if(!req)return;
-  req.call(el).catch(function(){ setTimeout(showFSPrompt,300); });
+  req.call(el).catch(function(){ sendP('yp_fsfail'); });
 }
 function exitFS(){
   try{(document.exitFullscreen||document.webkitExitFullscreen||document.mozCancelFullScreen).call(document);}catch(_){}
@@ -280,7 +264,6 @@ function exitFS(){
 function toggleFS(){ isFS?exitFS():enterFS(); }
 function onFSChange(){
   isFS=!!(document.fullscreenElement||document.webkitFullscreenElement);
-  document.getElementById('fsBtnEl').textContent=isFS?'⊡':'⛶';
   // Notify main window of fullscreen state
   sendP('yp_fschange', { isFS: isFS });
 }
@@ -288,7 +271,10 @@ document.addEventListener('fullscreenchange',onFSChange);
 document.addEventListener('webkitfullscreenchange',onFSChange);
 document.addEventListener('keydown',function(e){
   if(e.key==='F11'){e.preventDefault();toggleFS();}
-  if(e.key==='Escape')document.getElementById('fsProm').classList.remove('show');
+  else if(e.key==='Escape')hidePrompt();
+  else if(!e.ctrlKey&&!e.metaKey&&!e.altKey&&/^(Space|KeyM|Arrow(Up|Down|Left|Right))$/.test(e.code)){
+    e.preventDefault(); sendP('yp_key',{key:e.key,code:e.code});   // คีย์ลัดใช้ได้แม้โฟกัสอยู่จอ 2
+  }
 });
 
 function sendP(type,extra){

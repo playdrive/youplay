@@ -11,7 +11,7 @@
 <meta name="apple-mobile-web-app-title" content="YouPlay">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAzMiAzMiI+PGRlZnM+PGxpbmVhckdyYWRpZW50IGlkPSJnIiB4MT0iMCIgeTE9IjAiIHgyPSIxIiB5Mj0iMSI+PHN0b3Agb2Zmc2V0PSIwJSIgc3RvcC1jb2xvcj0iI2ZmNGQ2ZCIvPjxzdG9wIG9mZnNldD0iMTAwJSIgc3RvcC1jb2xvcj0iI2M5MTg0YSIvPjwvbGluZWFyR3JhZGllbnQ+PC9kZWZzPjxyZWN0IHdpZHRoPSIzMiIgaGVpZ2h0PSIzMiIgcng9IjgiIGZpbGw9InVybCgjZykiLz48cG9seWdvbiBwb2ludHM9IjEzLDEwIDEzLDIyIDIyLDE2IiBmaWxsPSIjZmZmIi8+PC9zdmc+">
-<link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+<link href="fonts/sarabun.css" rel="stylesheet">
 <style>
 :root {
   --bg:#07070e; --s1:#0d0d1a; --s2:#13132a; --s3:#1a1a36;
@@ -25,12 +25,13 @@
 body{font-family:'Sarabun',sans-serif;background:var(--bg);color:var(--txt);height:100vh;display:flex;flex-direction:column;overflow:hidden;}
 
 /* TOPBAR */
-.topbar{display:flex;align-items:center;gap:10px;padding:10px 16px;background:var(--s1);border-bottom:1px solid var(--bdr);flex-shrink:0;z-index:30;position:relative;}
+.topbar{display:flex;flex-wrap:wrap;align-items:center;gap:10px;padding:10px 16px;background:var(--s1);border-bottom:1px solid var(--bdr);flex-shrink:0;z-index:30;position:relative;}
 .topbar::after{content:'';position:absolute;bottom:-1px;left:0;right:0;height:1px;background:linear-gradient(90deg,transparent,var(--r),var(--g),transparent);opacity:.5;}
 .logo{font-family:'Sarabun',sans-serif;font-weight:700;font-size:18px;letter-spacing:-1.5px;white-space:nowrap;}
 .logo em{color:var(--r);font-style:normal;}.logo span{color:var(--g);}
-.url-row{flex:1;display:flex;gap:7px;max-width:720px;}
-.url-row input{flex:1;background:var(--s2);border:1px solid var(--bdr);border-radius:var(--rad2);color:var(--txt);font-family:'Sarabun',sans-serif;font-size:13px;padding:8px 13px;outline:none;transition:border-color .2s;}
+.top-acts{margin-left:auto;display:flex;flex-wrap:wrap;justify-content:flex-end;align-items:center;gap:10px;}
+.url-row{flex:1;min-width:300px;display:flex;gap:7px;max-width:720px;}
+.url-row input{flex:1;min-width:0;background:var(--s2);border:1px solid var(--bdr);border-radius:var(--rad2);color:var(--txt);font-family:'Sarabun',sans-serif;font-size:13px;padding:8px 13px;outline:none;transition:border-color .2s;}
 .url-row input:focus{border-color:var(--r);box-shadow:0 0 0 2px rgba(255,77,109,.15);}
 .url-row input::placeholder{color:var(--txt3);}
 .btn{background:linear-gradient(135deg,var(--r),#c9184a);border:none;border-radius:var(--rad2);color:#fff;cursor:pointer;font-family:'Sarabun',sans-serif;font-size:13px;font-weight:600;padding:8px 16px;white-space:nowrap;box-shadow:var(--gR);transition:opacity .15s,transform .1s;}
@@ -79,6 +80,88 @@ body{font-family:'Sarabun',sans-serif;background:var(--bg);color:var(--txt);heig
 .pl-empty{display:flex;flex-direction:column;align-items:center;justify-content:center;height:100%;gap:10px;color:var(--txt3);font-size:13px;padding:20px;text-align:center;line-height:1.8;}
 .pl-name-inp{background:none;border:none;border-bottom:1px solid var(--r);color:var(--txt);font-family:'Sarabun',sans-serif;font-size:14px;font-weight:700;outline:none;width:100%;}
 
+/* เลือก / จัดการ playlist หลายชุด */
+.pl-head{flex-direction:column;align-items:stretch;gap:8px;}
+.pl-top{display:flex;align-items:baseline;justify-content:space-between;}
+.pl-select{width:100%;background:var(--s2);border:1px solid var(--bdr);border-radius:var(--rad2);color:var(--txt);font-family:'Sarabun',sans-serif;font-size:18px;font-weight:700;padding:8px 10px;cursor:pointer;text-overflow:ellipsis;}
+.pl-select:hover{border-color:var(--bdr2);}
+.pl-select:focus-visible,.pl-acts .btn-sm:focus-visible{outline:2px solid var(--g);outline-offset:1px;}
+.pl-select option{font-weight:400;}
+.pl-acts .btn-sm{padding:7px 9px;}
+.pl-acts .btn-sm:first-child{flex:1;color:var(--txt);}
+
+/* แท็บ Playlist / คิวร้อง */
+.panel-pl{width:330px;}
+.tabs{display:flex;flex-shrink:0;border-bottom:1px solid var(--bdr);}
+.tab{flex:1;background:none;border:none;border-bottom:3px solid transparent;color:var(--txt2);cursor:pointer;font-family:'Sarabun',sans-serif;font-size:16px;font-weight:600;padding:10px 6px 8px;}
+.tab:hover{color:var(--txt);}
+.tab[aria-selected=true]{color:var(--txt);border-bottom-color:var(--r);}
+.tab:focus-visible,.icbtn:focus-visible,.micbtn:focus-visible,.dlg button:focus-visible{outline:2px solid var(--g);outline-offset:-2px;}
+.pane{flex:1;min-height:0;display:flex;flex-direction:column;}
+.pane[hidden]{display:none;}
+.micbtn{background:var(--s3);border:1px solid var(--bdr);border-radius:6px;cursor:pointer;font-size:16px;width:32px;height:32px;flex-shrink:0;}
+.micbtn:hover{border-color:var(--g);}
+.q-head{padding:10px 12px;border-bottom:1px solid var(--bdr);display:flex;flex-direction:column;gap:8px;flex-shrink:0;}
+.q-now{font-size:15px;color:var(--txt2);line-height:1.5;overflow-wrap:anywhere;}
+.q-now b{color:var(--g);font-size:18px;}
+.q-acts{display:flex;gap:6px;}
+.q-acts .btn{flex:1;}
+.q-acts .btn:disabled{opacity:.4;cursor:default;box-shadow:none;}
+.q-gap{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:15px;color:var(--txt2);}
+.q-gap select{color:var(--txt);}
+.igap{position:absolute;inset:0;background:#07070e;display:flex;align-items:center;justify-content:center;text-align:center;font-size:26px;padding:20px;line-height:1.6;}
+.igap[hidden]{display:none;}
+.igap b{color:var(--g);font-size:36px;}
+.req-list{flex-shrink:0;max-height:40%;overflow-y:auto;border-bottom:1px solid var(--bdr);background:#1d1238;}
+.req-list[hidden]{display:none;}
+.req-list h4{font-size:15px;padding:8px 12px 0;color:var(--y);}
+.req{display:flex;align-items:center;gap:8px;padding:8px 12px;}
+.req>div{flex:1;min-width:0;}
+.req .btn{padding:6px 12px;font-size:15px;}
+.qr-box{background:#fff;border-radius:10px;padding:8px;width:280px;max-width:100%;margin:12px auto;}
+.qr-box img{display:block;width:100%;}
+.qr-url{text-align:center;overflow-wrap:anywhere;user-select:all;}
+.qr-chk{display:flex!important;align-items:center;gap:8px;margin-top:12px;cursor:pointer;}
+.qr-chk input{width:18px!important;height:18px;margin:0;flex-shrink:0;accent-color:var(--g);}
+.q-item{cursor:default;}
+.q-singer{font-size:18px;font-weight:700;color:var(--txt);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.q-song{font-size:14px;color:var(--txt2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.q-ctrls{display:grid;grid-template-columns:repeat(3,28px);gap:3px;flex-shrink:0;}
+.dlg{margin:auto;width:min(420px,92vw);background:var(--s1);color:var(--txt);border:1px solid var(--bdr2);border-radius:var(--rad);padding:20px;}
+.dlg::backdrop{background:rgba(0,0,0,.65);}
+.dlg h3{font-size:20px;margin-bottom:4px;}
+.dlg p{font-size:15px;color:var(--txt2);margin-bottom:14px;overflow-wrap:anywhere;}
+.dlg label{display:block;font-size:16px;margin-bottom:6px;}
+.dlg input{width:100%;background:var(--s2);border:1px solid var(--bdr2);border-radius:var(--rad2);color:var(--txt);font-family:inherit;font-size:18px;padding:10px 12px;}
+.dlg-acts{display:flex;justify-content:flex-end;gap:8px;margin-top:16px;}
+
+/* ผลค้นหา YouTube */
+.queue-area[hidden],.search-area[hidden]{display:none;}
+.search-area{flex:1;min-height:0;display:flex;flex-direction:column;}
+.search-head{display:flex;align-items:center;gap:10px;padding:10px 12px;border-bottom:1px solid var(--bdr);font-size:16px;flex-shrink:0;}
+.search-head span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.search-area .queue-area{grid-template-columns:repeat(auto-fill,minmax(230px,1fr));}
+.rcard{background:var(--s1);border:1px solid var(--bdr);border-radius:var(--rad);overflow:hidden;display:flex;flex-direction:column;}
+.rcard .vcard-body{flex:1;}
+.rcard .vcard-thumb{flex-shrink:0;}
+.rlen{position:absolute;right:6px;bottom:6px;background:rgba(0,0,0,.8);color:#fff;border-radius:4px;font-size:14px;padding:0 6px;}
+.rcard .vcard-meta,.rcard .vcard-title{overflow-wrap:anywhere;}
+.rcard .vcard-meta{color:var(--txt2);}
+.racts{display:flex;gap:6px;padding:0 8px 8px;}
+.racts .btn{flex:1;padding:8px 6px;box-shadow:none;}
+.racts .btn:disabled{background:var(--s3);color:var(--g2);opacity:1;cursor:default;}
+.racts .btn-sm{color:var(--txt);}
+.racts button:focus-visible,.search-head button:focus-visible{outline:2px solid var(--g);outline-offset:1px;}
+.search-msg{grid-column:1/-1;text-align:center;padding:50px 20px;font-size:17px;color:var(--txt2);line-height:2;}
+
+/* แถบลากปรับความสูงจอวิดีโอ */
+.vgrip{flex-shrink:0;height:14px;background:var(--s1);cursor:ns-resize;touch-action:none;display:flex;align-items:center;justify-content:center;}
+.vgrip::before{content:'';width:64px;height:4px;border-radius:2px;background:var(--bdr2);transition:background .15s,width .15s;}
+.vgrip:hover::before,.vgrip:focus-visible::before,.vdrag .vgrip::before{background:var(--g);width:110px;}
+.vgrip:focus-visible{outline:2px solid var(--g);outline-offset:-2px;}
+.inline-player.vdrag{transition:none;}
+.vdrag iframe{pointer-events:none;}   /* ไม่ให้วิดีโอแย่งเมาส์ระหว่างลาก */
+
 /* CENTER: INLINE PLAYER + QUEUE */
 .panel-center{flex:1;display:flex;flex-direction:column;min-width:0;overflow:hidden;}
 
@@ -124,19 +207,13 @@ body{font-family:'Sarabun',sans-serif;background:var(--bg);color:var(--txt);heig
   padding:3px 9px;transition:all .15s;white-space:nowrap;
 }
 .player-topbar button:hover{border-color:var(--bdr2);color:var(--txt);}
-.player-topbar button.popout-go{
-  background:linear-gradient(135deg,var(--r),#c9184a);
-  border:none;color:#fff;
-  box-shadow:var(--gR);
-}
-.player-topbar button.popout-go:hover{opacity:.88;}
 
 /* SCREEN 2 indicator */
 .scr2-badge{display:none;background:linear-gradient(135deg,var(--g),#0d9488);color:#000;font-size:10px;font-weight:700;padding:2px 8px;border-radius:20px;white-space:nowrap;}
 .scr2-badge.show{display:inline-block;}
 
 /* QUEUE AREA */
-.queue-area{flex:1;overflow-y:auto;padding:10px;display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:9px;align-content:start;}
+.queue-area{flex:1;overflow-y:auto;padding:10px;display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:9px;align-content:start;grid-auto-rows:max-content;}
 .queue-area::-webkit-scrollbar{width:5px;}
 .queue-area::-webkit-scrollbar-thumb{background:var(--bdr);border-radius:3px;}
 
@@ -254,27 +331,28 @@ input[type=range].vslider::-webkit-slider-thumb{-webkit-appearance:none;width:12
 <div class="topbar">
   <div class="logo"><em>▶ You</em><span>Play</span></div>
   <div class="url-row">
-    <input id="urlInput" type="text"
-      placeholder="วาง YouTube URL หรือ Video ID (หลายอันคั่นด้วย Enter)"
+    <input id="urlInput" type="search" aria-label="ค้นหาเพลงจาก YouTube หรือวาง URL"
+      placeholder="ค้นชื่อเพลงหรือศิลปินจาก YouTube (หรือวาง URL)"
       onkeydown="if(event.key==='Enter')handleInput()">
-    <button class="btn" onclick="handleInput()">+ เพิ่ม</button>
-    <button class="btn teal" onclick="openYT()">🔍 YouTube</button>
+    <button class="btn" onclick="handleInput()">🔍 ค้นหา</button>
   </div>
-  <button class="btn-sm" id="modeBtn" onclick="toggleMode()">🎤 คาราโอเกะ</button>
-  <button class="btn-sm" id="scr2PermBtn" onclick="requestMultiScreen()" title="ขอสิทธิ์อ่านข้อมูลหน้าจอทั้งหมด เพื่อให้ Pop Out ไปจอที่ 2 ได้อัตโนมัติ">🖥 อนุญาตใช้ Multi-Screen</button>
-  <button class="btn-sm" onclick="savePl()">💾</button>
-  <button class="btn-sm" onclick="document.getElementById('loadFile').click()">📂</button>
+  <div class="top-acts">
+  <button class="btn-sm" id="modeBtn" onclick="toggleMode()" title="ค้นและแสดงเฉพาะคลิปที่ชื่อมีคำว่า คาราโอเกะ / karaoke">🎤 คาราโอเกะ</button>
+  <button class="btn-sm" onclick="openYT()" title="เปิดเว็บ YouTube ในแท็บใหม่">YouTube ↗</button>
+  <button class="btn-sm" id="scr2PermBtn" onclick="requestMultiScreen()" title="ขอสิทธิ์อ่านข้อมูลหน้าจอทั้งหมด เพื่อให้เปิดจอ 2 ไปที่หน้าจอที่สองได้อัตโนมัติ">🖥 อนุญาตใช้ Multi-Screen</button>
+  <button class="btn-sm" onclick="savePl()" title="บันทึก playlist นี้เป็นไฟล์">💾</button>
+  <button class="btn-sm" onclick="document.getElementById('loadFile').click()" title="เปิดไฟล์ playlist (เพิ่มเป็นชุดใหม่)">📂</button>
   <input id="loadFile" type="file" accept=".json" style="display:none" onchange="handleLoad(event)">
+  </div>
 </div>
 
 <!-- HOWTO -->
 <div class="howto">
   <strong>วิธีใช้:</strong>
-  <span>① กด <kbd class="kb">🔍 YouTube</kbd></span><span class="sep">·</span>
-  <span>② Copy URL</span><span class="sep">·</span>
-  <span>③ วาง URL → กด <kbd class="kb">+ เพิ่ม</kbd></span><span class="sep">·</span>
-  <span>④ คลิกรายการเพื่อเล่น</span><span class="sep">·</span>
-  <span>⑤ กด <kbd class="kb">🖥 อนุญาตใช้ Multi-Screen</kbd> → กด <kbd class="kb">⧉ Pop Out</kbd></span>
+  <span>① พิมพ์ชื่อเพลง → กด <kbd class="kb">🔍 ค้นหา</kbd></span><span class="sep">·</span>
+  <span>② กด <kbd class="kb">+ เพิ่ม</kbd> เข้า playlist หรือ <kbd class="kb">🎤</kbd> เข้าคิวร้อง</span><span class="sep">·</span>
+  <span>③ คลิกรายการเพื่อเล่น</span><span class="sep">·</span>
+  <span>④ กด <kbd class="kb">🖥 อนุญาตใช้ Multi-Screen</kbd> → กด <kbd class="kb">🖥 เปิดจอ 2</kbd> มุมขวาล่าง</span>
   <span class="sep">·</span>
   <span>⌨️ <kbd class="kb">Space</kbd> เล่น/หยุด · <kbd class="kb">← →</kbd> ก่อน/ถัดไป · <kbd class="kb">↑ ↓</kbd> เสียง · <kbd class="kb">M</kbd> ปิดเสียง</span>
   <span class="scr2-badge" id="scr2Badge" style="display:none">🖥 จอที่ 2 พร้อม</span>
@@ -290,14 +368,22 @@ input[type=range].vslider::-webkit-slider-thumb{-webkit-appearance:none;width:12
     <div class="inline-player hidden" id="inlinePlayer" style="height:300px;">
       <div class="player-topbar">
         <span class="ptitle" id="inlineTitle">▶ YouPlay</span>
-        <button onclick="resizeInline(-60)" title="เล็กลง">▲</button>
-        <button onclick="resizeInline(60)"  title="ใหญ่ขึ้น">▼</button>
-        <button class="popout-go" onclick="isPopped?doPopIn():doPopOut()" id="popOutGo">⧉ Pop Out → จอ 2</button>
         <button onclick="resetPlayerState('ปิด player แล้ว')" title="หยุดและซ่อน player">✕</button>
       </div>
       <div class="aspect-wrap">
         <div id="inlineFrame" style="position:absolute;inset:0;width:100%;height:100%;"></div>
+        <div class="igap" id="inlineGap" hidden></div>
       </div>
+      <div class="vgrip" id="vgrip" role="separator" aria-orientation="horizontal" aria-label="ปรับความสูงจอวิดีโอ" tabindex="0" title="ลากเพื่อปรับความสูง · ดับเบิลคลิกเพื่อคืนค่าเดิม"></div>
+    </div>
+
+    <!-- ผลค้นหา YouTube -->
+    <div class="search-area" id="searchArea" hidden>
+      <div class="search-head">
+        <span id="searchTitle" role="status"></span>
+        <button class="btn-sm" onclick="closeSearch()">✕ ปิดผลค้นหา</button>
+      </div>
+      <div class="queue-area" id="searchList"></div>
     </div>
 
     <!-- QUEUE -->
@@ -306,11 +392,10 @@ input[type=range].vslider::-webkit-slider-thumb{-webkit-appearance:none;width:12
         <div class="big">🎬</div>
         <h3>เพิ่มวิดีโอใน Queue</h3>
         <div class="tip">
-          <b>วิธีที่ 1:</b> กด <b>🔍 YouTube</b> → ค้นหา → copy URL → วางแล้วกด <b>+ เพิ่ม</b><br>
-          <b>วิธีที่ 2:</b> วาง Video ID เช่น <b>dQw4w9WgXcQ</b><br>
-          <b>วิธีที่ 3:</b> วาง URL หลายอัน (คั่นด้วย Enter)<br>
+          <b>วิธีที่ 1:</b> พิมพ์ชื่อเพลงด้านบน → กด <b>🔍 ค้นหา</b> → กด <b>+ เพิ่ม</b> ที่เพลงที่ต้องการ<br>
+          <b>วิธีที่ 2:</b> วาง URL ของ YouTube ในช่องเดียวกัน แล้วกด Enter<br>
           <b>💡 เล่น:</b> คลิกการ์ดหรือรายการใน playlist — player จะแสดงใน main window<br>
-          <b>🖥 Pop Out:</b> กด ⧉ เพื่อส่งไปหน้าจอที่ 2 แบบเต็มจอ
+          <b>🖥 จอที่ 2:</b> กด <b>🖥 เปิดจอ 2</b> มุมขวาล่าง แล้วกด ⛶ เพื่อขยายเต็มจอ
         </div>
       </div>
       <div class="spin-wrap" id="spinner">
@@ -327,22 +412,51 @@ input[type=range].vslider::-webkit-slider-thumb{-webkit-appearance:none;width:12
 
   <!-- PLAYLIST (ฝั่งขวา) -->
   <div class="panel-pl">
+    <div class="tabs" role="tablist">
+      <button class="tab" role="tab" id="tabPl" aria-controls="panePl" aria-selected="true"  onclick="showTab('pl')">📋 Playlist</button>
+      <button class="tab" role="tab" id="tabQ"  aria-controls="paneQ"  aria-selected="false" onclick="showTab('q')">🎤 คิวร้อง (0)</button>
+    </div>
+    <div class="pane" id="paneQ" role="tabpanel" aria-labelledby="tabQ" hidden>
+      <div class="q-head">
+        <div class="q-now" id="qNow"></div>
+        <div class="q-acts">
+          <button class="btn" id="qNextBtn" onclick="singNext()">▶ เรียกคิวถัดไป</button>
+          <button class="btn-sm" onclick="clearQueue()" title="ล้างคิวทั้งหมด" aria-label="ล้างคิวทั้งหมด">🧹</button>
+        </div>
+        <button class="btn-sm" id="reqBtn" onclick="openReqDlg()">📱 ขอเพลงผ่านมือถือ</button>
+        <label class="q-gap">พักให้คนร้องเตรียมตัว
+          <select class="btn-sm" id="gapSel" onchange="this.blur();setGap(this.value)">
+            <option value="0">ไม่พัก</option><option value="5">5 วินาที</option><option value="10">10 วินาที</option>
+            <option value="15">15 วินาที</option><option value="20">20 วินาที</option><option value="30">30 วินาที</option>
+          </select>
+        </label>
+      </div>
+      <div class="req-list" id="reqList" hidden></div>
+      <div class="pl-list" id="qList"></div>
+    </div>
+    <div class="pane" id="panePl" role="tabpanel" aria-labelledby="tabPl">
     <div class="pl-head">
-      <div class="pl-head-info">
-        <div class="pl-lbl">PLAYLIST</div>
-        <div class="pl-name-txt" id="plNameTxt" ondblclick="editPlName()">Playlist</div>
+      <div class="pl-top">
+        <label class="pl-lbl" for="plSelect">PLAYLIST</label>
         <div class="pl-cnt" id="plCnt">0 วิดีโอ</div>
       </div>
+      <div id="plNameBox">
+        <select class="pl-select" id="plSelect" onchange="this.blur();openList(this.value)" title="เลือก playlist"></select>
+      </div>
       <div class="pl-acts">
-        <button class="btn-sm" onclick="shufflePl()" title="สุ่ม">🔀</button>
-        <button class="btn-sm" onclick="clearPl()"   title="ล้าง">🗑</button>
+        <button class="btn-sm" onclick="newList()">＋ สร้างใหม่</button>
+        <button class="btn-sm" onclick="editPlName()" title="เปลี่ยนชื่อ playlist" aria-label="เปลี่ยนชื่อ playlist">✏️</button>
+        <button class="btn-sm" onclick="shufflePl()" title="สุ่มลำดับ" aria-label="สุ่มลำดับ">🔀</button>
+        <button class="btn-sm" onclick="clearPl()" title="ล้างเพลงใน playlist นี้" aria-label="ล้างเพลงใน playlist นี้">🧹</button>
+        <button class="btn-sm" onclick="deleteList()" title="ลบ playlist นี้" aria-label="ลบ playlist นี้">🗑</button>
       </div>
     </div>
     <div class="pl-list" id="plList">
       <div class="pl-empty">
         <span style="font-size:36px">📋</span>
-        <span>วาง URL แล้วกด <strong>+ เพิ่ม</strong><br>หรือดับเบิลคลิกจาก Queue</span>
+        <span>ค้นหาเพลงด้านบน<br>แล้วกด <strong>+ เพิ่ม</strong></span>
       </div>
+    </div>
     </div>
   </div>
 
@@ -377,38 +491,93 @@ input[type=range].vslider::-webkit-slider-thumb{-webkit-appearance:none;width:12
     <div class="ctrl-right">
       <div class="vol-wrap">
         <button class="vol-ico" id="volIco" onclick="muteToggle()">🔊</button>
-        <input type="range" class="vslider" id="volSlider" min="0" max="100" value="80" oninput="setVol(this.value)">
+        <input type="range" class="vslider" id="volSlider" min="0" max="100" value="100" oninput="setVol(this.value)">
       </div>
       <!-- Fullscreen control for popup player -->
       <button class="cbtn" id="fsCtrlBtn" onclick="togglePopFS()"
         title="Fullscreen / Restore popup player"
         style="display:none;font-size:14px;width:32px;height:32px;">⛶</button>
+      <button class="btn-sm" id="scr2Btn" onclick="isPopped?doPopIn():doPopOut()">🖥 เปิดจอ 2</button>
     </div>
   </div>
 </div>
 
+<dialog class="dlg" id="singerDlg">
+  <form method="dialog" onsubmit="saveSinger()">
+    <h3 id="singerDlgTitle">เพิ่มเข้าคิวร้อง</h3>
+    <p id="singerDlgSong"></p>
+    <label for="singerInp">ชื่อคนร้อง</label>
+    <input id="singerInp" list="singerNames" maxlength="40" required autocomplete="off" pattern=".*\S.*" title="ใส่ชื่อคนร้อง">
+    <datalist id="singerNames"></datalist>
+    <div class="dlg-acts">
+      <button type="button" class="btn-sm" onclick="document.getElementById('singerDlg').close()">ยกเลิก</button>
+      <button class="btn" id="singerDlgOk">เพิ่มเข้าคิว</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog class="dlg" id="reqDlg">
+  <h3>สแกนเพื่อขอเพลง</h3>
+  <div id="reqBody" aria-live="polite"></div>
+  <label class="qr-chk"><input type="checkbox" id="reqAuto" onchange="setReqAuto(this.checked)">รับเข้าคิวทันทีโดยไม่ต้องกดรับ</label>
+  <div class="dlg-acts">
+    <button type="button" class="btn-sm" onclick="stopReq()">ปิดรับคำขอ</button>
+    <button type="button" class="btn" onclick="document.getElementById('reqDlg').close()">ซ่อนหน้าต่างนี้</button>
+  </div>
+</dialog>
+
 <div class="toasts" id="toasts"></div>
 
+<script src="config.js"></script>
+<script src="qrcode.js"></script>
 <script>
 // ═══════════════════════════════════════════
 // STATE
 // ═══════════════════════════════════════════
-var playlist   = JSON.parse(localStorage.getItem('yp5_pl')   || '[]');
-var plName     = localStorage.getItem('yp5_name') || 'Playlist';
+// lists = playlist ทุกชุด [{id,name,items}] · playlist/plName = ชุดที่เปิดอยู่
+var lists      = loadLists();
+var activeId   = localStorage.getItem('yp5_active');
+if (!activeList()) activeId = lists[0].id;
+var playlist   = activeList().items;
+var plName     = activeList().name;
 var curIdx     = -1;
 var playing    = false;
-var vol        = 80;
+var vol        = 100;
 var muted      = false;
 var dragSrc    = -1;
-var isKaraoke  = false;
+var isKaraoke  = localStorage.getItem('yp5_karaoke') === '1';
 var queueItems = [];
 var popWin     = null;
 var isPopped   = false;
 var popHasVideo = false;
-var inlineH    = 300;
+var inlineH    = parseInt(localStorage.getItem('yp5_vh'), 10) || 300;   // ความสูงจอวิดีโอที่ผู้ใช้เลือก
 var lastPopTime = 0;  // timestamp ล่าสุดที่รับจาก popup
 var popDur      = 0;  // duration ล่าสุดที่รับจาก popup (สำหรับ seek)
 var repeatMode  = 0;  // 0 = off, 1 = repeat all, 2 = repeat one
+var nowItem     = null;  // เพลงที่โหลดอยู่ใน player (อาจไม่ได้อยู่ใน playlist ที่เปิดอยู่)
+// คิวร้อง: [{qid, singer, item}] เล่นก่อน playlist เสมอ · nowEntry = คิวที่กำลังร้อง (ถูกดึงออกจาก queue แล้ว)
+var queue       = loadQueue();
+var nowEntry    = null;
+var reqOn       = localStorage.getItem('yp5_req') === '1';       // เปิดรับคำขอจากมือถือ
+var reqAuto     = localStorage.getItem('yp5_reqauto') === '1';   // รับเข้าคิวทันที
+var reqs        = [];    // คำขอที่รอกดรับ
+var reqDone     = {};    // id คำขอที่ตัดสินใจแล้ว → true/false
+var reqOutbox   = [];    // ผลที่ยังส่งถึงเซิร์ฟเวอร์ไม่สำเร็จ
+var reqQr       = '';    // รูป QR (data URI)
+var reqUrl      = '';
+var reqErr      = '';
+var reqTimer = null, reqBusy = false, reqAgain = false;
+var singerTarget = null; // รายการที่กล่องใส่ชื่อกำลังแก้: {item} = เพิ่มใหม่, {entry} = แก้ชื่อ
+var gap         = null;  // ช่วงพักก่อนร้อง: { id, end, timer } — nowEntry คือคนที่กำลังจะร้อง
+var gapSec      = parseInt(localStorage.getItem('yp5_gap'), 10);
+if ([0,5,10,15,20,30].indexOf(gapSec) < 0) gapSec = 10;
+document.getElementById('gapSel').value = gapSec;
+var finished    = false; // เล่นจบแล้วและไม่มีเพลงถัดไป
+// เพลงที่กำลังเล่นไม่อยู่ใน playlist ที่เปิดอยู่ (ถูกลบ หรือสลับไปชุดอื่น) → จำไว้ว่าเพลงถัดไปคือเพลงไหน (null = ไม่มีแล้ว)
+var curRemoved  = false;
+var removedNextId = null;
+var errCount    = 0;     // จำนวนเพลงที่เล่นไม่ได้ติดต่อกัน (กันวนข้ามไม่รู้จบ)
+var errTimer    = null;
 
 // ═══════════════════════════════════════════
 // SCREEN 2 DETECTION
@@ -429,7 +598,7 @@ async function requestMultiScreen() {
     pickScreen2();
     var badge = document.getElementById('scr2Badge');
     badge.style.display = 'inline-block';
-    updatePopBtn(isPopped);
+    updateScreenBtn();
     toast('อนุญาตแล้ว — ตรวจพบ ' + screenDetails.screens.length + ' หน้าจอ 🖥', 'ok');
     return true;
   } catch(e) {
@@ -471,15 +640,10 @@ function pickScreen2() {
   document.getElementById('scr2Badge').textContent =
     screen2 ? '🖥 จอที่ 2: ' + screen2.width + '×' + screen2.height
             : '🖥 ตรวจพบหลายหน้าจอ';
-  updatePopBtn(isPopped);
+  updateScreenBtn();
 }
 
-function updatePopBtn(popped) {
-  var go = document.getElementById('popOutGo');
-  if (go) go.textContent = popped
-    ? '◧ Pop In'
-    : (screen2 ? '⧉ Pop Out → จอ 2' : '⧉ Pop Out');
-  // Also update the scr2 permission button label
+function updateScreenBtn() {
   var permBtn = document.getElementById('scr2PermBtn');
   if (permBtn) {
     if (screenDetails) {
@@ -500,8 +664,9 @@ setInterval(function() {
 // ═══════════════════════════════════════════
 // INIT
 // ═══════════════════════════════════════════
-document.getElementById('plNameTxt').textContent = plName;
+saveState();
 renderPl();
+renderMode();
 if (playlist.length) playlist.forEach(function(item){ addQueueCard(item); });
 window.addEventListener('message', onPopMsg);
 
@@ -510,17 +675,30 @@ window.addEventListener('message', onPopMsg);
 // ═══════════════════════════════════════════
 function toggleMode() {
   isKaraoke = !isKaraoke;
+  try { localStorage.setItem('yp5_karaoke', isKaraoke ? '1' : '0'); } catch(_) {}
+  renderMode();
+  toast(isKaraoke ? 'โหมดคาราโอเกะ 🎤' : 'โหมดทั่วไป');
+  // กำลังดูผลค้นหาอยู่ → ค้นคำเดิมใหม่ตามโหมดทันที
+  if (!document.getElementById('searchArea').hidden && searchRaw) searchSongs(searchRaw);
+}
+function renderMode() {
   var btn = document.getElementById('modeBtn');
   btn.textContent = isKaraoke ? '✅ คาราโอเกะ ON' : '🎤 คาราโอเกะ';
   btn.classList.toggle('on', isKaraoke);
-  toast(isKaraoke ? 'โหมดคาราโอเกะ 🎤' : 'โหมดทั่วไป');
+  btn.setAttribute('aria-pressed', isKaraoke);
+  document.getElementById('urlInput').placeholder = isKaraoke
+    ? 'ค้นเพลงคาราโอเกะจาก YouTube (หรือวาง URL)'
+    : 'ค้นชื่อเพลงหรือศิลปินจาก YouTube (หรือวาง URL)';
+}
+// โหมดคาราโอเกะ → เติมคำค้นภาษาไทย (ถ้ายังไม่ได้พิมพ์ไว้เอง)
+function searchText(q) {
+  return isKaraoke && !/karaoke|คาราโอเกะ/i.test(q) ? (q + ' คาราโอเกะ').trim() : q;
 }
 function openYT() {
-  var q = document.getElementById('urlInput').value.trim();
-  var qs = q ? (isKaraoke ? q + ' karaoke' : q) : (isKaraoke ? 'karaoke' : '');
+  var qs = searchText(document.getElementById('urlInput').value.trim());
   window.open(qs ? 'https://www.youtube.com/results?search_query=' + encodeURIComponent(qs)
                  : 'https://www.youtube.com', '_blank');
-  toast('เปิด YouTube แล้ว — copy URL แล้ววางกลับมา');
+  toast('เปิด YouTube แล้ว — copy URL มาวางในช่องค้นหาได้');
 }
 
 // ═══════════════════════════════════════════
@@ -546,11 +724,96 @@ function extractIds(raw) {
 // ═══════════════════════════════════════════
 function handleInput() {
   var raw = document.getElementById('urlInput').value.trim();
-  if (!raw) { toast('วาง YouTube URL หรือ Video ID ก่อน', 'err'); return; }
+  if (!raw) { toast('พิมพ์ชื่อเพลงที่อยากค้นหาก่อน', 'err'); return; }
+  // ไม่ใช่ลิงก์ → ค้นหา (คำ 11 ตัวอักษรอาจบังเอิญเหมือน Video ID จึงดูที่ลิงก์เท่านั้น)
+  if (!/youtu\.be\/|youtube(-nocookie)?\.com\//i.test(raw)) {
+    document.getElementById('urlInput').select();   // พิมพ์คำใหม่ทับได้เลย
+    searchSongs(raw);
+    return;
+  }
   var ids = extractIds(raw);
   if (!ids.length) { toast('ไม่พบ Video ID', 'err'); return; }
   document.getElementById('urlInput').value = '';
+  closeSearch();
   fetchMany(ids);
+}
+
+// ═══════════════════════════════════════════
+// ค้นหาเพลงจาก YouTube (ผ่าน /api/search ใน server.js)
+// ═══════════════════════════════════════════
+var searchSeq = 0;         // กันผลของคำค้นเก่ามาทับคำค้นใหม่
+var searchItems = [];
+var searchRaw = '';        // คำที่ผู้ใช้พิมพ์ (ก่อนเติม "คาราโอเกะ")
+
+// ที่อยู่ API ตาม config.js (ว่าง = เซิร์ฟเวอร์เดียวกับหน้าเว็บ)
+function apiUrl(p) { return (window.YP_API ? window.YP_API.replace(/\/*$/, '/') : '') + p; }
+async function searchSongs(raw) {
+  searchRaw = raw;
+  var onlyK = isKaraoke;
+  var seq = ++searchSeq, q = searchText(raw);
+  var title = document.getElementById('searchTitle'), list = document.getElementById('searchList');
+  document.getElementById('searchArea').hidden = false;
+  document.getElementById('queueArea').hidden  = true;
+  searchItems = [];
+  title.textContent = 'กำลังค้นหา "' + q + '"...';
+  list.innerHTML = '<div class="search-msg"><div class="ring" style="margin:auto"></div></div>';
+  var items, err = '';
+  try {
+    var r = await fetch(apiUrl('api/search?q=') + encodeURIComponent(q));
+    if (!r.ok) throw new Error(r.status);
+    items = (await r.json()).items;
+  } catch(e) {
+    err = e.message === '429' ? 'มีการค้นหาถี่เกินไป รอสักครู่แล้วลองใหม่'
+                              : 'ค้นหาไม่ได้ในตอนนี้ ลองใหม่อีกครั้ง หรือเปิด YouTube แล้วนำ URL มาวางแทน';
+  }
+  if (seq !== searchSeq) return;
+  if (err) {
+    title.textContent = 'ค้นหา "' + q + '" ไม่สำเร็จ';
+    list.innerHTML = '<div class="search-msg">' + err + '<br><button class="btn" onclick="handleInput()">ลองใหม่</button> <button class="btn-sm" onclick="openYT()">เปิด YouTube ↗</button></div>';
+    return;
+  }
+  var lens = {};
+  (items || []).forEach(function(v){ lens[v.id] = String(v.len || ''); });
+  searchItems = cleanItems(items);
+  // โหมดคาราโอเกะ → เหลือเฉพาะคลิปที่ชื่อมีคำว่า คาราโอเกะ / karaoke
+  var found = searchItems.length;
+  if (onlyK) searchItems = searchItems.filter(function(v){ return /karaoke|คาราโอเก/i.test(v.title); });
+  title.textContent = 'ผลค้นหา "' + q + '" (' + searchItems.length + ')';
+  if (onlyK && found && !searchItems.length) {
+    list.innerHTML = '<div class="search-msg">ไม่พบคลิปคาราโอเกะของเพลงนี้<br><button class="btn" onclick="toggleMode()">ดูผลค้นหาทั่วไป</button></div>';
+    return;
+  }
+  list.innerHTML = searchItems.length ? '' : '<div class="search-msg">ไม่พบเพลงนี้ ลองใช้คำอื่น หรือใส่ชื่อศิลปินด้วย</div>';
+  list.scrollTop = 0;
+  searchItems.forEach(function(item) {
+    var div = document.createElement('div');
+    div.className = 'rcard';
+    div.innerHTML =
+      '<div class="vcard-thumb"><img src="' + item.thumb + '" alt="" loading="lazy">' +
+        (lens[item.id] ? '<span class="rlen">' + esc(lens[item.id]) + '</span>' : '') + '</div>' +
+      '<div class="vcard-body"><div class="vcard-title" title="' + esc(item.title) + '">' + esc(item.title) + '</div>' +
+      '<div class="vcard-meta">' + esc(item.ch) + '</div></div>' +
+      '<div class="racts"><button class="btn" data-id="' + item.id + '"></button>' +
+      '<button class="btn-sm" title="ใส่ชื่อคนร้องแล้วเข้าคิว">🎤 เข้าคิว</button></div>';
+    var b = div.querySelectorAll('.racts button');
+    b[0].onclick = function() { if (addToPl(item)) { addQueueCard(item); syncPopOut(); } };
+    b[1].onclick = function() { askSinger({ item:item }); };
+    list.appendChild(div);
+  });
+  updateResultBtns();
+}
+// ปุ่มในผลค้นหาต้องตรงกับ playlist ที่เปิดอยู่เสมอ
+function updateResultBtns() {
+  document.querySelectorAll('#searchList [data-id]').forEach(function(b) {
+    var has = playlist.some(function(p){ return p.id === b.dataset.id; });
+    b.disabled = has;
+    b.textContent = has ? '✓ เพิ่มแล้ว' : '+ เพิ่ม';
+  });
+}
+function closeSearch() {
+  searchSeq++;
+  document.getElementById('searchArea').hidden = true;
+  document.getElementById('queueArea').hidden  = false;
 }
 
 // ═══════════════════════════════════════════
@@ -566,12 +829,20 @@ function fetchMany(ids) {
   showSpinner(true, 'กำลังดึงข้อมูล ' + ids.length + ' วิดีโอ...');
   setSt('loading', 'กำลังดึงข้อมูล...');
   var ok = 0;
+  var target = activeId;   // ถ้าสลับชุดระหว่างดึงข้อมูล เพลงต้องเข้าชุดเดิม
   var chain = Promise.resolve();
   ids.forEach(function(id) {
     chain = chain.then(function() {
       return fetchMeta(id).then(function(meta) {
-        addQueueCard(meta);
-        addToPl(meta, false);
+        if (target === activeId) {
+          addQueueCard(meta);
+          addToPl(meta, false);
+        } else {
+          var l = lists.find(function(x){ return x.id === target; });
+          if (!l) return;                        // ชุดนั้นถูกลบไปแล้ว
+          if (!l.items.some(function(p){ return p.id === meta.id; })) l.items.push(meta);
+          saveState();
+        }
         ok++;
       }).catch(function(){ toast('ดึงข้อมูลไม่ได้: ' + id, 'err'); });
     });
@@ -629,7 +900,10 @@ function addToPl(item, notify) {
     if (notify) toast('วิดีโอนี้อยู่ใน Playlist แล้ว');
     return false; // already in playlist
   }
-  playlist.push(item); saveState(); renderPl();
+  playlist.push(item);
+  // (ระหว่างมีคนร้อง การเพิ่มเพลงเข้าคลังไม่ควรทำให้เพลงนั้นเล่นเองหลังร้องจบ)
+  if (curRemoved && !removedNextId && !nowEntry) removedNextId = item.id;
+  saveState(); renderPl();
   var btn = document.getElementById('addbtn_' + item.id);
   if (btn) { btn.textContent='✓'; btn.classList.add('done'); }
   if (notify) toast('เพิ่ม "' + item.title.substring(0,24) + '..." ✓', 'ok');
@@ -639,8 +913,11 @@ function addToPl(item, notify) {
 function renderPl() {
   var list = document.getElementById('plList');
   document.getElementById('plCnt').textContent = playlist.length + ' วิดีโอ';
+  renderListPicker();
+  renderQueue();
+  updateResultBtns();
   if (!playlist.length) {
-    list.innerHTML = '<div class="pl-empty"><span style="font-size:36px">📋</span><span>วาง URL แล้วกด <strong>+ เพิ่ม</strong></span></div>';
+    list.innerHTML = '<div class="pl-empty"><span style="font-size:36px">📋</span><span>ค้นหาเพลงด้านบน<br>แล้วกด <strong>+ เพิ่ม</strong></span></div>';
     return;
   }
   list.innerHTML = '';
@@ -652,6 +929,7 @@ function renderPl() {
       '<span class="pl-num">' + (i+1) + '</span>' +
       '<div class="pl-thumb"><img src="' + item.thumb + '" alt="" onerror="this.src=\'https://i.ytimg.com/vi/'+item.id+'/hqdefault.jpg\'"></div>' +
       '<div class="pl-info"><div class="pl-title">' + esc(item.title) + '</div><div class="pl-ch">' + esc(item.ch) + '</div></div>' +
+      '<button class="micbtn" title="เพิ่มเข้าคิวร้อง" aria-label="เพิ่มเข้าคิวร้อง" onclick="event.stopPropagation();askSinger({item:playlist['+i+']})">🎤</button>' +
       '<div class="pl-ctrls">' +
         '<button class="icbtn" onclick="event.stopPropagation();moveItem('+i+',-1)">▲</button>' +
         '<button class="icbtn del" onclick="event.stopPropagation();removeItem('+i+')">✕</button>' +
@@ -690,16 +968,23 @@ function removeItem(i){
   var playingId = curId();
   var removedId = playlist[i] ? playlist[i].id : null;
   playlist.splice(i,1);
-  if (removedId === playingId) curIdx = -1;   // the playing track itself was removed
-  else reindexCur(playingId);                 // keep pointing at the same track
+  var following = playlist[i] ? playlist[i].id : null;   // เพลงที่เลื่อนขึ้นมาแทนตำแหน่งที่ลบ
+  if (removedId && removedId === playingId) { // the playing track itself was removed
+    curIdx = -1; curRemoved = true; removedNextId = following;
+  } else {
+    reindexCur(playingId);                    // keep pointing at the same track
+    if (curRemoved && removedId === removedNextId) removedNextId = following;
+  }
   saveState(); renderPl(); syncPopOut();
   if(removedId) syncQueueCards();
   toast('ลบออกแล้ว');
 }
 function clearPl(){
-  if(!confirm('ล้าง Playlist ทั้งหมด?')) return;
-  playlist=[]; curIdx=-1;
-  doStop(); saveState(); renderPl(); syncPopOut(); syncQueueCards();
+  if(!confirm('ล้างเพลงทั้งหมดใน "'+plName+'"?')) return;
+  var elsewhere = curIdx < 0 && nowItem;   // เพลงที่เล่นอยู่ไม่ได้มาจากชุดนี้ → ปล่อยให้เล่นต่อ
+  playlist=[]; curIdx=-1; removedNextId=null;
+  if (!elsewhere) { curRemoved=false; doStop(); }
+  saveState(); renderPl(); syncPopOut(); syncQueueCards();
 }
 
 // Sync all queue card buttons to match current playlist state
@@ -723,17 +1008,237 @@ function shufflePl(){
   reindexCur(id); saveState(); renderPl(); syncPopOut(); toast('สุ่มลำดับแล้ว 🔀','ok');
 }
 function editPlName(){
-  var el=document.getElementById('plNameTxt'),old=plName;
-  el.innerHTML='<input class="pl-name-inp" value="'+esc(old)+'" maxlength="40">';
-  var inp=el.querySelector('input'); inp.focus(); inp.select();
-  inp.onblur=function(){ plName=inp.value.trim()||old; el.textContent=plName; localStorage.setItem('yp5_name',plName); };
-  inp.onkeydown=function(e){ if(e.key==='Enter') inp.blur(); if(e.key==='Escape'){inp.value=old;inp.blur();} };
+  var box=document.getElementById('plNameBox'), sel=document.getElementById('plSelect');
+  if (box.querySelector('input')) return;
+  var inp=document.createElement('input');
+  inp.className='pl-name-inp'; inp.maxLength=40; inp.value=plName;
+  inp.setAttribute('aria-label','ชื่อ playlist');
+  sel.style.display='none'; box.appendChild(inp); inp.focus(); inp.select();
+  var id=activeId, cancelled=false;
+  inp.onblur=function(){
+    var l=lists.find(function(x){ return x.id===id; }), name=inp.value.trim();
+    inp.remove(); sel.style.display='';
+    if (l && !cancelled && name && name!==l.name) {
+      l.name=uniqueName(name,id);
+      if (id===activeId) plName=l.name;
+      saveState();
+    }
+    renderListPicker();
+  };
+  inp.onkeydown=function(e){ if(e.key==='Enter') inp.blur(); if(e.key==='Escape'){ cancelled=true; inp.blur(); } };
+}
+
+// ═══════════════════════════════════════════
+// PLAYLIST หลายชุด
+// ═══════════════════════════════════════════
+function activeList(){ return lists.find(function(l){ return l.id===activeId; }); }
+function newId(){ return 'l'+Date.now().toString(36)+Math.random().toString(36).slice(2,7); }
+function loadLists(){
+  var out=[];
+  try{
+    out=(JSON.parse(localStorage.getItem('yp5_lists'))||[]).filter(function(l){ return l&&l.id; }).map(function(l){
+      return { id:String(l.id), name:String(l.name||'Playlist'), items:cleanItems(l.items) };
+    });
+  }catch(_){}
+  if (!out.length) {   // ใช้ครั้งแรก → ย้าย playlist เดิม (รุ่นชุดเดียว) เข้ามา
+    var old=[];
+    try{ old=JSON.parse(localStorage.getItem('yp5_pl')||'[]'); }catch(_){}
+    out=[{ id:newId(), name:localStorage.getItem('yp5_name')||'Playlist', items:cleanItems(old) }];
+  }
+  return out;
+}
+// ชื่อซ้ำ → เติม (2), (3) ...
+function uniqueName(name, exceptId){
+  var n=name, i=2;
+  while (lists.some(function(l){ return l.id!==exceptId && l.name===n; })) n=name+' ('+(i++)+')';
+  return n;
+}
+function renderListPicker(){
+  var sel=document.getElementById('plSelect');
+  sel.innerHTML='';
+  lists.forEach(function(l){
+    var o=document.createElement('option');
+    o.value=l.id;
+    o.textContent=l.name+' ('+(l.id===activeId?playlist:l.items).length+')';
+    sel.appendChild(o);
+  });
+  sel.value=activeId;
+}
+// เปิดชุดอื่น — เพลงที่เล่นอยู่เล่นต่อจนจบ แล้วต่อด้วยเพลงแรกของชุดที่เปิด
+function openList(id){
+  var l=lists.find(function(x){ return x.id===id; });
+  if (!l) return;
+  activeId=id; playlist=l.items; plName=l.name; dragSrc=-1;
+  var live = nowItem && !finished;
+  curIdx = live ? playlist.findIndex(function(p){ return p.id===nowItem.id; }) : -1;
+  curRemoved = !!live && curIdx<0;
+  if (live && nowEntry) {          // กำลังร้องจากคิว → ไม่ผูกกับเพลงเดียวกันใน playlist
+    curIdx = -1; curRemoved = true;
+    if (removedNextId) removedNextId = playlist.length ? playlist[0].id : null;
+  } else {
+    removedNextId = curRemoved && playlist.length ? playlist[0].id : null;
+  }
+  queueItems=[];
+  document.querySelectorAll('#queueArea .vcard').forEach(function(el){ el.remove(); });
+  document.getElementById('queueHint').style.display='';
+  playlist.forEach(function(item){ addQueueCard(item); });
+  saveState(); renderPl(); syncPopOut();
+}
+function addList(name, items){
+  var l={ id:newId(), name:uniqueName(name), items:items };
+  lists.push(l); openList(l.id);
+}
+function newList(){ addList('Playlist ใหม่', []); editPlName(); }
+function deleteList(){
+  if (!confirm('ลบ playlist "'+plName+'" ('+playlist.length+' วิดีโอ)?')) return;
+  var i=lists.findIndex(function(l){ return l.id===activeId; }), name=plName;
+  lists.splice(i,1);
+  if (!lists.length) lists.push({ id:newId(), name:'Playlist', items:[] });
+  openList(lists[Math.min(i,lists.length-1)].id);
+  toast('ลบ "'+name+'" แล้ว');
+}
+
+// ═══════════════════════════════════════════
+// คิวร้อง
+// ═══════════════════════════════════════════
+function loadQueue(){
+  try{
+    return (JSON.parse(localStorage.getItem('yp5_queue'))||[]).map(function(e){
+      var it=cleanItems([e&&e.item])[0];
+      return it && { qid:newId(), singer:String(e.singer||'').slice(0,40), item:it, req:String(e.req||'') };
+    }).filter(Boolean);
+  }catch(_){ return []; }
+}
+function saveQueue(){
+  // เก็บคนที่กำลังร้องไว้หัวคิวด้วย — ถ้าเผลอรีเฟรชหน้ากลางเพลง คิวจะไม่หาย
+  var all=(nowEntry&&!finished?[nowEntry]:[]).concat(queue);
+  try{ localStorage.setItem('yp5_queue',JSON.stringify(all)); }catch(_){}
+}
+function showTab(t){
+  var q = t==='q';
+  document.getElementById('paneQ').hidden=!q;
+  document.getElementById('panePl').hidden=q;
+  document.getElementById('tabQ').setAttribute('aria-selected',q);
+  document.getElementById('tabPl').setAttribute('aria-selected',!q);
+}
+function renderQueue(){
+  renderTabQ();
+  document.getElementById('qNextBtn').disabled=!queue.length && !gap;
+  document.getElementById('qNow').innerHTML = nowEntry && !finished
+    ? (gap?'เตรียมร้อง':'กำลังร้อง')+': <b>'+esc(nowEntry.singer)+'</b><br>'+esc(nowEntry.item.title)
+    : 'ยังไม่มีคนร้อง';
+  var list=document.getElementById('qList');
+  list.innerHTML = queue.length ? '' :
+    '<div class="pl-empty"><span style="font-size:36px">🎤</span><span>ไปที่แท็บ Playlist แล้วกด 🎤 ที่เพลง<br>เพื่อใส่ชื่อคนร้องเข้าคิว</span></div>';
+  queue.forEach(function(e,i){
+    var div=document.createElement('div');
+    div.className='pl-item q-item';
+    div.innerHTML='<span class="pl-num">'+(i+1)+'</span>'
+      +'<div class="pl-info"><div class="q-singer">'+esc(e.singer)+'</div><div class="q-song">'+esc(e.item.title)+'</div></div>'
+      +'<div class="q-ctrls"></div>';
+    var box=div.querySelector('.q-ctrls');
+    [['▲','เลื่อนขึ้น',function(){ moveEntry(e,-1); }],
+     ['▶','ร้องเลย (ไม่พัก)',function(){ playEntry(e,true); }],
+     ['✏️','แก้ชื่อคนร้อง',function(){ askSinger({entry:e}); }],
+     ['▼','เลื่อนลง',function(){ moveEntry(e,1); }],
+     ['✕','เอาออกจากคิว',function(){ removeEntry(e); }]].forEach(function(b){
+      var btn=document.createElement('button');
+      btn.className='icbtn'+(b[0]==='✕'?' del':''); btn.textContent=b[0];
+      btn.title=b[1]; btn.setAttribute('aria-label',b[1]+': '+e.singer);
+      btn.onclick=b[2]; box.appendChild(btn);
+    });
+    list.appendChild(div);
+  });
+  saveQueue(); sendStrip();
+}
+function moveEntry(e,d){
+  var i=queue.indexOf(e), j=i+d;
+  if (i<0||j<0||j>=queue.length) return;
+  queue[i]=queue[j]; queue[j]=e; renderQueue();
+}
+function removeEntry(e){
+  queue=queue.filter(function(x){ return x!==e; }); renderQueue();
+  toast('เอา "'+e.singer+'" ออกจากคิวแล้ว');
+}
+function clearQueue(){
+  if (!queue.length || !confirm('ล้างคิวร้องทั้งหมด '+queue.length+' คิว?')) return;
+  queue=[]; renderQueue();
+}
+function singNext(){ if (gap) playNow(0); else if (queue.length) playEntry(queue[0]); }
+
+// ดึงคิวออกมาเป็นเพลงปัจจุบัน — จำตำแหน่งใน playlist ไว้กลับมาเล่นต่อเมื่อคิวหมด
+function takeEntry(e){
+  if (!nowItem || finished) removedNextId=null;      // ก่อนหน้านี้ไม่ได้เปิดเพลง → ร้องจบแล้วหยุด
+  else if (!curRemoved) { var n=nextIdx(); removedNextId = n>=0 ? playlist[n].id : null; }
+  queue=queue.filter(function(x){ return x!==e; });
+  curIdx=-1; curRemoved=true; finished=false;
+  nowEntry=e; nowItem=e.item;
+}
+function playEntry(e, noGap){
+  clearTimeout(errTimer);
+  takeEntry(e);
+  if (gapSec && !noGap) startGap(); else playNow(0);
+}
+function setFinished(){ finished=true; renderQueue(); }
+
+// ── กล่องใส่ชื่อคนร้อง ──
+function singerNames(){ try{ return JSON.parse(localStorage.getItem('yp5_singers'))||[]; }catch(_){ return []; } }
+function askSinger(target){
+  singerTarget=target;
+  var edit=target.entry, inp=document.getElementById('singerInp');
+  document.getElementById('singerDlgTitle').textContent = edit ? 'แก้ชื่อคนร้อง' : 'เพิ่มเข้าคิวร้อง';
+  document.getElementById('singerDlgOk').textContent    = edit ? 'บันทึกชื่อ' : 'เพิ่มเข้าคิว';
+  document.getElementById('singerDlgSong').textContent  = (edit||target).item.title;
+  document.getElementById('singerNames').innerHTML = singerNames().map(function(n){ return '<option value="'+esc(n)+'">'; }).join('');
+  inp.value = edit ? edit.singer : '';
+  document.getElementById('singerDlg').showModal();
+  inp.focus(); inp.select();
+}
+function saveSinger(){
+  var name=document.getElementById('singerInp').value.trim(), t=singerTarget;
+  if (!name || !t) return;
+  if (t.entry) t.entry.singer=name;
+  else {
+    queue.push({ qid:newId(), singer:name, item:t.item });
+    toast('คิวที่ '+queue.length+': '+name,'ok');
+  }
+  var names=[name].concat(singerNames().filter(function(n){ return n!==name; })).slice(0,50);
+  try{ localStorage.setItem('yp5_singers',JSON.stringify(names)); }catch(_){}
+  renderQueue();
+}
+
+// ── แถบบนจอ 2: ใครกำลังร้อง / อะไรถัดไป ──
+function stripInfo(){
+  var next=null, n;
+  if (queue.length) next={ singer:queue[0].singer, title:queue[0].item.title };
+  else if (!(repeatMode===2 && nowItem && !nowEntry)) {
+    n=nextIdx();
+    if (n<0 && repeatMode===1 && playlist.length) n=0;
+    if (n>=0) next={ singer:'', title:playlist[n].title };
+  }
+  return {
+    now: nowEntry&&!finished ? nowEntry.singer : '', next:next, more:Math.max(0,queue.length-1),
+    idle: !nowItem || finished,                      // ไม่มีเพลงเล่น → จอ 2 แสดงหน้ารอ
+    list: queue.slice(0,6).map(function(e){ return { singer:e.singer, title:e.item.title }; }),
+    total: queue.length,
+    qr: reqOn && reqQr ? reqQr : '',                 // จอ 2 แสดง QR ตอนหน้ารอและช่วงพัก
+    gap: gap && { id:gap.id, end:gap.end, singer:nowEntry.singer, title:nowItem.title }
+  };
+}
+function sendStrip(){
+  if (popWin && !popWin.closed) popWin.postMessage({ type:'yp_strip', strip:stripInfo() }, '*');
 }
 
 // ═══════════════════════════════════════════
 // SAVE / LOAD
 // ═══════════════════════════════════════════
-function saveState(){ localStorage.setItem('yp5_pl',JSON.stringify(playlist)); }
+function saveState(){
+  var l=activeList(); l.items=playlist; l.name=plName;
+  try{
+    localStorage.setItem('yp5_lists',JSON.stringify(lists));
+    localStorage.setItem('yp5_active',activeId);
+  }catch(e){ toast('บันทึกในเบราว์เซอร์ไม่ได้ — กด 💾 เพื่อเก็บเป็นไฟล์','err'); }
+}
 function savePl(){
   var blob=new Blob([JSON.stringify({name:plName,items:playlist},null,2)],{type:'application/json'});
   var a=document.createElement('a'); a.href=URL.createObjectURL(blob);
@@ -747,16 +1252,9 @@ function handleLoad(e){
     try{
       var d=JSON.parse(ev.target.result);
       if(d.items&&Array.isArray(d.items)){
-        playlist=d.items; plName=d.name||'Playlist';
-        curIdx=-1;
-        document.getElementById('plNameTxt').textContent=plName;
-        localStorage.setItem('yp5_name',plName);
-        // clear stale queue cards from a previous playlist before repopulating
-        queueItems=[];
-        document.querySelectorAll('#queueArea .vcard').forEach(function(el){ el.remove(); });
-        document.getElementById('queueHint').style.display='';
-        d.items.forEach(function(item){ addQueueCard(item); });
-        saveState(); renderPl(); syncPopOut(); syncQueueCards();
+        var items=cleanItems(d.items);
+        if(d.items.length&&!items.length) throw new Error('no valid items');
+        addList(String(d.name||'Playlist').slice(0,40), items);   // เพิ่มเป็นชุดใหม่ ไม่ทับชุดที่เปิดอยู่
         toast('โหลด "'+plName+'" สำเร็จ ✓','ok');
       }
     }catch(e_){ toast('ไฟล์ไม่ถูกต้อง','err'); }
@@ -780,7 +1278,7 @@ function onYouTubeIframeAPIReady() {
     events: {
       onReady: function() {
         inlineReady = true;
-        inlinePlayer.setVolume(vol);
+        inlinePlayer.setVolume(effVol());
         if (inlinePending) {
           var p = inlinePending; inlinePending = null;
           pendingSeek = p.startAt || 0;
@@ -788,6 +1286,10 @@ function onYouTubeIframeAPIReady() {
         }
       },
       onStateChange: function(e) {
+        if (isPopped) return;                       // เล่นอยู่จอ 2 → ไม่สนใจ player ในหน้านี้
+        if (e.data === 1 && (gap || !nowItem)) {    // เพลงเก่าโหลดเสร็จช้าระหว่างพัก/หลังหยุด
+          inlinePlayer.pauseVideo(); return;
+        }
         // YT.PlayerState: 1=playing 2=paused 3=buffering 0=ended
         if (e.data === 1) {
           // ถ้ามี pendingSeek ให้ seek ไปตำแหน่งที่ต้องการก่อน
@@ -795,6 +1297,7 @@ function onYouTubeIframeAPIReady() {
             var t = pendingSeek; pendingSeek = 0;
             inlinePlayer.seekTo(t, true);
           }
+          errCount = 0; markPlaying();
           playing = true;
           document.getElementById('ppBtn').textContent = '⏸';
           if (!progTimer) startProg();
@@ -809,7 +1312,8 @@ function onYouTubeIframeAPIReady() {
           stopProg();
           autoAdvance();
         }
-      }
+      },
+      onError: function(e) { if (!isPopped) onPlayError(e.data); }
     }
   });
 }
@@ -817,13 +1321,14 @@ function onYouTubeIframeAPIReady() {
 function showInline(item, startAt) {
   var p = document.getElementById('inlinePlayer');
   p.classList.remove('hidden');
-  p.style.height = inlineH + 'px';
+  applyInlineH();
   document.getElementById('inlineTitle').textContent = '▶ ' + item.title;
 
   var start = (startAt !== undefined && startAt !== null) ? startAt : 0;
 
   if (inlineReady && inlinePlayer) {
     pendingSeek = start;
+    inlinePlayer.setVolume(effVol());   // เสียงอาจถูกปรับระหว่างที่เล่นอยู่จอ 2
     inlinePlayer.loadVideoById({ videoId: item.id, startSeconds: 0 });
   } else {
     inlinePending = { id: item.id, startAt: start };
@@ -839,6 +1344,10 @@ function hideInline() {
 
 // Fully stop: reset all controller state + hide inline
 function resetPlayerState(msg) {
+  clearGap();
+  clearTimeout(errTimer); errCount = 0;
+  nowItem = null; nowEntry = null; finished = false;
+  renderQueue();
   playing = false;
   document.getElementById('ppBtn').textContent = '▶';
   document.getElementById('progfill').style.width = '0%';
@@ -850,10 +1359,43 @@ function resetPlayerState(msg) {
   hideInline();
   setSt('idle', msg || 'หยุดเล่นแล้ว');
 }
-function resizeInline(delta) {
-  inlineH = Math.max(160, Math.min(600, inlineH + delta));
-  document.getElementById('inlinePlayer').style.height = inlineH + 'px';
+// ── ลากขอบล่างเพื่อปรับความสูงจอวิดีโอ ──
+var INLINE_MIN = 160;
+function inlineMax() {      // เหลือที่ให้รายการเพลงด้านล่างเสมอ
+  return Math.max(INLINE_MIN, document.querySelector('.panel-center').clientHeight - 150);
 }
+function applyInlineH() {
+  var h = Math.max(INLINE_MIN, Math.min(inlineMax(), inlineH)), g = document.getElementById('vgrip');
+  document.getElementById('inlinePlayer').style.height = h + 'px';
+  g.setAttribute('aria-valuemin', INLINE_MIN); g.setAttribute('aria-valuemax', inlineMax()); g.setAttribute('aria-valuenow', h);
+  return h;
+}
+function setInlineH(h, save) {
+  inlineH = h; inlineH = applyInlineH();
+  if (save) try { localStorage.setItem('yp5_vh', inlineH); } catch(_) {}
+}
+(function() {
+  var g = document.getElementById('vgrip'), box = document.getElementById('inlinePlayer'), from = null;
+  g.addEventListener('pointerdown', function(e) {
+    if (e.button) return;
+    e.preventDefault();
+    from = { y:e.clientY, h:box.offsetHeight };
+    g.setPointerCapture(e.pointerId);
+    box.classList.add('vdrag');
+  });
+  g.addEventListener('pointermove', function(e) { if (from) setInlineH(from.h + e.clientY - from.y); });
+  g.addEventListener('lostpointercapture', function() {
+    if (!from) return;
+    from = null; box.classList.remove('vdrag'); setInlineH(inlineH, true);
+  });
+  g.addEventListener('dblclick', function() { setInlineH(300, true); });
+  g.addEventListener('keydown', function(e) {      // ปรับด้วยคีย์บอร์ดเมื่อโฟกัสที่แถบ (ไม่ไปชนคีย์ปรับเสียง)
+    if (e.key !== 'ArrowUp' && e.key !== 'ArrowDown') return;
+    e.preventDefault(); e.stopPropagation();
+    setInlineH(box.offsetHeight + (e.key === 'ArrowDown' ? 20 : -20), true);
+  });
+  window.addEventListener('resize', applyInlineH);
+})();
 function ytInlineCmd(func, args) {
   if (inlineReady && inlinePlayer) {
     try {
@@ -869,62 +1411,101 @@ function ytInlineCmd(func, args) {
 // ═══════════════════════════════════════════
 function playIdx(i, startAt) {
   if (i < 0 || i >= playlist.length) return;
-  curIdx = i;
-  var item = playlist[i];
-  var start = startAt || 0;
+  clearTimeout(errTimer);
+  curIdx = i; curRemoved = false; removedNextId = null;
+  nowEntry = null;
+  nowItem = playlist[i];
+  playNow(startAt);
+}
 
-  // Update bottom bar
+// เล่น nowItem — แยกจาก playIdx เพราะเพลงอาจไม่ได้อยู่ใน playlist ที่เปิดอยู่
+function playNow(startAt) {
+  clearTimeout(errTimer);
+  clearGap();
+  finished = false;
+  var start = startAt || 0;
   renderPl();
-  document.getElementById('nowTitle').textContent = item.title;
-  document.getElementById('nowCh').textContent    = item.ch;
-  var img = document.getElementById('nowImg'); img.src=item.thumb; img.style.display='block';
+  showNowBar();
   playing = true;
   document.getElementById('ppBtn').textContent = '⏸';
-  setSt('ok','กำลังเล่น: ' + item.title);
-
-  // Save for pop-out window
-  localStorage.setItem('yp5_popout', JSON.stringify({ playlist:playlist, curIdx:curIdx, startAt:start }));
+  setSt('ok','กำลังเล่น: ' + nowItem.title);
 
   if (isPopped && popWin && !popWin.closed) {
     stopProg();
     popHasVideo = false;
-    popWin.postMessage({ type:'yp_play', playlist:playlist, curIdx:curIdx, startAt:start }, '*');
-    popWin.focus();
+    lastPopTime = start;
+    sendPlay(start);      // ไม่ดึงโฟกัสไปจอ 2 — คีย์ลัดและการพิมพ์ที่จอหลักต้องไม่สะดุด
   } else {
-    showInline(item, start);
+    showInline(nowItem, start);
     startProg();
     isPopped = false;
   }
+}
+function sendPlay(startAt) {
+  popWin.postMessage({ type:'yp_play', item:nowItem, startAt:startAt, vol:effVol(), strip:stripInfo() }, '*');
+}
+function showNowBar() {
+  document.getElementById('nowTitle').textContent = nowItem.title;
+  document.getElementById('nowCh').textContent    = nowEntry ? '🎤 ' + nowEntry.singer : nowItem.ch;
+  var img = document.getElementById('nowImg'); img.src=nowItem.thumb; img.style.display='block';
+}
+// เพลงเริ่มเล่นจริง — ถ้าก่อนหน้านี้จบไปแล้ว (กดเล่นซ้ำ) ต้องอัปเดตคิวและจอ 2 ด้วย
+function markPlaying() {
+  if (!finished) return;
+  finished = false; renderQueue();
+}
+
+// ═══════════════════════════════════════════
+// ช่วงพักก่อนร้อง — ประกาศชื่อคนร้องพร้อมนับถอยหลัง
+// ═══════════════════════════════════════════
+function startGap() {
+  clearGap();
+  gap = { id:newId(), end:Date.now() + gapSec*1000 };
+  playing = false; popHasVideo = false; lastPopTime = 0;
+  document.getElementById('ppBtn').textContent = '▶';
+  document.getElementById('progfill').style.width = '0%';
+  document.getElementById('tCur').textContent = '0:00';
+  document.getElementById('tTot').textContent = '0:00';
+  stopProg();
+  if (isPopped && popWin && !popWin.closed) popWin.postMessage({ type:'yp_hold' }, '*');
+  else {
+    inlinePending = null;
+    try { if (inlineReady && inlinePlayer) inlinePlayer.pauseVideo(); } catch(_) {}
+  }
+  renderPl(); showNowBar();
+  setSt('ok','เชิญ ' + nowEntry.singer + ' เตรียมร้อง: ' + nowItem.title);
+  gap.timer = setInterval(tickGap, 250);
+  tickGap();
+}
+function tickGap() {
+  if (!gap) return;
+  var left = Math.ceil((gap.end - Date.now()) / 1000);
+  if (left <= 0) { playNow(0); return; }
+  document.getElementById('nowCh').textContent = '🎤 ' + nowEntry.singer + ' — เริ่มใน ' + left;
+  document.getElementById('qNextBtn').textContent = '▶ เริ่มเลย (' + left + ')';
+  var o = document.getElementById('inlineGap');
+  o.hidden = false;
+  o.innerHTML = '<div>เชิญ <b>' + esc(nowEntry.singer) + '</b><br>' + esc(nowItem.title) + '<br>เริ่มใน ' + left + '</div>';
+}
+function clearGap() {
+  if (!gap) return;
+  clearInterval(gap.timer); gap = null;
+  document.getElementById('inlineGap').hidden = true;
+  document.getElementById('qNextBtn').textContent = '▶ เรียกคิวถัดไป';
+}
+function setGap(v) {
+  gapSec = parseInt(v, 10);
+  try { localStorage.setItem('yp5_gap', gapSec); } catch(_) {}
 }
 
 // ═══════════════════════════════════════════
 // POP OUT
 // ═══════════════════════════════════════════
 async function doPopOut() {
-  if (!playlist.length) { toast('เพิ่มวิดีโอใน Playlist ก่อน','err'); return; }
-
-  // อ่าน timestamp จาก inline player ณ ตอนนี้ แล้วหยุด inline กัน double audio กับจอ 2
-  var startAt = 0;
-  if (inlineReady && inlinePlayer && curIdx >= 0) {
-    startAt = inlinePlayer.getCurrentTime() || 0;
-    try { inlinePlayer.stopVideo(); } catch(_) {}
-  }
-
-  localStorage.setItem('yp5_popout', JSON.stringify({
-    playlist:       playlist,
-    curIdx:         curIdx >= 0 ? curIdx : 0,
-    startAt:        startAt,
-    wantFullscreen: true
-  }));
-
-  // If already open → focus & update
-  if (popWin && !popWin.closed) {
-    var idx = curIdx >= 0 ? curIdx : 0;
-    popWin.postMessage({ type:'yp_play', playlist:playlist, curIdx:idx, startAt:startAt }, '*');
-    popWin.focus();
-    toast('ส่งวิดีโอไปยัง Player window แล้ว ✓','ok');
-    return;
-  }
+  if (isPopped && popWin && !popWin.closed) { popWin.focus(); return; }
+  // มีเพลงเล่นอยู่ → ส่งไปเล่นต่อจอ 2 · ไม่มี → เปิดหน้ารอไว้ (จอ 2 จะแจ้ง yp_ready มารับข้อมูลเอง)
+  var live = nowItem && !finished && !gap;
+  var startAt = live && inlineReady && inlinePlayer ? inlinePlayer.getCurrentTime() || 0 : 0;
 
   // ── เปิด popup ทันที (ต้องอยู่ใน synchronous user gesture ไม่งั้น browser block) ──
   var initW = 920, initH = 580;
@@ -940,14 +1521,16 @@ async function doPopOut() {
   if (!popWin) { toast('Popup ถูก block — คลิก Allow ใน address bar','err'); return; }
 
   isPopped = true;
+  popHasVideo = false; lastPopTime = startAt;
+  try { if (inlineReady && inlinePlayer) inlinePlayer.stopVideo(); } catch(_) {}   // กันเสียงซ้อนกับจอ 2
+  inlinePending = null;
   hideInline();
   stopProg();
-  updatePopBtn(true);
-  document.getElementById('popOutGo').textContent = '◧ Pop In';
+  updateScreenBtn();
   showFSCtrl(true);
 
   // ── ขอ permission และย้ายไปจอที่ 2 (async ได้แล้วเพราะ popup เปิดไปแล้ว) ──
-  async function moveToScreen2(startAt) {
+  async function moveToScreen2() {
     // ถ้ายังไม่มี permission ให้ขอ
     if (!screenDetails && window.getScreenDetails) {
       await requestMultiScreen();
@@ -959,66 +1542,57 @@ async function doPopOut() {
       try {
         popWin.moveTo(screen2.left, screen2.top);
         popWin.resizeTo(screen2.width, screen2.height);
-        toast('ส่ง Player ไปหน้าจอที่ 2 🖥 — คลิกที่ Player เพื่อ Fullscreen','ok');
+        toast('เปิดจอ 2 แล้ว 🖥 — กด ⛶ มุมขวาล่างเพื่อขยายเต็มจอ','ok');
       } catch(e) {
         toast('ย้ายไปจอที่ 2 ไม่ได้: ' + e.message, 'err');
       }
     } else {
-      toast('เปิด Player window แล้ว — คลิกที่ Player เพื่อ Fullscreen','ok');
+      toast('เปิดหน้าต่างจอ 2 แล้ว — ลากไปอีกจอ แล้วกด ⛶ มุมขวาล่างเพื่อขยายเต็มจอ','ok');
     }
   }
 
-  moveToScreen2(startAt);
+  moveToScreen2();
 }
 
 function doPopIn() {
+  if (popWin && !popWin.closed) popWin.close();
+  screen2Gone();
+  toast('ปิดจอ 2 แล้ว');
+}
+// จอ 2 ปิดไปแล้ว → เล่นต่อที่จอหลักจากตำแหน่งเดิม
+function screen2Gone() {
   var resumeAt = lastPopTime;
-  isPopped = false;
-  if (popWin && !popWin.closed) { popWin.close(); popWin = null; }
-  popHasVideo = false;
-  lastPopTime = 0;
-  updatePopBtn(false);
+  popWin = null; isPopped = false; popHasVideo = false; lastPopTime = 0;
+  updateScreenBtn();
   showFSCtrl(false);
-  toast('Pop In กลับแล้ว');
-  // เล่นต่อใน inline player จาก timestamp เดิม
-  if (curIdx >= 0 && curIdx < playlist.length) {
-    playIdx(curIdx, resumeAt);
-  } else {
-    resetPlayerState('ปิด Pop Out แล้ว');
-  }
+  if (gap) return;                                   // กำลังพักก่อนร้อง → นับต่อที่จอหลัก
+  if (nowItem && !finished) playNow(resumeAt);
+  else resetPlayerState('ปิดจอ 2 แล้ว');
 }
 
-function syncPopOut() {
-  if (popWin && !popWin.closed) {
-    localStorage.setItem('yp5_popout', JSON.stringify({ playlist:playlist, curIdx:curIdx }));
-    popWin.postMessage({ type:'yp_sync', playlist:playlist, curIdx:curIdx }, '*');
-  }
-}
+function syncPopOut() { sendStrip(); }
 
 // ── Fullscreen control for popup player ──
 var popIsFS = false; // track if popup is in fullscreen
 
+// ไอคอนปุ่มเปลี่ยนตามที่จอ 2 รายงานกลับมา (yp_fschange) เท่านั้น จึงตรงกับสถานะจริงเสมอ
 function togglePopFS() {
   if (!popWin || popWin.closed) return;
-  if (popIsFS) {
-    // Tell popup to exit fullscreen
-    popWin.postMessage({ type: 'yp_exitfs' }, '*');
-    popIsFS = false;
-    document.getElementById('fsCtrlBtn').textContent = '⛶';
-    document.getElementById('fsCtrlBtn').title = 'Fullscreen popup player';
-  } else {
-    // Tell popup to enter fullscreen (show its prompt)
-    popWin.postMessage({ type: 'yp_fullscreen' }, '*');
+  if (popIsFS) { popWin.postMessage({ type: 'yp_exitfs' }, '*'); return; }
+  // เบราว์เซอร์ให้ขยายเต็มจอได้เฉพาะหน้าต่างที่ผู้ใช้คลิก → ส่งต่อสิทธิ์จากคลิกนี้ไปให้จอ 2
+  try {
+    popWin.postMessage({ type: 'yp_fullscreen', go: true }, { targetOrigin: location.origin, delegate: 'fullscreen' });
+  } catch(_) {
+    popWin.postMessage({ type: 'yp_fullscreen' }, '*');   // ไม่รองรับ → ให้คลิกที่จอ 2 เอง
     popWin.focus();
-    // Optimistically mark as FS — popup will confirm via yp_fschange
-    popIsFS = true;
-    document.getElementById('fsCtrlBtn').textContent = '⊡';
-    document.getElementById('fsCtrlBtn').title = 'Restore popup player';
   }
 }
 
 function showFSCtrl(show) {
   document.getElementById('fsCtrlBtn').style.display = show ? '' : 'none';
+  var b = document.getElementById('scr2Btn');
+  b.textContent = show ? '✕ ปิดจอ 2' : '🖥 เปิดจอ 2';
+  b.title = show ? 'ปิดจอ 2 แล้วเล่นต่อที่จอหลัก' : 'เปิดจอ 2 ไว้ก่อนได้ แม้ยังไม่เริ่มเพลง';
   if (!show) { popIsFS = false; document.getElementById('fsCtrlBtn').textContent = '⛶'; }
 }
 
@@ -1029,35 +1603,31 @@ function onPopMsg(e) {
   // รับเฉพาะ message จาก popup window — กรอง YouTube iframe ออก
   if (e.origin === 'https://www.youtube.com') return;
   var d = e.data; if (!d || typeof d !== 'object' || !d.type) return;
-  if (d.type === 'yp_closed') {
-    if (!isPopped) return;
-    var resumeAt = lastPopTime;
-    popWin = null; isPopped = false; popHasVideo = false;
-    lastPopTime = 0;
-    updatePopBtn(false);
-    showFSCtrl(false);
-    if (curIdx >= 0 && curIdx < playlist.length) {
-      playIdx(curIdx, resumeAt);
-    } else {
-      resetPlayerState('Player window ปิดแล้ว');
-    }
+  if (d.type === 'yp_closed' && isPopped) {
+    // หน้าต่างอาจแค่ถูกรีเฟรช → รอดูว่าปิดจริงก่อน
+    var w = popWin, tries = 0, wait = setInterval(function() {
+      if (!isPopped || popWin !== w || ++tries > 20) { clearInterval(wait); return; }
+      if (w.closed) { clearInterval(wait); screen2Gone(); }
+    }, 100);
   }
-  if (d.type === 'yp_cur') {
-    curIdx = d.curIdx; playing = true; popHasVideo = true;
+  // จอ 2 โหลดเสร็จ (เปิดใหม่หรือรีเฟรช) → ส่งสถานะปัจจุบันให้
+  if (d.type === 'yp_ready' && isPopped) {
+    if (nowItem && !finished && !gap) sendPlay(lastPopTime);
+    else { popWin.postMessage({ type:'yp_vol', vol:effVol() }, '*'); sendStrip(); }
+  }
+  if (d.type === 'yp_gap_end' && gap && d.id === gap.id) playNow(0);
+  if (d.type === 'yp_key') handleKey(d);
+  if (d.type === 'yp_fsfail') toast('ขยายจากจอหลักไม่ได้ — คลิกที่จอ 2 แล้วกด F11', 'err');
+  if (d.type === 'yp_blocked' && isPopped) toast('เบราว์เซอร์ยังไม่ให้จอ 2 เล่นเสียง — คลิกที่จอ 2 หนึ่งครั้ง', 'err');
+  // จอ 2 เริ่มโหลดเพลงแล้ว
+  if (d.type === 'yp_cur' && isPopped && !gap && nowItem && d.id === nowItem.id) {
+    playing = true; popHasVideo = true;
     document.getElementById('ppBtn').textContent = '⏸';
     document.getElementById('progfill').style.width = '0%';
     document.getElementById('tCur').textContent = '0:00';
     document.getElementById('tTot').textContent = '0:00';
-    renderPl();
-    if (playlist[curIdx]) {
-      var item = playlist[curIdx];
-      document.getElementById('nowTitle').textContent = item.title;
-      document.getElementById('nowCh').textContent    = item.ch;
-      var img = document.getElementById('nowImg'); img.src=item.thumb; img.style.display='block';
-      setSt('ok','กำลังเล่น: '+item.title);
-    }
   }
-  if (d.type === 'yp_tick') {
+  if (d.type === 'yp_tick' && isPopped && !gap && nowItem) {
     var pct = d.dur > 0 ? (d.cur / d.dur) * 100 : 0;
     document.getElementById('progfill').style.width = pct + '%';
     document.getElementById('tCur').textContent = fmtSec(d.cur);
@@ -1065,9 +1635,14 @@ function onPopMsg(e) {
     lastPopTime = d.cur || 0;
     popDur      = d.dur || 0;
   }
-  if (d.type === 'yp_ended') autoAdvance();   // video finished → respect repeat mode
-  if (d.type === 'yp_next') doNext();
-  if (d.type === 'yp_prev') doPrev();
+  // จอ 2 เล่น/หยุดเอง (คลิกบนวิดีโอที่จอ 2) → ปุ่มที่จอหลักต้องตรงกัน
+  if (d.type === 'yp_state' && isPopped && !gap && nowItem) {
+    playing = !!d.playing;
+    if (playing) { errCount = 0; popHasVideo = true; markPlaying(); }
+    document.getElementById('ppBtn').textContent = playing ? '⏸' : '▶';
+  }
+  if (d.type === 'yp_error' && isPopped) onPlayError(d.code);
+  if (d.type === 'yp_ended' && isPopped) autoAdvance();   // video finished → respect repeat mode
   // Popup reports its fullscreen state change
   if (d.type === 'yp_fschange') {
     popIsFS = d.isFS;
@@ -1081,8 +1656,12 @@ function onPopMsg(e) {
 // PLAY CONTROLS
 // ═══════════════════════════════════════════
 function doPlayPause() {
+  if (gap) { playNow(0); return; }          // กำลังพักก่อนร้อง → เริ่มเลย
+  // ไม่มีเพลงค้างอยู่ แต่มีคนรอร้อง → เรียกคิวแรก
+  if (queue.length && (!nowItem || finished)) { playNext(); return; }
   // No video selected yet → play first item
-  if (curIdx < 0) {
+  // (ถ้าเพลงที่เล่นอยู่ถูกลบจาก playlist ยังต้องหยุด/เล่นต่อเพลงนั้นได้)
+  if (curIdx < 0 && !curRemoved) {
     if (playlist.length) playIdx(0);
     return;
   }
@@ -1090,14 +1669,12 @@ function doPlayPause() {
   // Popup is open
   if (isPopped && popWin && !popWin.closed) {
     if (!playing) {
-      playing = true;
-      document.getElementById('ppBtn').textContent = '⏸';
       if (popHasVideo) {
+        playing = true;
+        document.getElementById('ppBtn').textContent = '⏸';
         popWin.postMessage({ type:'yp_resume' }, '*');
       } else {
-        localStorage.setItem('yp5_popout', JSON.stringify({ playlist:playlist, curIdx:curIdx }));
-        popWin.postMessage({ type:'yp_play', playlist:playlist, curIdx:curIdx }, '*');
-        popWin.focus();
+        playIdx(resumeIdx());
       }
     } else {
       playing = false;
@@ -1110,7 +1687,7 @@ function doPlayPause() {
   // Inline player is hidden → reopen it
   var inlineHidden = document.getElementById('inlinePlayer').classList.contains('hidden');
   if (inlineHidden) {
-    playIdx(curIdx);
+    playIdx(resumeIdx());
     return;
   }
 
@@ -1121,33 +1698,76 @@ function doPlayPause() {
   // ไม่ต้อง startProg/stopProg — onStateChange จาก YT API จัดการให้แล้ว
 }
 function doStop() {
-  if (isPopped && popWin && !popWin.closed) {
-    popWin.close();
-    popWin = null;
-    isPopped = false;
-    updatePopBtn(false);
-    showFSCtrl(false);
-  }
-  popHasVideo = false;
+  // จอ 2 เปิดค้างไว้และกลับไปหน้ารอ (ปิดด้วยปุ่ม "ปิดจอ 2")
+  if (isPopped && popWin && !popWin.closed) popWin.postMessage({ type:'yp_stop' }, '*');
+  popHasVideo = false; lastPopTime = 0;
   resetPlayerState('หยุดเล่นแล้ว');
 }
-function doPrev() { if (curIdx > 0) playIdx(curIdx-1); }
-function doNext() { if (curIdx < playlist.length-1) playIdx(curIdx+1); }
+function doPrev() {
+  if (nowEntry) { playNow(0); return; }   // กำลังร้อง → เริ่มเพลงใหม่
+  if (curRemoved) { var n = nextIdx(); playIdx((n < 0 ? playlist.length : n) - 1); return; }
+  if (curIdx > 0) playIdx(curIdx-1);
+}
+function doNext() { playNext(); }
+
+// เล่นรายการถัดไป: คิวร้องก่อน แล้วจึง playlist — คืน false ถ้าไม่มีอะไรให้เล่น
+function playNext() {
+  if (queue.length) { playEntry(queue[0]); return true; }
+  var n = nextIdx();
+  if (n < 0) return false;
+  playIdx(n);
+  return true;
+}
+
+// ตำแหน่งเพลงถัดไป (-1 = ไม่มี) — รองรับกรณีเพลงที่กำลังเล่นถูกลบไปแล้ว
+function nextIdx() {
+  if (curRemoved) return playlist.findIndex(function(p){ return p.id === removedNextId; });
+  return curIdx < playlist.length-1 ? curIdx+1 : -1;
+}
+// ตำแหน่งที่ควรเริ่มเล่นเมื่อต้องโหลดวิดีโอใหม่
+function resumeIdx() { return curIdx >= 0 ? curIdx : Math.max(0, nextIdx()); }
+
+// วิดีโอเล่นไม่ได้ (ถูกลบ / เป็นส่วนตัว / เจ้าของห้ามฝัง) → แจ้งแล้วข้ามไปเพลงถัดไป
+function onPlayError(code) {
+  if (gap || !nowItem) return;
+  var item = nowItem;
+  var why  = (code === 101 || code === 150) ? 'เจ้าของไม่อนุญาตให้เล่นนอก YouTube'
+           : code === 100 ? 'วิดีโอถูกลบหรือเป็นส่วนตัว'
+           : 'รหัสข้อผิดพลาด ' + code;
+  var msg  = 'เล่นไม่ได้: ' + (item ? item.title : 'วิดีโอนี้') + ' (' + why + ')';
+  playing = false;
+  document.getElementById('ppBtn').textContent = '▶';
+  setSt('err', msg); toast(msg, 'err');
+  clearTimeout(errTimer);
+  if (!nowEntry) errCount++;
+  if (!queue.length && errCount >= playlist.length) {      // ลองครบทุกเพลงแล้ว → หยุด ไม่วนต่อ
+    errCount = 0; setFinished();
+    return;
+  }
+  errTimer = setTimeout(function() {
+    if (playNext()) return;
+    if (repeatMode === 1 && playlist.length) playIdx(0); else setFinished();
+  }, 1500);
+}
 
 // Auto-advance when a track finishes on its own — honours repeat mode
 function autoAdvance() {
-  if (!playlist.length) return;
-  if (repeatMode === 2) {                 // repeat one
-    if (curIdx >= 0) playIdx(curIdx, 0);
+  if (gap || !nowItem || finished) return;   // เหตุการณ์ "จบ" ที่มาช้าหลังหยุดหรือเปลี่ยนเพลงแล้ว
+  if (queue.length) { playNext(); return; }   // มีคนรอร้อง → มาก่อนการเล่นซ้ำ
+  // repeat one — รวมกรณีเปิดดู playlist อื่นอยู่ (แต่ไม่ซ้ำเพลงที่ถูกลบไปแล้ว)
+  if (repeatMode === 2 && nowItem && !nowEntry && lists.some(function(l){
+        return l.items.some(function(p){ return p.id === nowItem.id; }); })) {
+    playNow(0);
     return;
   }
-  if (curIdx < playlist.length - 1) { playIdx(curIdx + 1); return; }
-  if (repeatMode === 1) playIdx(0);       // repeat all → back to start
-  // repeat off at end → stop naturally
+  if (playNext()) return;
+  if (repeatMode === 1 && playlist.length) { playIdx(0); return; }   // repeat all → back to start
+  setFinished();                          // repeat off at end → stop naturally
 }
 
 function cycleRepeat() {
   repeatMode = (repeatMode + 1) % 3;
+  sendStrip();
   var b = document.getElementById('repeatBtn');
   b.textContent = repeatMode === 2 ? '🔂' : '🔁';
   b.style.color = repeatMode === 0 ? '' : 'var(--r)';
@@ -1158,14 +1778,21 @@ function cycleRepeat() {
 // Global keyboard shortcuts (ignored while typing in the URL box)
 document.addEventListener('keydown', function(e) {
   var t = e.target, tag = (t.tagName || '').toLowerCase();
-  if (tag === 'input' || tag === 'textarea' || t.isContentEditable) return;
-  if (e.key === ' ' || e.code === 'Space') { e.preventDefault(); doPlayPause(); }
-  else if (e.key === 'ArrowRight') { e.preventDefault(); doNext(); }
-  else if (e.key === 'ArrowLeft')  { e.preventDefault(); doPrev(); }
-  else if (e.key === 'ArrowUp')    { e.preventDefault(); setVol(Math.min(100, vol + 5)); document.getElementById('volSlider').value = vol; }
-  else if (e.key === 'ArrowDown')  { e.preventDefault(); setVol(Math.max(0, vol - 5)); document.getElementById('volSlider').value = vol; }
-  else if (e.key.toLowerCase() === 'm') { muteToggle(); }
+  if (tag === 'input' || tag === 'textarea' || tag === 'select' || t.isContentEditable) return;
+  if (handleKey(e)) e.preventDefault();
 });
+// ใช้ทั้งคีย์ที่จอหลักและที่จอ 2 ส่งมา (yp_key) — คืน true ถ้าเป็นคีย์ลัด
+function handleKey(e) {
+  if (document.querySelector('dialog[open]') || e.ctrlKey || e.metaKey || e.altKey) return false;
+  if (e.key === ' ' || e.code === 'Space') { doPlayPause(); }
+  else if (e.key === 'ArrowRight') { doNext(); }
+  else if (e.key === 'ArrowLeft')  { doPrev(); }
+  else if (e.key === 'ArrowUp')    { setVol(Math.min(100, vol + 5)); document.getElementById('volSlider').value = vol; }
+  else if (e.key === 'ArrowDown')  { setVol(Math.max(0, vol - 5)); document.getElementById('volSlider').value = vol; }
+  else if (e.code === 'KeyM') { muteToggle(); }
+  else return false;
+  return true;
+}
 
 // ═══════════════════════════════════════════
 // PROGRESS BAR
@@ -1195,6 +1822,7 @@ function startProg() {
 }
 function stopProg() { if (progTimer) { clearInterval(progTimer); progTimer = null; } }
 function seekBar(e) {
+  if (gap || !nowItem) return;
   var rect = document.getElementById('progbar').getBoundingClientRect();
   progPct = Math.min(Math.max(((e.clientX - rect.left) / rect.width) * 100, 0), 100);
   document.getElementById('progfill').style.width = progPct + '%';
@@ -1215,6 +1843,7 @@ function fmtSec(s){
 // ═══════════════════════════════════════════
 // VOLUME
 // ═══════════════════════════════════════════
+function effVol() { return muted ? 0 : vol; }   // ระดับเสียงที่ player ควรใช้จริง
 function setVol(v) {
   vol=parseInt(v);
   muted = (vol === 0);
@@ -1225,8 +1854,8 @@ function setVol(v) {
 function muteToggle(){
   var sl=document.getElementById('volSlider');
   if (muted) {
-    // unmute: คืน vol เดิม (ถ้า vol=0 ให้ตั้งเป็น 80)
-    if (vol === 0) vol = 80;
+    // unmute: คืน vol เดิม (ถ้า vol=0 ให้ตั้งเป็น 100)
+    if (vol === 0) vol = 100;
     muted = false;
     sl.value = vol;
     document.getElementById('volIco').textContent = vol < 50 ? '🔉' : '🔊';
@@ -1243,6 +1872,131 @@ function muteToggle(){
 }
 
 // ═══════════════════════════════════════════
+// ขอเพลงผ่านมือถือ (QR)
+// ═══════════════════════════════════════════
+function reqRoom(renew) {
+  var c = null;
+  try { c = JSON.parse(localStorage.getItem('yp5_room')); } catch(_) {}
+  if (renew || !c || !/^[a-z0-9]{10}$/.test(c.room) || !/^[a-f0-9]{32}$/.test(c.key)) {
+    var hex = Array.from(crypto.getRandomValues(new Uint8Array(21)), function(b){ return ('0'+b.toString(16)).slice(-2); }).join('');
+    c = { room:hex.slice(0,10), key:hex.slice(10,42) };
+    try { localStorage.setItem('yp5_room', JSON.stringify(c)); } catch(_) {}
+  }
+  return c;
+}
+function renderTabQ() {
+  document.getElementById('tabQ').textContent = '🎤 คิวร้อง (' + queue.length + ')' + (reqs.length ? ' 🔔' + reqs.length : '');
+}
+function openReqDlg() {
+  reqOn = true;
+  try { localStorage.setItem('yp5_req', '1'); } catch(_) {}
+  document.getElementById('reqAuto').checked = reqAuto;
+  renderReqDlg();
+  document.getElementById('reqDlg').showModal();
+  syncReq();
+}
+function stopReq() {
+  reqOn = false; reqQr = ''; reqUrl = ''; reqErr = '';
+  try { localStorage.setItem('yp5_req', '0'); } catch(_) {}
+  document.getElementById('reqDlg').close();
+  syncReq(); renderReqs(); sendStrip();
+  toast('ปิดรับคำขอจากมือถือแล้ว');
+}
+function setReqAuto(on) {
+  reqAuto = on;
+  try { localStorage.setItem('yp5_reqauto', on ? '1' : '0'); } catch(_) {}
+  if (on) reqs.slice().forEach(function(r){ answerReq(r, true); });
+}
+function renderReqDlg() {
+  var b = document.getElementById('reqBody'), h;
+  if (reqErr === 'local') h = '<p>มือถือยังเข้าเครื่องนี้ไม่ได้ เพราะเซิร์ฟเวอร์เปิดไว้เฉพาะในเครื่อง</p>'
+    + '<p>ปิดเซิร์ฟเวอร์ แล้วเปิดใหม่ใน PowerShell ด้วยคำสั่งนี้ มือถือต้องต่อ WiFi เดียวกัน</p>'
+    + '<p class="qr-url"><kbd class="kb">$env:HOST="0.0.0.0"; node server.js</kbd></p>';
+  else if (reqErr) h = '<p>เชื่อมต่อเซิร์ฟเวอร์ไม่ได้ กำลังลองใหม่ ตรวจ' + (window.YP_API ? 'ที่อยู่ใน config.js และ ALLOW_ORIGINS ของ Worker' : 'ว่า server.js เป็นรุ่นล่าสุดและทำงานอยู่') + '</p>';
+  else if (reqQr) h = '<div class="qr-box"><img src="' + reqQr + '" alt="QR สำหรับขอเพลง"></div><p class="qr-url">' + esc(reqUrl) + '</p>';
+  else h = '<p>กำลังเตรียม QR...</p>';
+  if (b.innerHTML !== h && b.dataset.h !== h) { b.innerHTML = h; b.dataset.h = h; }
+}
+function makeQr(url) {
+  var q = qrcode(0, 'M'), n, d = '', r, c;
+  q.addData(url); q.make(); n = q.getModuleCount();
+  for (r = 0; r < n; r++) for (c = 0; c < n; c++) if (q.isDark(r, c)) d += 'M' + (c+4) + ' ' + (r+4) + 'h1v1h-1z';
+  return 'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ' + (n+8) + ' ' + (n+8)
+    + '" shape-rendering="crispEdges"><path fill="#fff" d="M0 0h' + (n+8) + 'v' + (n+8) + 'H0z"/><path d="' + d + '"/></svg>').replace(/'/g, '%27');
+}
+// แลกข้อมูลกับเซิร์ฟเวอร์: ส่งคิวปัจจุบันและผลการรับ แล้วรับคำขอใหม่
+async function syncReq() {
+  if (reqBusy) { reqAgain = true; return; }
+  clearTimeout(reqTimer);
+  reqBusy = true; reqAgain = false;
+  var cred = reqRoom(), sent = reqOutbox.slice(), was = reqErr + reqQr;
+  var brief = function(e){ return { singer:e.singer, title:e.item.title, req:e.req||'' }; };
+  try {
+    var r = await fetch(apiUrl('api/room'), { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({
+      room:cred.room, key:cred.key, open:reqOn, handled:sent,
+      now: nowEntry && !finished ? brief(nowEntry) : null, queue:queue.slice(0,100).map(brief) }) });
+    if (r.status === 403) { reqRoom(true); reqQr = ''; reqUrl = ''; reqAgain = true; }
+    if (!r.ok) throw new Error(r.status);
+    var d = await r.json();
+    reqOutbox = reqOutbox.filter(function(h){ return sent.indexOf(h) < 0; });
+    if (reqOn) {
+      var here = /^(localhost|127\.\d+\.\d+\.\d+|\[::1\])$/.test(location.hostname), base = here ? d.lan : location.href;
+      reqErr = base ? '' : 'local';
+      var url = base ? new URL('request.html?r=' + cred.room, base).href : '';
+      if (url !== reqUrl) { reqUrl = url; reqQr = url ? makeQr(url) : ''; }
+      takeReqs(d.requests || []);
+    }
+  } catch(_) { if (reqOn) reqErr = 'net'; }
+  reqBusy = false;
+  if (was !== reqErr + reqQr) sendStrip();
+  renderReqDlg();
+  if (reqAgain) syncReq();
+  else if (reqOn || reqOutbox.length) reqTimer = setTimeout(syncReq, 3000);
+}
+function takeReqs(list) {
+  var fresh = list.filter(function(r){ return !(r.id in reqDone) && !reqs.some(function(x){ return x.id === r.id; }); });
+  fresh.forEach(function(r) {
+    var item = cleanItems([{ id:r.vid, title:r.title, ch:r.ch }])[0];
+    if (!item) return;
+    var q = { id:r.id, singer:String(r.singer||'').slice(0,40), item:item };
+    reqs.push(q);
+    if (reqAuto) answerReq(q, true);
+    else toast(q.singer + ' ขอเพลง: ' + item.title);
+  });
+  if (fresh.length) renderReqs();
+}
+function answerReq(r, ok) {
+  if (r.id in reqDone) return;
+  reqDone[r.id] = ok;
+  reqs = reqs.filter(function(x){ return x !== r; });
+  reqOutbox.push({ id:r.id, ok:ok });
+  if (ok) {
+    queue.push({ qid:newId(), singer:r.singer, item:r.item, req:r.id });
+    renderQueue();
+    toast('คิวที่ ' + queue.length + ': ' + r.singer, 'ok');
+  }
+  renderReqs(); syncReq();
+}
+function renderReqs() {
+  var box = document.getElementById('reqList');
+  document.getElementById('reqBtn').textContent = reqOn ? '📱 เปิดรับคำขออยู่ — ดู QR' : '📱 ขอเพลงผ่านมือถือ';
+  renderTabQ();
+  box.hidden = !reqs.length;
+  box.innerHTML = '<h4>ขอเพลงจากมือถือ (' + reqs.length + ')</h4>';
+  reqs.forEach(function(r) {
+    var d = document.createElement('div'); d.className = 'req';
+    d.innerHTML = '<div><div class="q-singer">' + esc(r.singer) + '</div><div class="q-song" title="' + esc(r.item.title) + '">' + esc(r.item.title) + '</div></div>'
+      + '<button class="btn">รับ</button><button class="icbtn del" title="ไม่รับ">✕</button>';
+    var b = d.querySelectorAll('button');
+    b[0].setAttribute('aria-label', 'รับเข้าคิว: ' + r.singer); b[0].onclick = function(){ answerReq(r, true); };
+    b[1].setAttribute('aria-label', 'ไม่รับ: ' + r.singer);     b[1].onclick = function(){ answerReq(r, false); };
+    box.appendChild(d);
+  });
+}
+renderReqs();
+if (reqOn) syncReq();
+
+// ═══════════════════════════════════════════
 // HELPERS
 // ═══════════════════════════════════════════
 function showSpinner(on,txt){ document.getElementById('spinner').classList.toggle('show',on); if(txt) document.getElementById('spinTxt').textContent=txt; }
@@ -1251,9 +2005,17 @@ function setSt(type,txt){
   document.getElementById('stTxt').textContent=txt;
 }
 function esc(s){ return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
+// รับเฉพาะรายการที่ Video ID ถูกต้อง — ไฟล์ playlist อาจมาจากคนอื่น
+function cleanItems(items){
+  return (Array.isArray(items)?items:[]).filter(function(p){
+    return p && typeof p.id==='string' && /^[A-Za-z0-9_-]{11}$/.test(p.id);
+  }).map(function(p){
+    return { id:p.id, title:String(p.title||'YouTube Video'), ch:String(p.ch||''), thumb:'https://i.ytimg.com/vi/'+p.id+'/mqdefault.jpg' };
+  });
+}
 function toast(msg,type){
   var el=document.createElement('div'); el.className='toast '+(type||'');
-  el.innerHTML=(type==='ok'?'✅':type==='err'?'❌':'ℹ️')+' '+msg;
+  el.textContent=(type==='ok'?'✅':type==='err'?'❌':'ℹ️')+' '+msg;
   document.getElementById('toasts').appendChild(el);
   setTimeout(function(){ el.remove(); },3500);
 }

@@ -8,11 +8,15 @@
 // ═══════════════════════════════════════════════════════════
 'use strict';
 const http = require('http');
+const https = require('https');
 const fs   = require('fs');
 const path = require('path');
+const dgram = require('dgram');
+const crypto = require('crypto');
 
 const PORT = parseInt(process.env.PORT || '8007', 10);
-const HOST = '127.0.0.1';          // เข้าถึงได้เฉพาะ nginx บนเครื่อง
+// ปกติเข้าถึงได้เฉพาะ nginx บนเครื่อง · ใช้เครื่องตัวเองแล้วอยากให้มือถือใน WiFi เข้าได้ → ตั้ง HOST=0.0.0.0
+const HOST = process.env.HOST || '127.0.0.1';
 const ROOT = __dirname;
 
 const MIME = {
@@ -25,6 +29,7 @@ const MIME = {
   '.json': 'application/json; charset=utf-8',
   '.webmanifest': 'application/manifest+json; charset=utf-8',
   '.ico':  'image/x-icon',
+  '.woff2': 'font/woff2',
 };
 
 // ไฟล์ที่ห้ามเสิร์ฟออกไป (source/secret)
@@ -32,6 +37,206 @@ const BLOCK = new Set(['server.js', 'run.sh', 'package.json', 'package-lock.json
 function isBlocked(rel) {
   const base = path.basename(rel);
   return BLOCK.has(base) || base === '.env' || base.startsWith('.env') || rel.endsWith('.log');
+}
+
+// ═══════════════════════════════════════════════════════════
+// ค้นหาเพลงจาก YouTube:  GET /api/search?q=...
+//   - ตั้ง env YOUTUBE_API_KEY → ใช้ YouTube Data API ทางการ (โควตาฟรีราว 100 ครั้ง/วัน)
+//   - ไม่ตั้ง → ใช้ช่องทางค้นหาของหน้าเว็บ YouTube (ไม่เป็นทางการ อาจหยุดทำงานถ้า YouTube เปลี่ยน)
+// ═══════════════════════════════════════════════════════════
+const YT_KEY    = process.env.YOUTUBE_API_KEY || '';
+const CACHE_MS  = 10 * 60 * 1000;
+const CACHE_MAX = 200;
+const RATE_MAX  = 60;               // ค้นใหม่ได้ไม่เกินนี้ต่อนาที (รวมทุกคน) กันถูกยิงรัว
+const cache     = new Map();        // คำค้น → { at, items }
+let   hits      = [];
+
+function requestJson(url, body) {
+  return new Promise((resolve, reject) => {
+    const r = https.request(url, {
+      method: body ? 'POST' : 'GET',
+      headers: body ? { 'Content-Type': 'application/json', 'Content-Length': Buffer.byteLength(body) } : {},
+    }, (res) => {
+      const parts = []; let size = 0;
+      res.on('data', (c) => {
+        size += c.length;
+        if (size > 8e6) return r.destroy(new Error('response too large'));
+        parts.push(c);
+      });
+      res.on('error', reject);
+      res.on('end', () => {
+        if (res.statusCode !== 200) return reject(new Error('YouTube HTTP ' + res.statusCode));
+        try { resolve(JSON.parse(Buffer.concat(parts).toString('utf8'))); } catch (e) { reject(e); }
+      });
+    });
+    r.setTimeout(10000, () => r.destroy(new Error('timeout')));
+    r.on('error', reject);
+    r.end(body);
+  });
+}
+
+const runs = (t) => !t ? '' : t.simpleText || (t.runs || []).map((x) => x.text).join('');
+const unescapeHtml = (s) => String(s || '').replace(/&(amp|lt|gt|quot|#39);/g,
+  (_, e) => ({ amp: '&', lt: '<', gt: '>', quot: '"', '#39': "'" }[e]));
+
+async function searchYouTube(q) {
+  let items = [];
+  if (YT_KEY) {
+    const d = await requestJson('https://www.googleapis.com/youtube/v3/search?' + new URLSearchParams({
+      part: 'snippet', type: 'video', videoEmbeddable: 'true', maxResults: '20',
+      regionCode: 'TH', relevanceLanguage: 'th', q, key: YT_KEY }));
+    items = (d.items || []).map((v) => ({ id: v.id && v.id.videoId,
+      title: unescapeHtml(v.snippet.title), ch: unescapeHtml(v.snippet.channelTitle), len: '' }));
+  } else {
+    const d = await requestJson('https://www.youtube.com/youtubei/v1/search?prettyPrint=false', JSON.stringify({
+      context: { client: { clientName: 'WEB', clientVersion: '2.20250101.00.00', hl: 'th', gl: 'TH' } },
+      query: q, params: 'EgIQAQ==' }));             // params = เฉพาะวิดีโอ
+    (function walk(n) {
+      if (!n || typeof n !== 'object') return;
+      const v = n.videoRenderer;
+      if (v) items.push({ id: v.videoId, title: runs(v.title), ch: runs(v.ownerText), len: runs(v.lengthText) });
+      else for (const k in n) walk(n[k]);
+    })(d.contents);
+    if (!d.contents) throw new Error('unexpected YouTube response');
+  }
+  const seen = new Set();
+  return items.filter((v) => /^[A-Za-z0-9_-]{11}$/.test(v.id || '') && !seen.has(v.id) && seen.add(v.id)).slice(0, 24);
+}
+
+async function handleSearch(req, res) {
+  const send = (code, obj) => {
+    res.writeHead(code, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
+    res.end(JSON.stringify(obj));
+  };
+  const q = (new URL(req.url, 'http://x').searchParams.get('q') || '').trim().slice(0, 100);
+  if (!q) return send(400, { error: 'empty' });
+  const key = q.toLowerCase(), now = Date.now(), hit = cache.get(key);
+  if (hit && now - hit.at < CACHE_MS) return send(200, { items: hit.items });
+  hits = hits.filter((t) => now - t < 60000);
+  if (hits.length >= RATE_MAX) return send(429, { error: 'busy' });
+  hits.push(now);
+  try {
+    const items = await searchYouTube(q);
+    cache.delete(key); cache.set(key, { at: now, items });
+    if (cache.size > CACHE_MAX) cache.delete(cache.keys().next().value);
+    send(200, { items });
+  } catch (e) {
+    console.error('search failed:', e.message);
+    send(502, { error: 'upstream' });
+  }
+}
+
+// ═══════════════════════════════════════════════════════════
+// ขอเพลงผ่านมือถือ — เก็บในหน่วยความจำ ไม่เขียนลงดิสก์
+//   จอหลัก  POST /api/room     { room, key, open, now, queue, handled } → คำขอที่รออยู่ (เรียกทุก 3 วินาที)
+//   มือถือ   GET  /api/request  ?room=&me=   → สถานะห้อง + เพลงที่ตัวเองขอ
+//   มือถือ   POST /api/request  { room, me, singer, id, title, ch }
+// จอหลักสร้าง room/key เอง (QR มีแค่ room) · เซิร์ฟเวอร์รีสตาร์ตแล้วห้องกลับมาเองเมื่อจอหลักเรียกครั้งถัดไป
+// ═══════════════════════════════════════════════════════════
+const ROOM_IDLE  = 150 * 1000;          // จอหลักเงียบเกินนี้ = ปิดรับ (เผื่อแท็บถูกเบราว์เซอร์หน่วงเวลา)
+const ROOM_TTL   = 6 * 3600 * 1000;
+const ROOMS_MAX  = 200, WAIT_MAX = 50, MINE_MAX = 3, KEEP_MAX = 300;
+const rooms      = new Map();           // room → { key, seen, open, now, queue, reqs }
+const RE_ROOM = /^[a-z0-9]{10}$/, RE_HEX = /^[a-f0-9]{32}$/, RE_VID = /^[A-Za-z0-9_-]{11}$/;
+const text = (v, n) => (typeof v === 'string' ? v : '').replace(/[\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069]/g, ' ').trim().slice(0, n);
+const isOpen = (m) => !!m && m.open && Date.now() - m.seen < ROOM_IDLE;
+
+function sendJson(res, code, obj) {
+  res.writeHead(code, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
+  res.end(JSON.stringify(obj));
+}
+function readJson(req) {
+  return new Promise((resolve, reject) => {
+    const parts = []; let size = 0;
+    req.on('data', (c) => {
+      size += c.length;
+      if (size > 200000) { reject(new Error('too large')); req.destroy(); return; }
+      parts.push(c);
+    });
+    req.on('error', reject);
+    req.on('end', () => {
+      try {
+        const d = JSON.parse(Buffer.concat(parts).toString('utf8'));
+        if (!d || typeof d !== 'object') throw new Error('bad json');
+        resolve(d);
+      } catch (e) { reject(e); }
+    });
+  });
+}
+
+// ที่อยู่ที่มือถือใน WiFi เดียวกันเปิดได้ (null = เปิดเฉพาะในเครื่องนี้)
+let lan = { at: 0, url: null };
+function lanUrl() {
+  if (/^(127\.|localhost$|::1$)/.test(HOST)) return Promise.resolve(null);
+  if (HOST !== '0.0.0.0' && HOST !== '::') return Promise.resolve('http://' + HOST + ':' + PORT + '/');
+  if (Date.now() - lan.at < 60000) return Promise.resolve(lan.url);
+  return new Promise((resolve) => {
+    const s = dgram.createSocket('udp4');    // ดูว่าเครื่องออกเน็ตด้วย IP ไหน — UDP connect ไม่ส่งข้อมูลจริง
+    const done = (ip) => { try { s.close(); } catch (_) {} lan = { at: Date.now(), url: ip ? 'http://' + ip + ':' + PORT + '/' : null }; resolve(lan.url); };
+    s.on('error', () => done(null));
+    s.connect(53, '8.8.8.8', () => done(s.address().address));
+  });
+}
+
+async function handleRoom(req, res) {
+  let d; try { d = await readJson(req); } catch (_) { return sendJson(res, 400, { error: 'bad' }); }
+  if (!RE_ROOM.test(d.room) || !RE_HEX.test(d.key)) return sendJson(res, 400, { error: 'bad' });
+  const now = Date.now();
+  let m = rooms.get(d.room);
+  if (m && m.key !== d.key) return sendJson(res, 403, { error: 'key' });
+  if (!m) {
+    for (const [k, v] of rooms) if (now - v.seen > ROOM_TTL) rooms.delete(k);
+    if (rooms.size >= ROOMS_MAX) {
+      const dead = [...rooms].find(([, v]) => !isOpen(v));
+      if (!dead) return sendJson(res, 503, { error: 'full' });
+      rooms.delete(dead[0]);
+    }
+    rooms.set(d.room, m = { key: d.key, reqs: [] });
+  }
+  const entry = (e) => e && typeof e === 'object' ? { singer: text(e.singer, 40), title: text(e.title, 200), req: text(e.req, 32) } : null;
+  m.seen = now; m.open = d.open === true;
+  m.now = entry(d.now);
+  m.queue = (Array.isArray(d.queue) ? d.queue : []).slice(0, 100).map(entry).filter(Boolean);
+  for (const h of (Array.isArray(d.handled) ? d.handled : []).slice(0, 200)) {
+    const q = h && m.reqs.find((x) => x.id === h.id);
+    if (q) q.st = h.ok ? 'ok' : 'no';
+  }
+  sendJson(res, 200, { lan: await lanUrl(),
+    requests: m.reqs.filter((x) => x.st === 'wait').map((x) => ({ id: x.id, singer: x.singer, vid: x.vid, title: x.title, ch: x.ch })) });
+}
+
+async function handleRequest(req, res) {
+  if (req.method === 'GET') {
+    const p = new URL(req.url, 'http://x').searchParams, m = rooms.get(p.get('room')), me = p.get('me');
+    if (!isOpen(m)) return sendJson(res, 200, { open: false });
+    return sendJson(res, 200, { open: true, now: m.now, queue: m.queue,
+      mine: m.reqs.filter((x) => x.me === me).slice(-20).map((x) => ({ id: x.id, vid: x.vid, title: x.title, st: x.st })) });
+  }
+  let d; try { d = await readJson(req); } catch (_) { return sendJson(res, 400, { error: 'bad' }); }
+  const singer = text(d.singer, 40);
+  if (!RE_HEX.test(d.me) || !RE_VID.test(d.id) || !singer) return sendJson(res, 400, { error: 'bad' });
+  const check = () => {
+    const m = rooms.get(d.room);
+    if (!isOpen(m)) return 'closed';
+    const wait = m.reqs.filter((x) => x.st === 'wait'), mine = wait.filter((x) => x.me === d.me);
+    return mine.some((x) => x.vid === d.id) ? 'dup' : mine.length >= MINE_MAX ? 'many' : wait.length >= WAIT_MAX ? 'full' : '';
+  };
+  let err = check();
+  if (err) return sendJson(res, 409, { error: err });
+  // ใช้ชื่อคลิปจริงจาก YouTube ไม่เชื่อชื่อที่ส่งมา · YouTube ไม่ตอบ → ใช้ชื่อที่ส่งมาแทน
+  let title = text(d.title, 200), ch = text(d.ch, 100);
+  try {
+    const v = await requestJson('https://www.youtube.com/oembed?format=json&url=' + encodeURIComponent('https://www.youtube.com/watch?v=' + d.id));
+    title = text(v.title, 200) || title; ch = text(v.author_name, 100) || ch;
+  } catch (e) {
+    if (/HTTP (400|401|403|404)$/.test(e.message)) return sendJson(res, 409, { error: 'novideo' });
+  }
+  err = check();                             // สถานะอาจเปลี่ยนระหว่างรอ YouTube
+  if (err) return sendJson(res, 409, { error: err });
+  const m = rooms.get(d.room);
+  m.reqs.push({ id: crypto.randomBytes(8).toString('hex'), me: d.me, singer, vid: d.id, title: title || 'YouTube Video', ch, st: 'wait' });
+  if (m.reqs.length > KEEP_MAX) m.reqs.splice(m.reqs.findIndex((x) => x.st !== 'wait'), 1);
+  sendJson(res, 200, { ok: true });
 }
 
 const server = http.createServer((req, res) => {
@@ -45,11 +250,15 @@ const server = http.createServer((req, res) => {
     return res.end(JSON.stringify({ status: 'ok', app: 'play', ts: Date.now() }));
   }
 
+  if (urlPath === '/api/search') return handleSearch(req, res);
+  if (urlPath === '/api/room' && req.method === 'POST') return handleRoom(req, res);
+  if (urlPath === '/api/request' && (req.method === 'POST' || req.method === 'GET')) return handleRequest(req, res);
+
   if (urlPath === '/' || urlPath === '') urlPath = '/index.html';
 
   // กัน path traversal
   const rel = path.normalize(urlPath).replace(/^([/\\]|\.\.([/\\]|$))+/g, '');
-  if (isBlocked(rel)) { res.writeHead(404); return res.end('Not found'); }
+  if (isBlocked(rel) || /^(worker|\.git|\.gitignore)([/\\]|$)/i.test(rel)) { res.writeHead(404); return res.end('Not found'); }
 
   const filePath = path.join(ROOT, rel);
   if (filePath !== ROOT && !filePath.startsWith(ROOT + path.sep)) {
@@ -61,7 +270,7 @@ const server = http.createServer((req, res) => {
     const ext = path.extname(filePath).toLowerCase();
     res.writeHead(200, {
       'Content-Type': MIME[ext] || 'application/octet-stream',
-      'Cache-Control': ext === '.html' ? 'no-cache' : 'public, max-age=604800',
+      'Cache-Control': ext === '.html' || rel === 'config.js' ? 'no-cache' : 'public, max-age=604800',
     });
     res.end(data);
   });

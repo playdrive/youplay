@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<meta name="referrer" content="no-referrer">
+<title>ขอเพลง — YouPlay</title>
+<link rel="icon" href="icon.svg">
+<link rel="stylesheet" href="fonts/sarabun.css">
+<style>
+*{box-sizing:border-box;margin:0;padding:0;}
+body{background:#07070e;color:#dde8ff;font-family:'Sarabun',sans-serif;font-size:17px;line-height:1.5;padding:16px 16px 48px;max-width:640px;margin:auto;}
+h1{font-size:24px;} h1 em{color:#ff4d6d;font-style:normal;}
+h2{font-size:18px;margin:28px 0 8px;}
+label{display:block;font-weight:600;margin:16px 0 6px;}
+input[type=text],input[type=search]{width:100%;font:inherit;color:inherit;background:#13132a;border:1px solid #3a3a70;border-radius:10px;padding:11px 14px;min-height:48px;}
+button{font:inherit;font-weight:600;color:#fff;background:#c81e4a;border:0;border-radius:10px;min-height:48px;padding:0 18px;cursor:pointer;}
+button:disabled{background:#2a2a55;color:#a9b6dd;cursor:default;}
+:focus-visible{outline:3px solid #2dd4bf;outline-offset:2px;}
+.row{display:flex;gap:8px;} .row input{flex:1;min-width:0;}
+.chk{display:flex;align-items:center;gap:10px;font-weight:400;min-height:44px;margin:6px 0 0;} .chk input{width:22px;height:22px;accent-color:#2dd4bf;}
+.muted{color:#a9b6dd;font-size:15px;}
+.song{display:flex;gap:12px;align-items:center;padding:12px 0;border-bottom:1px solid #2a2a55;}
+.song img{width:96px;aspect-ratio:16/9;object-fit:cover;border-radius:6px;background:#1a1a36;flex-shrink:0;}
+.song div{flex:1;min-width:0;}
+.song .t{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere;font-size:16px;line-height:1.4;}
+.song button{flex-shrink:0;padding:0 14px;}
+.line{padding:10px 0;border-bottom:1px solid #2a2a55;overflow-wrap:anywhere;}
+.line b{color:#2dd4bf;} .st{font-weight:600;} .wait{color:#fbbf24;} .good{color:#34d399;} .bad{color:#ff8fa3;}
+#msg{position:sticky;top:0;z-index:5;margin-top:12px;padding:12px 14px;border-radius:10px;background:#13132a;border:1px solid #3a3a70;}
+#msg.err{border-color:#ff4d6d;} #msg.ok{border-color:#34d399;}
+[hidden]{display:none!important;}
+</style>
+</head>
+<body>
+<h1><em>▶ You</em>Play ขอเพลง</h1>
+<div id="msg" role="status" hidden></div>
+<main id="main" hidden>
+  <label for="name">ชื่อคนร้อง</label>
+  <input type="text" id="name" maxlength="40" autocomplete="nickname">
+  <form id="form">
+    <label for="q">ชื่อเพลงหรือศิลปิน</label>
+    <div class="row"><input type="search" id="q" maxlength="80" enterkeyhint="search"><button>ค้นหา</button></div>
+    <label class="chk"><input type="checkbox" id="kara" checked>เฉพาะคลิปคาราโอเกะ</label>
+  </form>
+  <div id="found" aria-live="polite"></div>
+  <section id="mineBox" hidden><h2>เพลงที่ฉันขอ</h2><div id="mine"></div></section>
+  <section><h2>คิวตอนนี้</h2><div id="queue"></div></section>
+</main>
+<script src="config.js"></script>
+<script>
+var API = window.YP_API ? window.YP_API.replace(/\/*$/, '/') : '';
+var $ = function(i){ return document.getElementById(i); };
+var room = new URLSearchParams(location.search).get('r') || '';
+var store = { get:function(k){ try{ return localStorage.getItem(k); }catch(_){ return null; } }, set:function(k,v){ try{ localStorage.setItem(k,v); }catch(_){} } };
+// รหัสประจำเครื่องนี้ ใช้ดูสถานะเพลงที่ตัวเองขอ
+var me = store.get('yp5_me');
+if (!/^[a-f0-9]{32}$/.test(me||'')) {
+  me = Array.from(crypto.getRandomValues(new Uint8Array(16)), function(b){ return ('0'+b.toString(16)).slice(-2); }).join('');
+  store.set('yp5_me', me);
+}
+$('name').value = store.get('yp5_myname') || '';
+$('name').oninput = function(){ store.set('yp5_myname', this.value); };
+function esc(s){ return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
+var msgTimer, pinned = false;
+function say(t, type, stay){
+  clearTimeout(msgTimer); pinned = !!stay;
+  $('msg').textContent = t; $('msg').className = type||''; $('msg').hidden = !t;
+  if (t && !stay) msgTimer = setTimeout(function(){ $('msg').hidden = true; }, 6000);
+}
+var asked = {};   // วิดีโอที่ขอไปแล้วและยังไม่จบ → ปุ่มกดซ้ำไม่ได้
+function render(d){
+  asked = {};
+  $('mineBox').hidden = !d.mine.length;
+  $('mine').innerHTML = d.mine.map(function(m){
+    var pos = d.queue.findIndex(function(e){ return e.req===m.id; }), s, c='good';
+    if (m.st==='wait')     { s='รอคนคุมเพลงรับ'; c='wait'; }
+    else if (m.st==='no')  { s='คนคุมเพลงไม่ได้รับเพลงนี้'; c='bad'; }
+    else if (d.now && d.now.req===m.id) s='ถึงคิวคุณแล้ว';
+    else if (pos>=0)       s='เข้าคิวแล้ว ลำดับที่ '+(pos+1);
+    else                   { s='ออกจากคิวแล้ว'; c='muted'; }
+    if (c==='wait'||c==='good') asked[m.vid]=1;
+    return '<div class="line">'+esc(m.title)+'<br><span class="st '+c+'">'+s+'</span></div>';
+  }).reverse().join('');
+  $('queue').innerHTML = (d.now ? '<div class="line">กำลังร้อง: <b>'+esc(d.now.singer)+'</b><br>'+esc(d.now.title)+'</div>' : '')
+    + d.queue.map(function(e,i){ return '<div class="line">'+(i+1)+'. <b>'+esc(e.singer)+'</b><br>'+esc(e.title)+'</div>'; }).join('')
+    || '<p class="muted">ยังไม่มีคิว ขอเป็นคนแรกได้เลย</p>';
+  document.querySelectorAll('#found button[data-id]').forEach(btnState);
+}
+function btnState(b){ b.disabled = !!asked[b.dataset.id]; b.textContent = b.disabled ? 'ขอแล้ว' : 'ขอเพลง'; }
+async function refresh(){
+  var d;
+  try {
+    var r = await fetch(API+'api/request?room='+encodeURIComponent(room)+'&me='+me);
+    d = await r.json();
+  } catch(_) { say('เชื่อมต่อไม่ได้ กำลังลองใหม่', 'err', true); return; }
+  $('main').hidden = !d.open;
+  if (!d.open) { say('ตอนนี้ยังไม่เปิดรับคำขอเพลง หน้านี้จะเปิดให้เองเมื่อพร้อม', '', true); return; }
+  if (pinned) say('');
+  render(d);
+}
+var seq = 0;
+$('form').onsubmit = async function(e){
+  e.preventDefault();
+  var raw = $('q').value.trim(), only = $('kara').checked, n = ++seq;
+  if (!raw) { $('q').focus(); return; }
+  $('q').blur();
+  $('found').innerHTML = '<p class="muted" style="padding:16px 0">กำลังค้นหา...</p>';
+  var items, err;
+  try {
+    var r = await fetch(API+'api/search?q='+encodeURIComponent(only && !/karaoke|คาราโอเก/i.test(raw) ? raw+' คาราโอเกะ' : raw));
+    if (!r.ok) err = r.status===429 ? 'มีคนค้นหาพร้อมกันมาก รอสักครู่แล้วกดค้นหาอีกครั้ง' : 'ค้นหาไม่ได้ในตอนนี้ กดค้นหาอีกครั้ง';
+    else items = (await r.json()).items;
+  } catch(_) { err = 'เชื่อมต่อไม่ได้ ตรวจอินเทอร์เน็ตแล้วกดค้นหาอีกครั้ง'; }
+  if (n !== seq) return;
+  if (!err && only) items = items.filter(function(v){ return /karaoke|คาราโอเก/i.test(v.title); });
+  if (!err && !items.length) err = only ? 'ไม่พบคลิปคาราโอเกะ ลองคำอื่น หรือเอาเครื่องหมาย "เฉพาะคลิปคาราโอเกะ" ออก' : 'ไม่พบเพลงนี้ ลองใส่ชื่อศิลปินด้วย';
+  if (err) { $('found').innerHTML = '<p class="muted" style="padding:16px 0">'+err+'</p>'; return; }
+  $('found').innerHTML = '';
+  items.forEach(function(v){
+    var d = document.createElement('div'); d.className = 'song';
+    d.innerHTML = '<img alt="" loading="lazy" src="https://i.ytimg.com/vi/'+encodeURIComponent(v.id)+'/mqdefault.jpg"><div><span class="t">'+esc(v.title)+'</span><span class="muted">'+esc(v.len)+'</span></div><button data-id="'+esc(v.id)+'"></button>';
+    var b = d.querySelector('button'); btnState(b); b.setAttribute('aria-label','ขอเพลง '+v.title);
+    b.onclick = function(){ ask(v, b); };
+    $('found').appendChild(d);
+  });
+};
+var ERR = {
+  many:'ขอได้ครั้งละ 3 เพลง รอให้คนคุมเพลงรับก่อนแล้วค่อยขอเพิ่ม', full:'คำขอเต็มแล้ว รอสักครู่แล้วลองใหม่',
+  dup:'เพลงนี้ขอไว้แล้ว', closed:'ปิดรับคำขอเพลงแล้ว', novideo:'คลิปนี้เล่นในแอปไม่ได้ ลองเลือกคลิปอื่น'
+};
+async function ask(v, b){
+  var name = $('name').value.trim();
+  if (!name) { say('ใส่ชื่อคนร้องก่อน แล้วกดขอเพลงอีกครั้ง', 'err'); $('name').focus(); return; }
+  b.disabled = true; b.textContent = 'กำลังส่ง';
+  var d = {};
+  try {
+    var r = await fetch(API+'api/request', { method:'POST', headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({ room:room, me:me, singer:name, id:v.id, title:v.title, ch:v.ch }) });
+    d = await r.json();
+  } catch(_) {}
+  if (d.ok) { asked[v.id] = 1; say('ส่งคำขอแล้ว: '+v.title, 'ok'); refresh(); }
+  else say(ERR[d.error] || 'ส่งคำขอไม่สำเร็จ กดขอเพลงอีกครั้ง', 'err');
+  btnState(b);
+}
+refresh();
+setInterval(function(){ if (!document.hidden) refresh(); }, API ? 8000 : 4000);   // Workers แบบฟรีจำกัดจำนวนครั้งต่อวัน
+document.addEventListener('visibilitychange', function(){ if (!document.hidden) refresh(); });
+</script>
+</body>
+</html>

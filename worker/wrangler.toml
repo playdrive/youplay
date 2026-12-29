@@ -1,0 +1,20 @@
+# YouPlay API บน Cloudflare Workers (ใช้คู่กับหน้าเว็บบน GitHub Pages)
+name = "youplay-api"
+main = "src/index.js"
+compatibility_date = "2026-12-01"
+
+[vars]
+# เว็บที่อนุญาตให้เรียก คั่นด้วย , (ไม่มี / ท้าย และไม่มีชื่อโฟลเดอร์)
+ALLOW_ORIGINS = "https://playdrive.github.io"
+
+[[durable_objects.bindings]]
+name = "ROOM"
+class_name = "Room"
+
+[[durable_objects.bindings]]
+name = "SEARCH"
+class_name = "Search"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["Room", "Search"]
