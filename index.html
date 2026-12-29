@@ -123,9 +123,21 @@ body{font-family:'Sarabun',sans-serif;background:var(--bg);color:var(--txt);heig
 .log-list{max-height:50vh;overflow-y:auto;margin-top:8px;}
 .log-row{display:flex;align-items:center;gap:6px;padding:8px 0;border-bottom:1px solid var(--bdr);}
 .log-row>div{flex:1;min-width:0;} .log-row small{font-size:13px;font-weight:400;color:var(--txt2);} .log-row .btn-sm{flex-shrink:0;padding:7px 9px;}
-.cen-own{margin-top:12px;} .cen-own summary{cursor:pointer;color:var(--txt2);} .cen-line{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px;} .cen-line input{flex:1;min-width:160px;} .cen-line[hidden],#cenLogin[hidden]{display:none;}
-#cenBtn{width:100%;margin-top:8px;} #cenBtn[hidden]{display:none;}
-#logDlg,#cenDlg,#dataDlg{width:min(560px,94vw);}
+.tab{flex:1 1 auto;white-space:nowrap;} .tabs:has(#tabC:not([hidden])) .tab{font-size:15px;padding-inline:3px;letter-spacing:-.2px;} .tab[hidden]{display:none;}
+.c-head{padding:10px 12px;border-bottom:1px solid var(--bdr);display:flex;flex-direction:column;gap:8px;flex-shrink:0;}
+.c-head p{font-size:15px;color:var(--txt2);}
+.c-head input{width:100%;background:var(--s2);border:1px solid var(--bdr2);border-radius:var(--rad2);color:var(--txt);font-family:inherit;font-size:16px;padding:8px 10px;}
+.c-head .btn-sm{color:var(--txt);overflow:hidden;text-overflow:ellipsis;}
+.c-save{padding:10px 12px;background:var(--s2);border-bottom:1px solid var(--g);flex-shrink:0;} .c-save[hidden],.c-key[hidden]{display:none;}
+.c-save p{font-size:15px;margin-bottom:8px;} .c-save div{display:flex;gap:8px;} .c-save .btn{flex:1;padding-inline:8px;}
+.c-key{align-self:flex-start;background:none;border:none;color:var(--txt2);font-family:inherit;font-size:14px;text-decoration:underline;cursor:pointer;padding:0;}
+.c-item{cursor:default;} .c-item .c-tag{color:var(--g);font-size:14px;} .c-item.del .pl-title{text-decoration:line-through;color:var(--txt2);} .c-item.del .c-tag{color:#ff8fa3;}
+@media(max-height:700px){#cenSum{display:none;} .c-head,.c-save{padding:6px 12px;gap:6px;} .c-save p{margin-bottom:4px;}}
+.pl-two{display:flex;flex-direction:column;gap:4px;flex-shrink:0;}
+.cenb.wait{border-color:var(--g);background:rgba(45,212,191,.22);} .cenb.in{opacity:.45;cursor:default;}
+.racts .cenb{width:42px;height:auto;}
+.dlg .cen-rem{display:flex;align-items:center;gap:8px;margin-top:12px;} .dlg .cen-rem input{width:20px;height:20px;}
+#logDlg,#dataDlg{width:min(560px,94vw);}
 .dlg [hidden]{display:none;}
 .dlg select{width:100%;color:var(--txt);}
 .dlg-col{display:flex;flex-direction:column;gap:8px;margin:12px 0;}
@@ -212,6 +224,14 @@ body:has(.qr-mini:not([hidden])) .toasts{margin-bottom:150px;}   /* ข้อค
 .vgrip:hover::before,.vgrip:focus-visible::before,.vdrag .vgrip::before{background:var(--g);width:110px;}
 .vgrip:focus-visible{outline:2px solid var(--g);outline-offset:-2px;}
 .inline-player.vdrag{transition:none;}
+.pgrip{flex-shrink:0;width:14px;background:var(--s1);border-left:1px solid var(--bdr);cursor:ew-resize;touch-action:none;display:flex;align-items:center;justify-content:center;}
+.pgrip::before{content:'';width:4px;height:64px;border-radius:2px;background:var(--bdr2);transition:background .15s,height .15s;}
+.pgrip:hover::before,.pgrip:focus-visible::before,.pdrag .pgrip::before{background:var(--g);height:110px;}
+.pgrip:focus-visible{outline:2px solid var(--g);outline-offset:-2px;}
+.pgrip+.panel-pl{border-left:none;min-width:0;}
+.pdrag{cursor:ew-resize;user-select:none;} .pdrag iframe{pointer-events:none;}
+.panel-pl .pl-acts,.panel-pl .q-acts{flex-wrap:wrap;}
+.panel-pl .tab{min-width:0;overflow:hidden;text-overflow:ellipsis;}
 .vdrag iframe{pointer-events:none;}   /* ไม่ให้วิดีโอแย่งเมาส์ระหว่างลาก */
 
 /* CENTER: INLINE PLAYER + QUEUE */
@@ -465,10 +485,12 @@ input[type=range].vslider::-webkit-slider-thumb{-webkit-appearance:none;width:12
   </div>
 
   <!-- PLAYLIST (ฝั่งขวา) -->
-  <div class="panel-pl">
+  <div class="pgrip" id="pgrip" role="separator" aria-orientation="vertical" aria-label="ปรับความกว้างแผง Playlist และคิวร้อง" tabindex="0" title="ลากเพื่อปรับความกว้าง · ดับเบิลคลิกเพื่อคืนค่าเดิม"></div>
+  <div class="panel-pl" id="panelPl">
     <div class="tabs" role="tablist">
       <button class="tab" role="tab" id="tabPl" aria-controls="panePl" aria-selected="true"  onclick="showTab('pl')">📋 Playlist</button>
       <button class="tab" role="tab" id="tabQ"  aria-controls="paneQ"  aria-selected="false" onclick="showTab('q')">🎤 คิวร้อง (0)</button>
+      <button class="tab" role="tab" id="tabC"  aria-controls="paneC"  aria-selected="false" onclick="showTab('c')" title="playlist กลาง ทุกคนใช้ร่วมกัน" hidden>🎶 กลาง</button>
     </div>
     <div class="pane" id="paneQ" role="tabpanel" aria-labelledby="tabQ" hidden>
       <div class="q-head">
@@ -503,6 +525,19 @@ input[type=range].vslider::-webkit-slider-thumb{-webkit-appearance:none;width:12
       <div class="req-list" id="reqList" hidden></div>
       <div class="pl-list" id="qList"></div>
     </div>
+    <div class="pane" id="paneC" role="tabpanel" aria-labelledby="tabC" hidden>
+      <div class="c-head">
+        <p id="cenSum" role="status"></p>
+        <input id="cenQ" type="search" autocomplete="off" placeholder="หาเพลงกลาง" aria-label="หาใน playlist กลาง" oninput="renderCen()">
+        <button class="btn-sm" id="cenAll" onclick="cenAddAll()"></button>
+        <button class="c-key" id="cenForget" onclick="cenLock()" hidden>เอารหัสออกจากเครื่องนี้</button>
+      </div>
+      <div class="c-save" id="cenBar" hidden>
+        <p id="cenWait" role="status"></p>
+        <div><button class="btn" id="cenSaveBtn" onclick="cenSave()">💾 บันทึก playlist กลาง</button><button class="btn-sm" onclick="cenDrop()">ยกเลิก</button></div>
+      </div>
+      <div class="pl-list" id="cenList"></div>
+    </div>
     <div class="pane" id="panePl" role="tabpanel" aria-labelledby="tabPl">
     <div class="pl-head">
       <div class="pl-top">
@@ -519,7 +554,6 @@ input[type=range].vslider::-webkit-slider-thumb{-webkit-appearance:none;width:12
         <button class="btn-sm" onclick="clearPl()" title="ล้างเพลงใน playlist นี้" aria-label="ล้างเพลงใน playlist นี้">🧹</button>
         <button class="btn-sm" onclick="deleteList()" title="ลบ playlist นี้" aria-label="ลบ playlist นี้">🗑</button>
       </div>
-      <button class="btn-sm" id="cenBtn" onclick="openCen()" title="เพลงที่ทุกคนใช้ร่วมกัน ค้นได้โดยไม่ใช้โควตา YouTube" hidden></button>
     </div>
     <div class="pl-list" id="plList">
       <div class="pl-empty">
@@ -639,22 +673,19 @@ input[type=range].vslider::-webkit-slider-thumb{-webkit-appearance:none;width:12
   </div>
 </dialog>
 
-<dialog class="dlg" id="cenDlg">
-  <h3>playlist กลาง</h3>
-  <p id="cenSum" role="status"></p>
-  <input id="cenQ" type="search" autocomplete="off" placeholder="ชื่อเพลงหรือศิลปิน" aria-label="หาใน playlist กลาง" oninput="renderCen()">
-  <div class="log-list" id="cenList"></div>
-  <details class="cen-own" id="cenOwn"><summary>เพิ่มหรือลบเพลงกลาง (ต้องมีรหัส)</summary>
-    <form id="cenLogin" onsubmit="event.preventDefault();cenUnlock()">
-      <label for="cenPw">รหัสแก้ไข playlist กลาง</label>
-      <div class="cen-line"><input id="cenPw" type="password" autocomplete="off"><button class="btn-sm">ยืนยันรหัส</button></div>
-    </form>
-    <div class="cen-line" id="cenTools" hidden>
-      <button class="btn-sm" id="cenPush" onclick="cenPush()"></button>
-      <button class="btn-sm" onclick="cenLock()">เอารหัสออกจากเครื่องนี้</button>
+<dialog class="dlg" id="cenPwDlg">
+  <form onsubmit="event.preventDefault();cenPwOk()">
+    <h3>บันทึก playlist กลาง</h3>
+    <p id="cenPwSum"></p>
+    <label for="cenPw">รหัสแก้ไข playlist กลาง</label>
+    <input id="cenPw" type="password" autocomplete="off" aria-describedby="cenPwErr">
+    <p class="sync-err" id="cenPwErr" role="alert" style="margin:6px 0 0"></p>
+    <label class="cen-rem"><input type="checkbox" id="cenRem"> จำรหัสในเครื่องนี้</label>
+    <div class="dlg-acts">
+      <button type="button" class="btn-sm" onclick="document.getElementById('cenPwDlg').close()">ยกเลิก</button>
+      <button class="btn" id="cenPwBtn">บันทึก</button>
     </div>
-  </details>
-  <div class="dlg-acts"><button class="btn" onclick="document.getElementById('cenDlg').close()">ปิด</button></div>
+  </form>
 </dialog>
 
 <dialog class="dlg" id="dataDlg">
@@ -686,7 +717,7 @@ input[type=range].vslider::-webkit-slider-thumb{-webkit-appearance:none;width:12
 <script src="config.js"></script>
 <script src="qrcode.js"></script>
 <script src="fx.js?v=2"></script>
-<script src="extras.js?v=3"></script>
+<script src="extras.js?v=4"></script>
 <script>
 // ═══════════════════════════════════════════
 // STATE
@@ -965,6 +996,7 @@ async function searchSongs(raw) {
     var b = div.querySelectorAll('.racts button');
     b[0].onclick = function() { if (addToPl(item)) { addQueueCard(item); syncPopOut(); } };
     b[1].onclick = function() { askSinger({ item:item }); };
+    if (canSync()) div.querySelector('.racts').appendChild(cenBtn(item));
     list.appendChild(div);
   });
   updateResultBtns();
@@ -999,6 +1031,7 @@ function renderFound() {
       playIdx(playlist.findIndex(function(p){ return p.id === h.item.id; }));
     };
     b[1].onclick = function() { askSinger({ item:h.item }); };
+    if (canSync()) d.appendChild(cenBtn(h.item));
     box.appendChild(d);
   });
   if (cen.length) box.insertAdjacentHTML('beforeend', '<h4>ใน playlist กลาง (' + cen.length + ')</h4>');
@@ -1016,6 +1049,7 @@ function liveFind() {
   document.getElementById('searchList').innerHTML = '<div class="search-msg">กด Enter เพื่อหาเพิ่มจาก YouTube</div>';
 }
 function updateResultBtns() {
+  renderCen();
   if (!document.getElementById('searchArea').hidden) renderFound();
   document.querySelectorAll('#searchList [data-id]').forEach(function(b) {
     var has = playlist.some(function(p){ return p.id === b.dataset.id; });
@@ -1149,6 +1183,9 @@ function renderPl() {
         '<button class="icbtn del" onclick="event.stopPropagation();removeItem('+i+')">✕</button>' +
         '<button class="icbtn" onclick="event.stopPropagation();moveItem('+i+',1)">▼</button>' +
       '</div>';
+    var two = document.createElement('div'), mic = div.querySelector('.micbtn'); two.className = 'pl-two';
+    div.insertBefore(two, mic); two.appendChild(mic);
+    if (canSync()) two.appendChild(cenBtn(item));
     div.addEventListener('click', function(){ playIdx(i); });
     div.addEventListener('dragstart', function(){ dragSrc=i; div.style.opacity='.4'; });
     div.addEventListener('dragend',   function(){ div.style.opacity='1'; clearDragOv(); });
@@ -1338,11 +1375,11 @@ function saveQueue(){
   }catch(_){}
 }
 function showTab(t){
-  var q = t==='q';
-  document.getElementById('paneQ').hidden=!q;
-  document.getElementById('panePl').hidden=q;
-  document.getElementById('tabQ').setAttribute('aria-selected',q);
-  document.getElementById('tabPl').setAttribute('aria-selected',!q);
+  [['pl','Pl'],['q','Q'],['c','C']].forEach(function(x){
+    document.getElementById('pane'+x[1]).hidden = x[0]!==t;
+    document.getElementById('tab'+x[1]).setAttribute('aria-selected', x[0]===t);
+  });
+  if (t==='c') { renderCen(); cenLoad(); }
 }
 // ── สลับคิวให้ทั่วถึง ──
 // แต่ละคนได้ร้องรอบละ 1 เพลง · รอบเดียวกันคนที่ยังไม่ได้ร้องขึ้นก่อน แล้วค่อยดูว่าใครขอก่อน
@@ -1678,6 +1715,43 @@ function setInlineH(h, save) {
     setInlineH(box.offsetHeight + (e.key === 'ArrowDown' ? 20 : -20), true);
   });
   window.addEventListener('resize', applyInlineH);
+})();
+// ── ลากขอบซ้ายของแผงขวาเพื่อปรับความกว้าง ──
+var SIDE_MIN = 270, SIDE_DEF = 330;
+var sideW = parseInt(localStorage.getItem('yp5_sw'), 10) || SIDE_DEF;   // ความกว้างที่ผู้ใช้เลือก
+function sideMax() { return Math.max(SIDE_DEF, document.querySelector('.main').clientWidth - 14 - 420); }   // เหลือที่ให้วิดีโอเสมอ
+function applySideW() {
+  var w = Math.max(SIDE_MIN, Math.min(sideMax(), sideW)), g = document.getElementById('pgrip');
+  document.getElementById('panelPl').style.width = w + 'px';
+  g.setAttribute('aria-valuemin', SIDE_MIN); g.setAttribute('aria-valuemax', sideMax()); g.setAttribute('aria-valuenow', w);
+  return w;
+}
+function setSideW(w, save) {
+  sideW = w; sideW = applySideW();
+  if (save) try { localStorage.setItem('yp5_sw', sideW); } catch(_) {}
+}
+(function() {
+  var g = document.getElementById('pgrip'), box = document.getElementById('panelPl'), from = null;
+  g.addEventListener('pointerdown', function(e) {
+    if (e.button) return;
+    e.preventDefault();
+    from = { x:e.clientX, w:box.offsetWidth };
+    g.setPointerCapture(e.pointerId);
+    document.body.classList.add('pdrag');
+  });
+  g.addEventListener('pointermove', function(e) { if (from) setSideW(from.w - e.clientX + from.x); });
+  g.addEventListener('lostpointercapture', function() {
+    if (!from) return;
+    from = null; document.body.classList.remove('pdrag'); setSideW(sideW, true);
+  });
+  g.addEventListener('dblclick', function() { setSideW(SIDE_DEF, true); });
+  g.addEventListener('keydown', function(e) {      // ไม่ไปชนคีย์เปลี่ยนเพลง ← →
+    if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+    e.preventDefault(); e.stopPropagation();
+    setSideW(box.offsetWidth + (e.key === 'ArrowLeft' ? 20 : -20), true);
+  });
+  window.addEventListener('resize', applySideW);
+  applySideW();
 })();
 function ytInlineCmd(func, args) {
   if (inlineReady && inlinePlayer) {
