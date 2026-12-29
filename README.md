@@ -25,7 +25,7 @@ node server.js
 3. นำที่อยู่ `https://youplay-api.….workers.dev` ที่ได้ ใส่ใน `YP_WORKER` ของ `config.js`
 4. push ขึ้น GitHub แล้วเปิด Settings → Pages → Deploy from a branch → `main` / `(root)`
 
-ถ้า YouTube ไม่ตอบผลค้นหาจาก Cloudflare ให้ใส่ YouTube Data API key (เก็บฝั่ง Worker คนอื่นมองไม่เห็น):
+YouTube ปฏิเสธการค้นหาแบบไม่มี key จาก Cloudflare จึงต้องใส่ YouTube Data API key (เก็บฝั่ง Worker คนอื่นมองไม่เห็น ค้นได้ราว 100 ครั้งต่อวัน คำค้นซ้ำใน 24 ชั่วโมงไม่เสียโควตา):
 
 ```powershell
 npx wrangler secret put YOUTUBE_API_KEY

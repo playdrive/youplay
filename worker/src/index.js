@@ -6,7 +6,7 @@
 // ═══════════════════════════════════════════════════════════
 import { DurableObject } from 'cloudflare:workers';
 
-const CACHE_MS = 10 * 60 * 1000, CACHE_MAX = 200, RATE_MAX = 60;
+const CACHE_MS = 10 * 60 * 1000, KEY_CACHE_MS = 24 * 3600 * 1000, RATE_MAX = 60;   // ใช้ API key → จำผลนานขึ้นเพื่อประหยัดโควตา
 const ROOM_IDLE = 150 * 1000, ROOM_TTL = 6 * 3600 * 1000;
 const WAIT_MAX = 50, MINE_MAX = 3, KEEP_MAX = 300, BODY_MAX = 200000;
 const RE_ROOM = /^[a-z0-9]{10}$/, RE_HEX = /^[a-f0-9]{32}$/, RE_VID = /^[A-Za-z0-9_-]{11}$/;
@@ -26,27 +26,28 @@ const unescapeHtml = (s) => String(s || '').replace(/&(amp|lt|gt|quot|#39);/g,
   (_, e) => ({ amp: '&', lt: '<', gt: '>', quot: '"', '#39': "'" }[e]));
 
 export class Search extends DurableObject {
-  cache = new Map();
   hits = [];
 
   async query(raw) {
     const q = String(raw || '').trim().slice(0, 100);
     if (!q) return { status: 400, error: 'empty' };
-    const key = q.toLowerCase(), now = Date.now(), hit = this.cache.get(key);
-    if (hit && now - hit.at < CACHE_MS) return { status: 200, items: hit.items };
+    const store = this.ctx.storage, key = 'q:' + q.toLowerCase(), now = Date.now(), hit = await store.get(key);
+    if (hit && now - hit.at < (this.env.YOUTUBE_API_KEY ? KEY_CACHE_MS : CACHE_MS)) return { status: 200, items: hit.items };
     this.hits = this.hits.filter((t) => now - t < 60000);
     if (this.hits.length >= RATE_MAX) return { status: 429, error: 'busy' };
     this.hits.push(now);
     try {
       const items = await this.youtube(q);
-      this.cache.delete(key); this.cache.set(key, { at: now, items });
-      if (this.cache.size > CACHE_MAX) this.cache.delete(this.cache.keys().next().value);
+      await store.put(key, { at: now, items });
+      if (!(await store.getAlarm())) await store.setAlarm(now + KEY_CACHE_MS);   // ล้างผลค้นเก่าวันละครั้ง
       return { status: 200, items };
     } catch (e) {
       console.error('search failed:', e.message);
       return { status: 502, error: 'upstream' };
     }
   }
+
+  async alarm() { await this.ctx.storage.deleteAll(); }
 
   async youtube(q) {
     let items = [];
