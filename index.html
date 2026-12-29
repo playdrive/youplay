@@ -435,7 +435,6 @@ input[type=range].vslider::-webkit-slider-thumb{-webkit-appearance:none;width:12
           <button class="btn" id="qNextBtn" onclick="singNext()">▶ เรียกคิวถัดไป</button>
           <button class="btn-sm" onclick="clearQueue()" title="ล้างคิวทั้งหมด" aria-label="ล้างคิวทั้งหมด">🧹</button>
         </div>
-        <button class="btn-sm" id="reqBtn" onclick="openReqDlg()">📱 ขอเพลงผ่านมือถือ</button>
         <label class="q-gap">พักให้คนร้องเตรียมตัว
           <select class="btn-sm" id="gapSel" onchange="this.blur();setGap(this.value)">
             <option value="0">ไม่พัก</option><option value="5">5 วินาที</option><option value="10">10 วินาที</option>
@@ -2048,7 +2047,6 @@ function answerReq(r, ok) {
 }
 function renderReqs() {
   var box = document.getElementById('reqList');
-  document.getElementById('reqBtn').textContent = reqOn ? '📱 เปิดรับคำขออยู่ — ดู QR' : '📱 ขอเพลงผ่านมือถือ';
   renderTabQ();
   box.hidden = !reqs.length;
   box.innerHTML = '<h4>ขอเพลงจากมือถือ (' + reqs.length + ')</h4>';
