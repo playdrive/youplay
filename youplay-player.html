@@ -55,8 +55,7 @@ body.mouse #shield{display:none;}
 body:not(.mouse,.pin) #stage .s-qr{display:none;}
 #stage .s-qr{position:absolute;right:2.5vw;bottom:3vh;width:clamp(110px,15vw,300px);font-size:clamp(14px,1.5vw,28px);color:#fff;line-height:1.4;}
 #stage .s-qr img{display:block;width:100%;border-radius:8px;margin-bottom:.6vh;}
-body:is(.mouse,.pin) #stage.idleqr{padding-right:21vw;}
-#stage ol{list-style:none;width:min(1100px,100%);font-size:clamp(20px,2.6vw,48px);text-align:left;}
+#stage ol{list-style:none;width:min(1100px,62vw);font-size:clamp(20px,2.6vw,48px);text-align:left;}
 #stage li{display:flex;gap:1.5vw;padding:.7vh 0;border-bottom:1px solid #2a2a55;white-space:nowrap;}
 #stage li b{color:#2dd4bf;flex-shrink:0;max-width:45%;overflow:hidden;text-overflow:ellipsis;}
 #stage li span{color:#dde8ff;overflow:hidden;text-overflow:ellipsis;}
@@ -232,7 +231,6 @@ function qrHtml(){ return '<div class="s-qr"><img alt="" src="'+esc(strip.qr)+'"
 function renderStage(){
   var el=document.getElementById('stage'), g=strip&&strip.gap, h='';
   clearInterval(stageTimer);
-  el.classList.toggle('idleqr', !!(strip&&strip.qr&&!g));
   el.classList.toggle('show', !!(strip&&(g||strip.idle)));
   if(g){
     el.innerHTML='<div class="s-small">🎤 ขอเชิญ</div><div class="s-big">'+esc(g.singer)+'</div><div class="s-song">'+esc(g.title)+'</div><div class="s-count" id="sCount"></div>'

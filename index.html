@@ -1528,7 +1528,8 @@ async function doPopOut() {
   var initLeft = window.screenLeft + window.outerWidth;
   var initTop  = window.screenTop;
   // resolve player URL relative to current page (works under /play/ or any subpath)
-  var playerUrl = new URL('youplay-player.html', document.baseURI).href;
+  // เลขท้าย URL ทำให้เบราว์เซอร์ไม่ใช้หน้าเก่าที่จำไว้
+  var playerUrl = new URL('youplay-player.html?t=' + Date.now(), document.baseURI).href;
   popWin = window.open(
     playerUrl, 'YouPlayPopOut',
     'width='+initW+',height='+initH+',left='+initLeft+',top='+initTop+
