@@ -127,8 +127,8 @@ body{font-family:'Sarabun',sans-serif;background:var(--bg);color:var(--txt);heig
 .log-tabs{display:flex;gap:8px;margin-top:12px;} .log-tabs .btn-sm{flex:1;color:var(--txt);} .log-tabs .on,.fav-who .on{border-color:var(--p);background:var(--s3);}
 .fav-who{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px;max-height:132px;overflow-y:auto;} .fav-who .btn-sm{color:var(--txt);max-width:100%;overflow:hidden;text-overflow:ellipsis;}
 .fav-merge{display:flex;align-items:center;gap:8px;margin-top:12px;} .fav-merge label{margin:0;font-size:15px;color:var(--txt2);max-width:45%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;} .fav-merge select{flex:1;width:auto;min-width:0;background:var(--s2);border:1px solid var(--bdr2);border-radius:var(--rad2);font-family:inherit;font-size:16px;padding:8px 10px;} .fav-merge .btn-sm{color:var(--txt);flex-shrink:0;}
-#impDlg{width:min(680px,94vw);} .imp-top{display:flex;gap:8px;} .imp-top input{flex:1;min-width:0;font-size:16px;} .imp-top .btn-sm{flex-shrink:0;color:var(--txt);}
-.imp-list{height:min(46vh,480px);overflow-y:auto;margin-top:10px;border:1px solid var(--bdr);border-radius:var(--rad2);}
+#impDlg{width:min(680px,94vw);} .imp-top{display:flex;flex-wrap:wrap;gap:8px;} #impKinds .btn-sm:disabled{opacity:.45;cursor:default;} .imp-top input{flex:1 1 200px;min-width:0;font-size:16px;} .imp-top .btn-sm{flex-shrink:0;color:var(--txt);}
+.imp-list{height:max(140px,min(46vh,480px,calc(92vh - 415px)));overflow-y:auto;margin-top:10px;border:1px solid var(--bdr);border-radius:var(--rad2);}
 .imp-v{content-visibility:auto;contain-intrinsic-size:auto 700px;} .imp-v.one{contain-intrinsic-size:auto 42px;}
 #impDlg .imp-list label{display:flex;align-items:flex-start;gap:10px;margin:0;padding:7px 12px;font-size:16px;cursor:pointer;} #impDlg .imp-list label:hover{background:var(--s2);}
 #impDlg .imp-list input{width:18px;height:18px;flex-shrink:0;margin:3px 0 0;padding:0;accent-color:var(--p);} .imp-list span{flex:1;min-width:0;overflow-wrap:anywhere;} .imp-list small{font-size:14px;color:var(--txt2);flex-shrink:0;}
@@ -761,11 +761,27 @@ input[type=range].vslider::-webkit-slider-thumb{-webkit-appearance:none;width:12
 <dialog class="dlg" id="impDlg">
   <h3 id="impTitle" tabindex="-1" autofocus style="outline:none">นำเข้าจาก YouTube</h3>
   <p id="impSum" role="status"></p>
+  <div class="log-tabs" id="impSrc" hidden style="margin:0 0 10px">
+    <button type="button" class="btn-sm" id="impSrcV" onclick="impFrom(false)">วิดีโอทั้งช่อง</button>
+    <button type="button" class="btn-sm" id="impSrcP" onclick="impFrom(true)">เลือกจาก playlist ของช่อง</button>
+  </div>
+  <div id="impPls" hidden>
+    <div class="imp-top">
+      <input id="impPlsQ" type="search" placeholder="กรองชื่อ playlist" aria-label="กรองชื่อ playlist" autocomplete="off" oninput="impPlsShow()">
+      <button type="button" class="btn-sm" id="impPlsAll" onclick="impPlsPick()"></button>
+    </div>
+    <div class="imp-list" id="impPlsList" onchange="impPlsShow()"></div>
+  </div>
   <div class="log-tabs" id="impTabs" hidden style="margin:0 0 12px">
     <button type="button" class="btn-sm" id="impTabAll" onclick="impBuild(false)"></button>
     <button type="button" class="btn-sm" id="impTabOne" onclick="impBuild(true)">เฉพาะคลิปที่วางลิงก์</button>
   </div>
   <div id="impBody" hidden>
+    <div class="log-tabs" id="impKinds" role="group" aria-label="เลือกชนิดคลิป" style="margin:0 0 10px">
+      <button type="button" class="btn-sm" id="impKall" onclick="impKind('')"></button>
+      <button type="button" class="btn-sm" id="impKkar" onclick="impKind('kar')" title="เฉพาะคลิปคาราโอเกะ"></button>
+      <button type="button" class="btn-sm" id="impKmv" onclick="impKind('mv')" title="เฉพาะมิวสิกวิดีโอ ไม่เอาตัวอย่าง เบื้องหลัง การแสดงสด และ Shorts"></button>
+    </div>
     <div class="imp-top">
       <input id="impQ" type="search" placeholder="กรองชื่อเพลงหรือนักร้อง" aria-label="กรองชื่อเพลงหรือนักร้อง" autocomplete="off" oninput="impShow()">
       <button type="button" class="btn-sm" id="impAll" onclick="impPick()"></button>
@@ -777,6 +793,8 @@ input[type=range].vslider::-webkit-slider-thumb{-webkit-appearance:none;width:12
   <div class="dlg-acts">
     <button type="button" class="btn-sm" onclick="document.getElementById('impDlg').close()">ยกเลิก</button>
     <button type="button" class="btn-sm" id="impWhole" onclick="impWhole()" hidden>เพิ่มทั้งคลิป ไม่แยกเพลง</button>
+    <button type="button" class="btn-sm" id="impBack" onclick="impFrom(true)" hidden>← เลือก playlist อื่น</button>
+    <button type="button" class="btn" id="impGo" onclick="impRead()" hidden></button>
     <button type="button" class="btn" id="impOk" onclick="impSave()" hidden></button>
   </div>
 </dialog>
@@ -853,7 +871,7 @@ input[type=range].vslider::-webkit-slider-thumb{-webkit-appearance:none;width:12
 <script src="qrcode.js"></script>
 <script src="fx.js?v=5"></script>
 <script src="seg.js?v=2"></script>
-<script src="extras.js?v=35"></script>
+<script src="extras.js?v=38"></script>
 <script>
 // ═══════════════════════════════════════════
 // STATE
@@ -1048,9 +1066,9 @@ function handleInput() {
     return;
   }
   var ids = extractIds(raw), pl = listOf(raw), ch = ids.length || pl ? '' : chOf(raw);
-  if (!ids.length && !pl && !ch) { toast(/\/(c|user)\//.test(raw) ? 'ลิงก์ช่องแบบนี้อ่านไม่ได้ ใช้ลิงก์ที่มี @ชื่อช่อง' : 'ไม่พบวิดีโอ playlist หรือช่องในลิงก์นี้', 'err'); return; }
+  if (!ids.length && !pl && !ch) { toast('ไม่พบวิดีโอ playlist หรือช่องในลิงก์นี้', 'err'); return; }
   document.getElementById('urlInput').value = '';
-  if (ch) { openImp({ ch:ch }); return; }      // ลิงก์ช่อง → วิดีโอทั้งหมดในช่อง
+  if (ch) { openImp({ ch:ch, pl:/\/playlists\b/i.test(raw) }); return; }      // ลิงก์ช่อง → วิดีโอทั้งหมดในช่อง หรือเลือก playlist ของช่อง
   if (!ids.length) { openImp({ list:pl }); return; }
   if (ids.length === 1 && pl) { openImp({ list:pl, v:ids[0] }); return; }      // ลิงก์คลิปที่เปิดจาก playlist → ให้เลือกทั้งชุดหรือเฉพาะคลิป
   closeSearch();

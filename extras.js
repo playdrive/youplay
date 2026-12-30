@@ -755,9 +755,12 @@ function renderListSelects() {
 // ── นำเข้า playlist ของ YouTube ── คลิปรวมเพลงที่เขียนเวลาไว้ในคำอธิบาย → แยกเป็นรายเพลง (ดู seg.js)
 var imp = null, impSeq = 0;      // imp = { title, vids:[{v, songs:[{item, len}], on:[true/false]}] }
 function listOf(raw) { var m = /[?&]list=([A-Za-z0-9_-]{10,64})/.exec(raw); return m && !/^(RD|WL|LL|LM)/.test(m[1]) ? m[1] : ''; }      // มิกซ์อัตโนมัติและรายการส่วนตัวอ่านไม่ได้
-function chOf(raw) {      // ลิงก์ช่อง → @ชื่อช่อง หรือรหัส UC…
-  var m = /youtube\.com\/(?:channel\/(UC[A-Za-z0-9_-]{22})|(@[^\s\/?#&]+))/i.exec(raw); if (!m) return '';
-  try { return m[1] || decodeURIComponent(m[2]); } catch(_) { return m[2]; }
+var NOT_CH = /^(watch|playlist|results|feed|shorts|live|embed|channel|c|user|hashtag|gaming|premium|music|t|about|redirect|account|clip|clips|post|v|e|s|kids|creators|ads|howyoutubeworks|signin|logout|podcasts|sports|news|movies|trending|index)$/i;
+function chOf(raw) {      // ลิงก์ช่องทุกแบบ → @ชื่อช่อง · รหัส UC… · /c/ชื่อ /user/ชื่อ /ชื่อ
+  var m = /youtube\.com\/(?:channel\/(UC[A-Za-z0-9_-]{22})|(@[^\s\/?#&]+)|((?:c\/|user\/)?[^\s\/?#&]+))/i.exec(raw), n; if (!m) return '';
+  if (m[1]) return m[1];
+  n = m[2] || m[3]; try { n = decodeURIComponent(n); } catch(_) {}
+  return m[2] ? n : NOT_CH.test(n) || /[\s?#&]/.test(n) ? '' : '/' + n.replace(/^(c|user)\//i, function(x){ return x.toLowerCase(); });
 }
 async function impAsk(q) {
   var r = await fetch(apiUrl('api/list?' + q));
@@ -765,13 +768,13 @@ async function impAsk(q) {
   return r.json();
 }
 // เซิร์ฟเวอร์ส่งครั้งละ 500 คลิป → ขอต่อจนครบ · on(จำนวน) คืน false = ผู้ใช้ปิดหน้าต่างแล้ว · อ่านต่อไม่ได้ → ใช้เท่าที่ได้ (more=true)
-var IMP_MAX = 10000;
+var IMP_MAX = 20000;      // YouTube ให้อ่านวิดีโอของช่องได้ไม่เกินนี้
 async function impGet(o, on) {
   var d = await impAsk(o.ch ? 'ch=' + encodeURIComponent(o.ch) : o.list ? 'list=' + o.list : 'v=' + o.v), seen = new Set(), next = d.next, tries = 0;
   function add(a) { return a.filter(function(v){ return !seen.has(v.id) && seen.add(v.id); }); }
   d.items = add(d.items);
   while (on && next && d.items.length < IMP_MAX) {
-    if (!on(d.items.length)) return d;
+    if (!on(d.items.length, d.total || 0)) return d;
     try {
       var p = await impAsk('list=' + d.list + '&at=' + encodeURIComponent(next)), a = add(p.items);
       d.items = d.items.concat(a); d.miss += p.miss; next = p.next; tries = 0;
@@ -791,22 +794,74 @@ async function impOne(id) {
   if (seq === impSeq && v && v.embed && songTimes(v.times, v.sec).length && !document.querySelector('dialog[open]')) { setSt('idle', 'เลือกเพลงที่จะเพิ่ม'); openImp({ v:id }, d); }
   else fetchMany([id]);
 }
+// ── เลือกจาก playlist ของช่อง ── เลือกได้หลายชุด แล้วรวมเป็นรายการเดียวไปกรองต่อ
+var impCh = null, impPls = null;      // impCh = { ch, title } · impPls = [{ id, title, n, on }]
+function impSrc(pl) { [['impSrcV', !pl], ['impSrcP', pl]].forEach(function(b){ el(b[0]).classList.toggle('on', b[1]); el(b[0]).setAttribute('aria-pressed', b[1]); }); }
+function impFrom(pl) {
+  if (pl && impPls) { ++impSeq; imp = impD = null; impHide(); impPlsDraw(); return; }      // กลับมาเลือกใหม่ ที่ติ๊กไว้ยังอยู่
+  openImp({ ch:impCh.ch, pl:pl, keep:true });
+}
+function impHide() { ['impBody','impOk','impWhole','impTabs','impPls','impGo','impBack'].forEach(function(i){ el(i).hidden = true; }); }
+function impPlsDraw() {
+  impSrc(true); el('impTitle').textContent = impCh.title || 'playlist ของช่อง'; el('impPlsQ').value = '';
+  el('impSum').textContent = impPls.length ? 'มี ' + impPls.length.toLocaleString() + ' playlist เลือกได้หลายชุด' : 'ช่องนี้ไม่ได้ทำ playlist ไว้ ใช้ "วิดีโอทั้งช่อง" แทน';
+  if (!impPls.length) return;
+  el('impPlsList').innerHTML = impPls.map(function(l){ return '<label><input type="checkbox"' + (l.on ? ' checked' : '') + '><span>' + esc(l.title) + '</span><small>' + (l.n ? l.n.toLocaleString() + ' คลิป' : '') + '</small></label>'; }).join('');
+  el('impPls').hidden = el('impGo').hidden = false; el('impPlsList').scrollTop = 0; impPlsShow(); el('impPlsQ').focus();
+}
+function impPlsShow() {
+  var w = el('impPlsQ').value.toLowerCase().split(/\s+/).filter(Boolean), rows = el('impPlsList').children, n = 0, c = 0, vis = 0, all = true;
+  impPls.forEach(function(l, i) {
+    l.on = rows[i].firstChild.checked; l.vis = w.every(function(k){ return l.title.toLowerCase().indexOf(k) >= 0; }); rows[i].style.display = l.vis ? '' : 'none';
+    if (l.on) { n++; c += l.n; } if (l.vis) { vis++; if (!l.on) all = false; }
+  });
+  el('impGo').disabled = !n; el('impGo').textContent = n ? 'ดูเพลงใน ' + n.toLocaleString() + ' playlist' + (c ? ' (' + c.toLocaleString() + ' คลิป)' : '') : 'ยังไม่ได้เลือก playlist';
+  el('impPlsAll').disabled = !vis; el('impPlsAll').textContent = vis && all ? 'ไม่เลือกทั้งหมด' : 'เลือกทั้งหมด'; el('impPlsAll').dataset.on = vis && all ? '' : '1';
+}
+function impPlsPick() { var on = !!el('impPlsAll').dataset.on, rows = el('impPlsList').children; impPls.forEach(function(l, i){ if (l.vis) rows[i].firstChild.checked = on; }); impPlsShow(); }
+async function impRead() {
+  var seq = ++impSeq, pick = impPls.filter(function(l){ return l.on; }), seen = new Set(), d = { title:pick.length > 1 ? impCh.title : pick[0].title, items:[], miss:0, more:false }, bad = 0;
+  impHide(); el('impSum').textContent = 'กำลังอ่านรายการเพลงจาก YouTube...';
+  function live() { return seq === impSeq && el('impDlg').open; }
+  for (var i = 0; i < pick.length && live() && d.items.length < IMP_MAX; i++) {
+    for (var t = 0; t < 6; t++) {
+      try {
+        var p = await impGet({ list:pick[i].id }, function(n) { if (live()) el('impSum').textContent = 'อ่าน playlist ที่ ' + (i+1) + ' จาก ' + pick.length + ' · ได้แล้ว ' + (d.items.length + n).toLocaleString() + ' คลิป'; return live(); });
+        d.items = d.items.concat(p.items.filter(function(v){ return !seen.has(v.id) && seen.add(v.id); })); d.miss += p.miss; if (p.more) d.more = true; break;
+      } catch(e) {
+        if (e.message !== '429' || t === 5) { bad++; break; }
+        if (live()) el('impSum').textContent = 'YouTube ให้พักสักครู่ แล้วจะอ่านต่อเอง · ได้แล้ว ' + d.items.length.toLocaleString() + ' คลิป';
+        await new Promise(function(ok){ setTimeout(ok, 15000); });
+      }
+      if (!live()) return;
+    }
+    if (live()) el('impSum').textContent = 'อ่านแล้ว ' + (i+1) + ' จาก ' + pick.length + ' playlist · ' + d.items.length.toLocaleString() + ' คลิป';
+  }
+  if (!live()) return;
+  el('impBack').hidden = false;
+  if (!d.items.length) { el('impSum').textContent = 'อ่าน playlist ที่เลือกไม่ได้ในตอนนี้ ลองอีกครั้งภายหลัง'; return; }
+  impD = { d:d, list:true }; impBuild(false); el('impBack').hidden = false;
+  if (bad) el('impSum').textContent += ' · อ่านไม่ได้ ' + bad + ' playlist';
+}
 var impD = null;      // { d:ข้อมูลจาก YouTube, v:คลิปที่วางลิงก์, list:มาจาก playlist }
 async function openImp(o, have) {
   var seq = ++impSeq, d = have; imp = impD = null;
   el('impTitle').textContent = 'นำเข้าจาก YouTube'; el('impSum').textContent = 'กำลังอ่านรายการเพลงจาก YouTube...';
-  el('impBody').hidden = el('impOk').hidden = el('impWhole').hidden = el('impTabs').hidden = true;
+  impHide(); if (!o.keep) { impCh = o.ch ? { ch:o.ch, title:'' } : null; impPls = null; }
+  el('impSrc').hidden = !o.ch; if (o.ch) impSrc(!!o.pl);
   if (!el('impDlg').open) el('impDlg').showModal();
-  try { if (!d) d = await impGet(o, function(n) {
+  try { if (o.pl) d = await impAsk('ch=' + encodeURIComponent(o.ch) + '&pl=1'); if (!d) d = await impGet(o, function(n, all) {
     if (seq !== impSeq || !el('impDlg').open) return false;
-    el('impSum').textContent = 'อ่านแล้ว ' + n.toLocaleString() + ' คลิป กำลังอ่านต่อ...'; return true;
+    el('impSum').textContent = 'อ่านแล้ว ' + n.toLocaleString() + (all > n ? ' จาก ' + Math.min(all, IMP_MAX).toLocaleString() : '') + ' คลิป กำลังอ่านต่อ...'; return true;
   }); } catch(e) {
     if (seq === impSeq && o.v) { el('impDlg').close(); impOne(o.v); return; }      // อ่าน playlist ไม่ได้ → ใช้เฉพาะคลิป
-    if (seq === impSeq) el('impSum').textContent = e.message === '404' && o.ch ? 'ไม่พบวิดีโอในช่องนี้ ตรวจลิงก์ช่องอีกครั้ง' : e.message === '404' ? 'เปิด playlist นี้ไม่ได้ อาจเป็นส่วนตัวหรือถูกลบไปแล้ว ถ้าเป็นของคุณ ตั้งเป็น "ไม่เป็นสาธารณะ" (Unlisted) แล้ววางลิงก์อีกครั้ง'
+    if (seq === impSeq) el('impSum').textContent = e.message === '404' && o.ch ? 'ไม่พบช่องนี้ หรือช่องนี้ไม่มีวิดีโอ ตรวจลิงก์ช่องอีกครั้ง' : e.message === '404' ? 'เปิด playlist นี้ไม่ได้ อาจเป็นส่วนตัวหรือถูกลบไปแล้ว ถ้าเป็นของคุณ ตั้งเป็น "ไม่เป็นสาธารณะ" (Unlisted) แล้ววางลิงก์อีกครั้ง'
       : e.message === '429' ? 'มีการเรียกถี่เกินไป รอสักครู่แล้ววางลิงก์อีกครั้ง' : 'อ่านรายการจาก YouTube ไม่ได้ในตอนนี้ ลองวางลิงก์อีกครั้งภายหลัง';
     return;
   }
   if (seq !== impSeq || !el('impDlg').open) return;
+  if (o.ch) impCh.title = d.title || impCh.title;
+  if (o.pl) { impPls = d.lists.map(function(l){ return { id:l.id, title:String(l.title), n:+l.n || 0, on:false }; }).filter(function(l){ return /^[A-Za-z0-9_-]{10,64}$/.test(l.id); }); impPlsDraw(); return; }
   impD = { d:d, v:o.v, list:!o.v || !!o.list }; impBuild(!impD.list);
 }
 function impBuild(one) {      // one = เฉพาะคลิปที่วางลิงก์
@@ -817,19 +872,24 @@ function impBuild(one) {      // one = เฉพาะคลิปที่ว�
   [['impTabAll', !one], ['impTabOne', one]].forEach(function(b){ el(b[0]).classList.toggle('on', b[1]); el(b[0]).setAttribute('aria-pressed', b[1]); });
   el('impBody').hidden = el('impOk').hidden = el('impWhole').hidden = true; el('impQ').value = ''; imp = null;
   var ok = d.items.filter(function(v){ return v.embed && v.id && /^[A-Za-z0-9_-]{11}$/.test(v.id); });
-  var kar = ok.filter(isKar).length > ok.length/2, split = 0, n = 0, odd = 0;
+  var kar = ok.filter(isKarV).length > ok.length/2, split = 0, n = 0, odd = 0;
   imp = { title:String(d.title || (ok[0] ? ok[0].title : '')).slice(0,40), vids:ok.map(function(v) {
-    var t = songTimes(v.times, v.sec), k = isKar(v); if (t.length) split++;
+    var t = songTimes(v.times, v.sec), k = isKarV(v); if (t.length) split++;
     var songs = t.length ? t.map(function(x) {
       var who = / [-–—] ([^-–—]{2,60})$/.exec(x.title);      // "ชื่อเพลง - นักร้อง" → แสดงนักร้องแทนชื่อช่อง
       if (x.odd) odd++;
       return { len:(x.e || v.sec) - x.s, odd:x.odd, item:cleanItems([{ id:segId(v.id, x.s, x.e), title:x.title + (k && !/karaoke|คาราโอเก/i.test(x.title) ? ' (คาราโอเกะ)' : ''), ch:who ? who[1] : v.ch }])[0] };
-    }) : [{ len:v.sec, item:cleanItems([v])[0] }];
+    }) : [{ len:v.sec, item:cleanItems([k && !isKar(v) ? Object.assign({}, v, { title:v.title + ' (คาราโอเกะ)' }) : v])[0] }];      // ชื่อไม่มีคำว่าคาราโอเกะ → เติมให้ โหมดคาราโอเกะจะได้หาเจอ
     n += songs.length;
     return { v:v, cut:!!t.length, songs:songs, odd:kar && !k };
   }) };
   // ชุดคาราโอเกะที่มีคลิปอื่นปน และคลิปยาวที่แยกไม่ได้ในชุดที่แยกได้ → ไม่ติ๊กไว้ให้
-  imp.vids.forEach(function(x){ x.long = !x.cut && split > 0 && x.v.sec > 15*60; x.on = x.songs.map(function(){ return !x.odd && !x.long; }); });
+  imp.vids.forEach(function(x){ x.long = !x.cut && split > 0 && x.v.sec > 15*60; x.on = x.songs.map(function(){ return !x.odd && !x.long; }); x.def = x.on.slice(); x.kar = isKarClip(x); x.mv = isMv(x); });
+  imp.kind = ''; el('impKinds').hidden = one || ok.length < 2;
+  [['Kall', '', 'ทั้งหมด'], ['Kkar', 'kar', '🎤 คาราโอเกะ'], ['Kmv', 'mv', '🎬 MV']].forEach(function(b) {
+    var c = b[1] ? imp.vids.filter(function(x){ return x[b[1]]; }).length : imp.vids.length;
+    el('imp' + b[0]).textContent = b[2] + ' (' + c.toLocaleString() + ')'; el('imp' + b[0]).disabled = !c;
+  });
   var bad = d.items.length - ok.length;
   el('impTitle').textContent = d.title || (ok[0] ? ok[0].title : 'นำเข้าจาก YouTube');
   el('impSum').textContent = ok.length.toLocaleString() + ' คลิป' + (split ? ' แยกได้ ' + n.toLocaleString() + ' เพลง' : '')
@@ -844,6 +904,17 @@ function impBuild(one) {      // one = เฉพาะคลิปที่ว�
   if (one) sel.value = 'l:' + activeId;              // คลิปเดียว → เข้า playlist ที่เปิดอยู่ เหมือนวางลิงก์ปกติ
   el('impWhole').hidden = !one || !split;
   impDraw(); el('impBody').hidden = el('impOk').hidden = false; el('impList').scrollTop = 0; el('impQ').focus();
+}
+// มิวสิกวิดีโอ: ดูจากชื่อคลิป · สั้นกว่า 1:30 = ตัวอย่าง/Shorts · ยาวกว่า 15 นาที = รวมเพลง
+var MV_YES = /(^|[^a-z])(m\/?v|music\s*video|official\s*video)(?![a-z])|มิวสิ[คก]\s*วิดีโอ|เอ็มวี/i, MV_NO = /pre-?launch|พร้อมกัน\s*\d|lyric|เนื้อเพลง|behind|making of|preview|ตัวอย่าง|ฝึกร้อง|backing track/i;
+function isMv(x) { var v = x.v, t = v.title; return MV_YES.test(t) && !MV_NO.test(t) && !AUTO_BAD.test(t) && !KAR_T.test(t) && v.sec >= 90 && (x.cut || v.sec <= 15*60); }
+// คาราโอเกะ: ชื่อคลิป (รวมที่พิมพ์ผิดบ่อย) หรือเป็นช่องคาราโอเกะที่ไม่ได้เขียนไว้ในชื่อคลิป
+var KAR_T = /k+a+r?a*o+k+e|คารา?โอ?เก|ฝึกร้อง|sing[\s-]?along/i, KAR_NO = /teaser|ทีเซอร์|trailer|ตัวอย่างเพลง|เบื้องหลัง|behind the|#?shorts\b|reaction|รีแอค|interview|สัมภาษณ์/i;
+function isKarV(v) { return KAR_T.test(v.title) || KAR_T.test(v.ch || '') && !MV_YES.test(v.title) && !KAR_NO.test(v.title); }
+function isKarClip(x) { return isKarV(x.v) && !KAR_NO.test(x.v.title) && x.v.sec >= 60 && (x.cut || x.v.sec <= 15*60); }
+function impKind(k) {      // เลือกชนิด → เหลือและติ๊กเฉพาะชนิดนั้น · ทั้งหมด → กลับไปติ๊กแบบเดิม
+  imp.kind = k; imp.vids.forEach(function(x){ x.on = k ? x.on.map(function(){ return x[k]; }) : x.def.slice(); });
+  el('impList').scrollTop = 0; impShow();
 }
 function impDraw() {
   var box = el('impList'); box.innerHTML = '';
@@ -866,8 +937,9 @@ function impDraw() {
 function impShow() {
   if (!imp) return;
   var w = el('impQ').value.toLowerCase().split(/\s+/).filter(Boolean);
+  [['impKall', ''], ['impKkar', 'kar'], ['impKmv', 'mv']].forEach(function(b){ el(b[0]).classList.toggle('on', imp.kind === b[1]); el(b[0]).setAttribute('aria-pressed', imp.kind === b[1]); });
   imp.vids.forEach(function(x) {
-    x.vis = x.text.map(function(t){ return w.every(function(k){ return t.indexOf(k) >= 0; }); });
+    x.vis = x.text.map(function(t){ return (!imp.kind || x[imp.kind]) && w.every(function(k){ return t.indexOf(k) >= 0; }); });
     x.rows.forEach(function(r, i){ r.style.display = x.vis[i] ? '' : 'none'; });
     x.box.hidden = x.vis.indexOf(true) < 0;
   });
