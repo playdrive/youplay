@@ -425,7 +425,7 @@ input[type=range].vslider::-webkit-slider-thumb{-webkit-appearance:none;width:12
     <button class="btn-sm" id="findBtn" onclick="handleInput()">🔍 ค้นหา</button>
   </div>
   <div class="top-acts">
-  <button class="btn-sm" id="autoBtn" onclick="openAuto()" title="สุ่มเพลงจาก YouTube เล่นต่อเนื่อง ไม่ต้องค้นหา">📻 ออโต้เพลย์</button>
+  <button class="btn-sm" id="autoBtn" onclick="openAuto()" title="สุ่มเพลงจาก YouTube ให้ฟังเรื่อยๆ ไม่ต้องค้นหา">📻 เล่นเพลงต่อเนื่อง</button>
   <button class="btn-sm" id="modeBtn" onclick="toggleMode()" title="ค้นและแสดงเฉพาะคลิปที่ชื่อมีคำว่า คาราโอเกะ / karaoke">🎤 คาราโอเกะ</button>
   <button class="btn-sm yt-btn" onclick="openYT()" title="เปิดเว็บ YouTube ในแท็บใหม่"><img src="youtube-logo.svg" alt="เปิดเว็บ YouTube" width="93" height="20"></button>
   <button class="btn-sm" id="scr2Btn" onclick="toggleScreen2()" title="เปิดจอ 2 ไว้ก่อนได้ แม้ยังไม่เริ่มเพลง">🖥 ใช้จอ 2</button>
@@ -598,7 +598,7 @@ input[type=range].vslider::-webkit-slider-thumb{-webkit-appearance:none;width:12
       <div class="now-acts" id="nowActs" hidden>
         <button class="cbtn" id="keepBtn" onclick="nowKeep()"></button>
         <button class="cbtn" id="singBtn" onclick="nowSing()" title="อยากร้องเพลงนี้: หาฉบับคาราโอเกะ" aria-label="อยากร้องเพลงนี้: หาฉบับคาราโอเกะ">🎤</button>
-        <button class="cbtn" id="noBtn" onclick="nowNo()" title="ไม่เอาเพลงนี้: ข้าม และออโต้เพลย์จะไม่สุ่มเจออีก" aria-label="ไม่เอาเพลงนี้: ข้าม และออโต้เพลย์จะไม่สุ่มเจออีก">🚫</button>
+        <button class="cbtn" id="noBtn" onclick="nowNo()" title="ไม่เอาเพลงนี้: ข้าม และจะไม่สุ่มเจออีก" aria-label="ไม่เอาเพลงนี้: ข้าม และจะไม่สุ่มเจออีก">🚫</button>
       </div>
     </div>
     <div class="ctrl-center">
@@ -719,8 +719,8 @@ input[type=range].vslider::-webkit-slider-thumb{-webkit-appearance:none;width:12
 </dialog>
 
 <dialog class="dlg" id="autoDlg">
-  <h3>ออโต้เพลย์</h3>
-  <p>สุ่มเพลงจาก YouTube เล่นต่อเนื่อง ไม่รวมคลิปคาราโอเกะ มีคนเข้าคิวร้องเมื่อไหร่ คิวได้เล่นก่อน</p>
+  <h3>เล่นเพลงต่อเนื่อง</h3>
+  <p>สุ่มเพลงจาก YouTube ให้ฟังเรื่อยๆ ไม่รวมคลิปคาราโอเกะ มีคนเข้าคิวร้องเมื่อไหร่ คิวได้เล่นก่อน</p>
   <form onsubmit="event.preventDefault();autoGo()">
     <label for="autoInp">ระบุนักร้องหรือแนวเพลง</label>
     <div class="auto-own"><input id="autoInp" maxlength="60" autocomplete="off" placeholder="เช่น คาราบาว หรือ เพลงแจ๊ส"><button class="btn">▶ เล่น</button></div>
@@ -730,7 +730,7 @@ input[type=range].vslider::-webkit-slider-thumb{-webkit-appearance:none;width:12
   <div class="auto-list" id="autoList"></div>
   <details class="auto-no" id="autoNoBox" hidden><summary id="autoNoSum"></summary><ul id="autoNoList"></ul></details>
   <div class="dlg-acts">
-    <button type="button" class="btn-sm" id="autoOff" onclick="document.getElementById('autoDlg').close();doStop()">⏹ ปิดออโต้เพลย์</button>
+    <button type="button" class="btn-sm" id="autoOff" onclick="document.getElementById('autoDlg').close();doStop()">⏹ หยุดเล่นเพลงต่อเนื่อง</button>
     <button type="button" class="btn-sm" onclick="document.getElementById('autoDlg').close()">ยกเลิก</button>
   </div>
 </dialog>
@@ -793,7 +793,7 @@ input[type=range].vslider::-webkit-slider-thumb{-webkit-appearance:none;width:12
 <script src="config.js"></script>
 <script src="qrcode.js"></script>
 <script src="fx.js?v=5"></script>
-<script src="extras.js?v=24"></script>
+<script src="extras.js?v=25"></script>
 <script>
 // ═══════════════════════════════════════════
 // STATE

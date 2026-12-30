@@ -157,13 +157,13 @@ function startFill() {      // สุ่มไม่ซ้ำจนครบท�
   nowItem = l.items.find(function(p){ return p.id === id; });
   filling = true;
   playNow(0); renderQueue();
-  setSt('ok', (autoG ? 'ออโต้เพลย์ ' + l.name : 'เพลงคั่นเวลา') + ': ' + nowItem.title);
+  setSt('ok', (autoG ? 'เล่นเพลงต่อเนื่อง ' + l.name : 'เพลงคั่นเวลา') + ': ' + nowItem.title);
   return true;
 }
 function endOrFill() { if (!startFill()) setFinished(); }
 function setFill(id) {
   fillId = id; lsSet('yp5_fill', id);
-  if (autoG) return;                               // ออโต้เพลย์เปิดอยู่ → ใช้ค่านี้หลังปิด
+  if (autoG) return;                               // เล่นเพลงต่อเนื่องเปิดอยู่ → ใช้ค่านี้หลังปิด
   fillBag = [];
   if (!id) { if (filling) doStop(); return; }
   if (!fillList()) { toast('playlist นี้ยังไม่มีเพลง เพิ่มเพลงก่อนแล้วจะเล่นคั่นให้', 'err'); return; }
@@ -171,7 +171,7 @@ function setFill(id) {
   else toast('จะเล่นคั่นให้เองเมื่อไม่มีเพลงเล่นและไม่มีคิว', 'ok');
 }
 
-// ── ออโต้เพลย์: เลือกแนวแล้วสุ่มเพลงจาก YouTube เล่นไปเรื่อย ๆ (ใช้กลไกเดียวกับเพลงคั่นเวลา คิวร้องจึงแทรกได้เสมอ) ──
+// ── เล่นเพลงต่อเนื่อง: เลือกแนวแล้วสุ่มเพลงจาก YouTube เล่นไปเรื่อย ๆ (ใช้กลไกเดียวกับเพลงคั่นเวลา คิวร้องจึงแทรกได้เสมอ) ──
 // ค้นด้วยชื่อแนว (q) เป็นหลัก · ชื่อศิลปิน (a) ใช้เติมเมื่อค้นด้วยแนวแล้วได้เพลงน้อย
 // คำที่ขึ้นต้นด้วย new: = เอาเฉพาะคลิปที่ลงไม่เกิน 3 ปี (เซิร์ฟเวอร์กรองวันที่ให้)
 // ค้นวันละไม่เกิน 5 คำต่อแนว ทุกเครื่องได้คำเดียวกัน → เซิร์ฟเวอร์จำผลไว้ใช้ร่วมกัน ไม่เปลืองโควตา · คำเปลี่ยนทุกวัน
@@ -196,7 +196,7 @@ var AUTO = [
     a:['teresa teng official video','jay chou official mv','bts official mv','blackpink official mv'] }
 ];
 var AUTO_BAD = /concert|คอนเสิร์[ตท]|\blive\b|ไลฟ์|แสดงสด|ร้องสด|เล่นสด|ถ่ายทอดสด|บันทึกการแสดง|festival|เฟสติวัล|เวทีเพลง|ประกวด|24\s*(ชม|ชั่วโมง|hr|hours?|\/\s*7)|🔴|reaction|รีแอค|สอน(ร้อง|กีตาร์|เล่น)|tutorial|teaser|ทีเซอร์|trailer|#?shorts\b|เบื้องหลัง|interview|สัมภาษณ์/i;      // คอนเสิร์ต ไลฟ์ และคลิปที่ไม่ใช่เพลง
-// ออโต้เพลย์เล่นเฉพาะเพลงที่มีเสียงร้อง ไม่ว่าจะเปิดโหมดคาราโอเกะอยู่หรือไม่
+// เล่นเพลงต่อเนื่องเล่นเฉพาะเพลงที่มีเสียงร้อง ไม่ว่าจะเปิดโหมดคาราโอเกะอยู่หรือไม่
 var AUTO_KAR = /karaoke|คาราโอเก|คาราโอะเก|backing track|instrumental|minus ?one|ตัดเสียงร้อง|ดนตรีล้วน/i;
 var AUTO_COVER = /\bcover(ed|s)?\b|คัฟเวอร์|โคฟเวอร์|คัพเวอร์/i;      // เอาแต่ต้นฉบับ (เว้นแต่ผู้ใช้พิมพ์คำว่า cover เอง)
 // คลิปเพิ่งลง แต่เป็นเพลงเก่านำมาลงใหม่ หรือรวมเพลงที่ไม่รู้ว่าข้างในใหม่จริงไหม → ไม่นับเป็นเพลงใหม่
@@ -301,12 +301,12 @@ async function startAuto(id) {
   autoG = id; lsSet('yp5_auto', id); autoReset(); renderAuto(); renderHome();
   var gen = autoGen, name = autoOf(id).name;
   el('autoDlg').close();
-  setSt('ok', 'ออโต้เพลย์ ' + name + ': กำลังหาเพลง...');
+  setSt('ok', 'เล่นเพลงต่อเนื่อง ' + name + ': กำลังหาเพลง...');
   await autoMore();
   if (gen !== autoGen) return;
   var own = autoOf(id).own;
   if (!autoItems.length && own && !autoErr) {
-    autoOff(); setSt('err', 'ออโต้เพลย์ไม่พบเพลงของ ' + name);
+    autoOff(); setSt('err', 'ไม่พบเพลงของ ' + name + ' ให้เล่นต่อเนื่อง');
     toast('ไม่พบเพลงของ ' + name + ' ลองใช้คำอื่น', 'err'); return;
   }
   if (own && autoItems.length) autoSave(own);
@@ -316,7 +316,7 @@ async function startAuto(id) {
       return !seen[p.id] && (seen[p.id] = 1) && autoOk(p) && !autoNoHas(p);
     });
     if (own) autoItems = autoMatch(autoItems, own);
-    if (!autoItems.length) { autoOff(); setSt('err', 'ออโต้เพลย์หาเพลงไม่ได้'); toast('ค้นเพลงจาก YouTube ไม่ได้ในตอนนี้ ลองใหม่อีกครั้งภายหลัง', 'err'); return; }
+    if (!autoItems.length) { autoOff(); setSt('err', 'หาเพลงมาเล่นต่อเนื่องไม่ได้'); toast('ค้นเพลงจาก YouTube ไม่ได้ในตอนนี้ ลองใหม่อีกครั้งภายหลัง', 'err'); return; }
     toast('ค้น YouTube ไม่ได้ในตอนนี้ สุ่มจาก playlist ที่มีให้แทน', 'err');
   }
   if (nowEntry || queue.length || gap || fx) toast('จะสุ่มเพลงให้เองเมื่อร้องครบทุกคิว', 'ok');
@@ -362,7 +362,7 @@ function renderAuto() {
   });
 }
 
-// ── ปุ่มของเพลงที่กำลังเล่น: เก็บเข้า playlist · อยากร้อง · ไม่เอา (เฉพาะออโต้เพลย์) ──
+// ── ปุ่มของเพลงที่กำลังเล่น: เก็บเข้า playlist · อยากร้อง · ไม่เอา (เฉพาะเล่นเพลงต่อเนื่อง) ──
 function isKar(p) { return /karaoke|คาราโอเก/i.test(p.title); }
 function renderNowActs() {
   rateCheck();
@@ -425,7 +425,7 @@ function nowNo() {
   if (!nowItem || !autoG || !filling) return;
   var p = nowItem;
   autoNo.v.push({ id:p.id, t:p.title, ch:p.ch }); autoNoSave();
-  toast('ไม่เอาเพลงนี้แล้ว ดูรายการหรือตัดทั้งช่องได้ที่ 📻 ออโต้เพลย์', 'ok');
+  toast('ไม่เอาเพลงนี้แล้ว ดูรายการหรือตัดทั้งช่องได้ที่ 📻 เล่นเพลงต่อเนื่อง', 'ok');
   if (!startFill()) doStop();
 }
 function renderAutoNo() {
@@ -692,7 +692,7 @@ function renderHome(again) {
   if (key === homeKey && !again) return;            // ชุดเดิม → ไม่สลับเพลงระหว่างที่กำลังดูอยู่
   homeKey = key;
   if (!src.length) {
-    box.innerHTML = '<div class="home-none"><span aria-hidden="true">🎤</span>คืนนี้ร้องเพลงอะไรดี<div class="home-lists"><button class="btn-sm">🔍 ค้นหาเพลงแรก</button><button class="btn-sm">📻 ออโต้เพลย์</button></div></div>';
+    box.innerHTML = '<div class="home-none"><span aria-hidden="true">🎤</span>คืนนี้ร้องเพลงอะไรดี<div class="home-lists"><button class="btn-sm">🔍 ค้นหาเพลงแรก</button><button class="btn-sm">📻 เล่นเพลงต่อเนื่อง</button></div></div>';
     var hb = box.querySelectorAll('button'); hb[0].onclick = function(){ el('urlInput').focus(); }; hb[1].onclick = openAuto;
     return;
   }
