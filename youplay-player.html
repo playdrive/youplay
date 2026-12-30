@@ -106,6 +106,7 @@ var pending=null;
 var pendingSeek=0;
 var tickTimer=null;
 var strip=null, stageTimer=null;
+var rate=1, rateDue=false;   // ความเร็วเพลงนี้ (โฆษณาเล่นปกติ แล้วค่อยปรับตอนเพลงเริ่ม)
 var blocked=false;   // เบราว์เซอร์ยังไม่ให้เล่นเสียงจนกว่าจะคลิกที่จอนี้
 
 function onYouTubeIframeAPIReady() {
@@ -154,7 +155,7 @@ function onPlayerStateChange(e) {
   if (e.data === 1 && strip && (strip.gap || strip.idle)) { player.pauseVideo(); return; }
   if (e.data === 1 || e.data === 2) sendP('yp_state', { playing: e.data === 1 });
   if (e.data === 1) {
-    noCaptions(player);
+    noCaptions(player); ratePlay();
     if (blocked) { blocked = false; hidePrompt(); }
     if (pendingSeek > 0) {
       var t = pendingSeek; pendingSeek = 0;
@@ -196,6 +197,7 @@ function doLoad(videoId, autoplay, startAt) {
   }
   if (autoplay) {
     pendingSeek = startAt || 0;
+    rateDue = rate !== 1; try { player.setPlaybackRate(1); } catch(_) {}
     player.loadVideoById({ videoId: videoId, startSeconds: 0 });
   } else {
     player.cueVideoById({ videoId: videoId });
@@ -219,13 +221,14 @@ window.addEventListener('load', function() {
 window.addEventListener('message', function(ev) {
   var d = ev.data;
   if (!d || typeof d !== 'object' || !d.type) return;
-  if (d.type === 'yp_play' && d.item) { applyVol(d.vol); showStrip(d.strip); loadItem(d.item, d.startAt); }
+  if (d.type === 'yp_play' && d.item) { applyVol(d.vol); rate=d.rate||1; showStrip(d.strip); loadItem(d.item, d.startAt); }
   if (d.type === 'yp_strip')      { showStrip(d.strip); }
   if (d.type === 'yp_resume')     { if(strip){ strip.idle=false; showStrip(strip); } if(playerReady)player.playVideo(); }
   if (d.type === 'yp_hold')       { pending=null; stopTick(); if(playerReady)player.pauseVideo(); }
   if (d.type === 'yp_pause')      { if(playerReady)player.pauseVideo(); }
   if (d.type === 'yp_stop')       { pending=null; document.title='▶ YouPlay Player'; if(playerReady)player.stopVideo(); stopTick(); }
   if (d.type === 'yp_seek')       { if(playerReady && d.sec != null) player.seekTo(d.sec, true); }
+  if (d.type === 'yp_rate')       { rate=d.rate||1; rateDue=true; if(playerReady && player.getPlayerState()>0) ratePlay(); }
   if (d.type === 'yp_vol')        { applyVol(d.vol); }
   if (d.type === 'yp_fullscreen') { if(d.go)enterFS(d.auto); else sendP('yp_fsfail'); }
   if (d.type === 'yp_exitfs')    { exitFS(); }
@@ -303,6 +306,7 @@ function applyVol(v){
   vol=v;
   if(playerReady)player.setVolume(vol);
 }
+function ratePlay(){ if(!rateDue)return; rateDue=false; try{ player.setPlaybackRate(rate); }catch(_){} }
 function esc(s){ return String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;'); }
 
 // ══════════════════════════════

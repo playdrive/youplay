@@ -365,6 +365,7 @@ function renderAuto() {
 // ── ปุ่มของเพลงที่กำลังเล่น: เก็บเข้า playlist · อยากร้อง · ไม่เอา (เฉพาะออโต้เพลย์) ──
 function isKar(p) { return /karaoke|คาราโอเก/i.test(p.title); }
 function renderNowActs() {
+  rateCheck();
   el('nowActs').hidden = !nowItem; if (!nowItem) return;
   var has = playlist.some(function(p){ return p.id === nowItem.id; }), b = el('keepBtn');
   b.textContent = has ? '❤️' : '🤍';
@@ -449,6 +450,34 @@ function renderAutoNo() {
     row(p.t || p.id, acts);
   });
 }
+
+// ── ความเร็วเพลง ── (ระดับเสียงร้องไม่เปลี่ยน) ใช้เฉพาะเพลงนี้ เพลงหรือคนร้องถัดไปกลับเป็นปกติ
+var rate = 1, rateFor = '', rateDue = false, RATE_MIN = 0.5, RATE_MAX = 1.5;
+function rateCheck() {
+  var k = !nowItem ? '' : nowEntry ? nowEntry.qid : nowItem.id;
+  if (k !== rateFor) { rateFor = k; rate = 1; }
+  rateShow();
+}
+// โฆษณาก่อนเพลงเล่นความเร็วปกติเสมอ: โหลดเพลงด้วย 1 แล้วค่อยปรับตอนเพลงเริ่มจริง
+function rateLoad() { rateDue = rate !== 1; try { inlinePlayer.setPlaybackRate(1); } catch(_) {} }
+function ratePlay() { if (!rateDue) return; rateDue = false; try { inlinePlayer.setPlaybackRate(rate); } catch(_) {} }
+function setRate(v) {
+  if (!nowItem) return;
+  rate = Math.round(Math.max(RATE_MIN, Math.min(RATE_MAX, +v || 1)) * 20) / 20;
+  if (isPopped && popWin && !popWin.closed) popWin.postMessage({ type:'yp_rate', rate:rate }, '*');
+  else { rateDue = true; try { if (inlinePlayer.getPlayerState() > 0) ratePlay(); } catch(_) {} }
+  rateShow();
+}
+function rateShow() {
+  var b = el('rateBtn'), pc = Math.round(rate*100) + '%';
+  b.disabled = !nowItem; b.textContent = rate + '×'; b.classList.toggle('on', rate !== 1);
+  b.title = nowItem ? 'ความเร็วเพลง: ' + (rate === 1 ? 'ปกติ' : pc) : 'ความเร็วเพลง (เปิดเพลงก่อน)'; b.setAttribute('aria-label', b.title);
+  el('rateVal').textContent = rate === 1 ? 'ปกติ' : pc + ' ของปกติ';
+  el('rateInp').value = rate; el('rateInp').setAttribute('aria-valuetext', pc);
+  el('rateDn').disabled = rate <= RATE_MIN; el('rateUp').disabled = rate >= RATE_MAX; el('rateOff').disabled = rate === 1;
+  if (!nowItem && el('rateDlg').open) el('rateDlg').close();
+}
+function openRate() { if (!nowItem) return; el('rateSong').textContent = nowItem.title; rateShow(); el('rateDlg').showModal(); el('rateInp').focus(); }
 
 // ── ตั้งเวลาปิดเพลง ──
 // slp = { end:เวลาที่ครบ, after:รอเพลงจบก่อน, wait:ครบแล้วกำลังรอเพลงจบ, song:เลือก "จบเพลงนี้", fade:ขั้นที่เบาเสียงไปแล้ว }
