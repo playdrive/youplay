@@ -255,6 +255,10 @@ body:has(.qr-mini:not([hidden])) .toasts{margin-bottom:150px;}   /* ข้อค
 .pdrag{cursor:ew-resize;user-select:none;} .pdrag iframe{pointer-events:none;}
 .panel-pl .pl-acts,.panel-pl .q-acts{flex-wrap:wrap;}
 .panel-pl .tab{min-width:0;overflow:hidden;text-overflow:ellipsis;}
+/* แผงแคบ → ย่อตัวอักษรแท็บ แคบมาก → ซ่อนไอคอน ให้ชื่อแท็บอ่านได้ครบ */
+.tabs{container-type:inline-size;}
+@container (max-width:380px){.tabs:has(#tabC:not([hidden])) .tab{font-size:14px;}}
+@container (max-width:320px){.tabs:has(#tabC:not([hidden])) .ti{display:none;}}
 .vdrag iframe{pointer-events:none;}   /* ไม่ให้วิดีโอแย่งเมาส์ระหว่างลาก */
 
 /* CENTER: INLINE PLAYER + QUEUE */
@@ -395,7 +399,7 @@ input[type=range].vslider::-webkit-slider-thumb{-webkit-appearance:none;width:12
 #findBtn:focus-visible,#scr2Btn:focus-visible{outline:2px solid var(--g);outline-offset:2px;}
 .howto{font-size:15px;}
 .kb{font-size:14px;}
-.pl-lbl{font-size:13px;}
+.pl-lbl{font-size:13px;letter-spacing:0;}
 .pl-name-txt,.pl-name-inp{font-size:19px;}
 .pl-cnt{font-size:14px;}
 .pl-num{font-size:14px;width:22px;}
@@ -435,8 +439,8 @@ input[type=range].vslider::-webkit-slider-thumb{-webkit-appearance:none;width:12
 <div class="topbar">
   <div class="logo"><em>▶ You</em><span>Play</span></div>
   <div class="url-row">
-    <input id="urlInput" type="search" aria-label="ค้นหาเพลงจาก playlist และ YouTube หรือวาง URL"
-      placeholder="ค้นเพลงจาก playlist และ YouTube หรือวาง URL"
+    <input id="urlInput" type="search" aria-label="ค้นหาเพลงจากรายการเพลงและ YouTube หรือวาง URL"
+      placeholder="ค้นจากรายการเพลงและ YouTube หรือวาง URL"
       oninput="liveFind()" onkeydown="if(event.key==='Enter')handleInput()">
     <button class="btn-sm" id="findBtn" onclick="handleInput()">🔍 ค้นหา</button>
   </div>
@@ -445,8 +449,8 @@ input[type=range].vslider::-webkit-slider-thumb{-webkit-appearance:none;width:12
   <button class="btn-sm" id="modeBtn" onclick="toggleMode()" title="ค้นและแสดงเฉพาะคลิปที่ชื่อมีคำว่า คาราโอเกะ / karaoke">🎤 คาราโอเกะ</button>
   <button class="btn-sm yt-btn" onclick="openYT()" title="เปิดเว็บ YouTube ในแท็บใหม่"><img src="youtube-logo.svg" alt="เปิดเว็บ YouTube" width="93" height="20"></button>
   <button class="btn-sm" id="scr2Btn" onclick="toggleScreen2()" title="เปิดจอ 2 ไว้ก่อนได้ แม้ยังไม่เริ่มเพลง">🖥 ใช้จอ 2</button>
-  <button class="btn-sm" onclick="openData()" title="บันทึก สำรอง และซิงก์ playlist" aria-label="บันทึก สำรอง และซิงก์ playlist">💾</button>
-  <button class="btn-sm" onclick="document.getElementById('loadFile').click()" title="เปิดไฟล์ playlist หรือไฟล์สำรอง (เพิ่มเป็นชุดใหม่)">📂</button>
+  <button class="btn-sm" onclick="openData()" title="บันทึก สำรอง และซิงก์รายการเพลง" aria-label="บันทึก สำรอง และซิงก์รายการเพลง">💾</button>
+  <button class="btn-sm" onclick="document.getElementById('loadFile').click()" title="เปิดไฟล์รายการเพลงหรือไฟล์สำรอง (เพิ่มเป็นชุดใหม่)">📂</button>
   <input id="loadFile" type="file" accept=".json" style="display:none" onchange="handleLoad(event)">
   </div>
 </div>
@@ -455,7 +459,7 @@ input[type=range].vslider::-webkit-slider-thumb{-webkit-appearance:none;width:12
 <div class="howto">
   <strong>วิธีใช้:</strong>
   <span>① พิมพ์ชื่อเพลง → กด <kbd class="kb">🔍 ค้นหา</kbd></span><span class="sep">·</span>
-  <span>② กด <kbd class="kb">+ เพิ่ม</kbd> เข้า playlist หรือ <kbd class="kb">🎤</kbd> เข้าคิวร้อง</span><span class="sep">·</span>
+  <span>② กด <kbd class="kb">+ เพิ่ม</kbd> เข้ารายการเพลงหรือ <kbd class="kb">🎤</kbd> เข้าคิวร้อง</span><span class="sep">·</span>
   <span>③ คลิกรายการเพื่อเล่น</span><span class="sep">·</span>
   <span>④ กด <kbd class="kb">🖥 ใช้จอ 2</kbd> เพื่อเปิดจอร้อง</span>
   <span class="sep">·</span>
@@ -511,12 +515,12 @@ input[type=range].vslider::-webkit-slider-thumb{-webkit-appearance:none;width:12
   </div>
 
   <!-- PLAYLIST (ฝั่งขวา) -->
-  <div class="pgrip" id="pgrip" role="separator" aria-orientation="vertical" aria-label="ปรับความกว้างแผง Playlist และคิวร้อง" tabindex="0" title="ลากเพื่อปรับความกว้าง · ดับเบิลคลิกเพื่อคืนค่าเดิม"></div>
+  <div class="pgrip" id="pgrip" role="separator" aria-orientation="vertical" aria-label="ปรับความกว้างแผงรายการเพลงและคิวร้อง" tabindex="0" title="ลากเพื่อปรับความกว้าง · ดับเบิลคลิกเพื่อคืนค่าเดิม"></div>
   <div class="panel-pl" id="panelPl">
     <div class="tabs" role="tablist">
-      <button class="tab" role="tab" id="tabPl" aria-controls="panePl" aria-selected="true"  onclick="showTab('pl')">📋 Playlist</button>
-      <button class="tab" role="tab" id="tabQ"  aria-controls="paneQ"  aria-selected="false" onclick="showTab('q')">🎤 คิวร้อง (0)</button>
-      <button class="tab" role="tab" id="tabC"  aria-controls="paneC"  aria-selected="false" onclick="showTab('c')" title="playlist กลาง ทุกคนใช้ร่วมกัน" hidden>🎶 กลาง</button>
+      <button class="tab" role="tab" id="tabPl" aria-controls="panePl" aria-selected="true"  onclick="showTab('pl')"><span class="ti">📋 </span>รายการเพลง</button>
+      <button class="tab" role="tab" id="tabQ"  aria-controls="paneQ"  aria-selected="false" onclick="showTab('q')"><span class="ti">🎤 </span>คิวร้อง (0)</button>
+      <button class="tab" role="tab" id="tabC"  aria-controls="paneC"  aria-selected="false" onclick="showTab('c')" title="เพลงทั้งหมด ทุกคนใช้ร่วมกัน" hidden><span class="ti">🎶 </span>เพลงทั้งหมด</button>
     </div>
     <div class="pane" id="paneQ" role="tabpanel" aria-labelledby="tabQ" hidden>
       <div class="q-head">
@@ -553,38 +557,38 @@ input[type=range].vslider::-webkit-slider-thumb{-webkit-appearance:none;width:12
     </div>
     <div class="pane" id="paneC" role="tabpanel" aria-labelledby="tabC" hidden>
       <div class="c-head">
-        <div id="cenNameBox"><select class="pl-select" id="cenSelect" onchange="this.blur();cenOpen(this.value)" aria-label="เลือกชุดเพลงกลาง" title="เลือกชุดเพลงกลาง"></select></div>
+        <div id="cenNameBox"><select class="pl-select" id="cenSelect" onchange="this.blur();cenOpen(this.value)" aria-label="เลือกชุดเพลง" title="เลือกชุดเพลง"></select></div>
         <div class="pl-acts">
           <button class="btn-sm" onclick="cenName(true)">＋ ชุดใหม่</button>
-          <button class="btn-sm" id="cenRen" onclick="cenName(false)" title="เปลี่ยนชื่อชุดกลาง" aria-label="เปลี่ยนชื่อชุดกลาง">✏️</button>
-          <button class="btn-sm" id="cenCopy" onclick="cenCopy()" title="คัดลอกทั้งชุดมาเป็น playlist ของฉัน" aria-label="คัดลอกทั้งชุดมาเป็น playlist ของฉัน">📥</button>
+          <button class="btn-sm" id="cenRen" onclick="cenName(false)" title="เปลี่ยนชื่อชุดเพลง" aria-label="เปลี่ยนชื่อชุดเพลง">✏️</button>
+          <button class="btn-sm" id="cenCopy" onclick="cenCopy()" title="คัดลอกทั้งชุดมาเป็นรายการเพลงของฉัน" aria-label="คัดลอกทั้งชุดมาเป็นรายการเพลงของฉัน">📥</button>
           <button class="btn-sm" id="cenDel" onclick="cenDropList()"></button>
         </div>
-        <input id="cenQ" type="search" autocomplete="off" placeholder="หาในชุดนี้" aria-label="หาในชุดกลางนี้" oninput="renderCen()">
+        <input id="cenQ" type="search" autocomplete="off" placeholder="หาในชุดนี้" aria-label="หาในชุดเพลงนี้" oninput="renderCen()">
         <button class="btn-sm" id="cenAll" onclick="cenAddAll()"></button>
         <button class="c-key" id="cenForget" onclick="cenLock()" hidden>เอารหัสออกจากเครื่องนี้</button>
       </div>
       <div class="c-save" id="cenBar" hidden>
         <p id="cenWait" role="status"></p>
-        <div><button class="btn" id="cenSaveBtn" onclick="cenSave()">💾 บันทึก playlist กลาง</button><button class="btn-sm" onclick="cenReset()">ยกเลิก</button></div>
+        <div><button class="btn" id="cenSaveBtn" onclick="cenSave()">💾 บันทึกเพลงทั้งหมด</button><button class="btn-sm" onclick="cenReset()">ยกเลิก</button></div>
       </div>
       <div class="pl-list" id="cenList"></div>
     </div>
     <div class="pane" id="panePl" role="tabpanel" aria-labelledby="tabPl">
     <div class="pl-head">
       <div class="pl-top">
-        <label class="pl-lbl" for="plSelect">PLAYLIST</label>
+        <label class="pl-lbl" for="plSelect">รายการเพลง</label>
         <div class="pl-cnt" id="plCnt">0 วิดีโอ</div>
       </div>
       <div id="plNameBox">
-        <select class="pl-select" id="plSelect" onchange="this.blur();openList(this.value)" title="เลือก playlist"></select>
+        <select class="pl-select" id="plSelect" onchange="this.blur();openList(this.value)" title="เลือกรายการเพลง"></select>
       </div>
       <div class="pl-acts">
         <button class="btn-sm" onclick="newList()">＋ สร้างใหม่</button>
-        <button class="btn-sm" onclick="editPlName()" title="เปลี่ยนชื่อ playlist" aria-label="เปลี่ยนชื่อ playlist">✏️</button>
+        <button class="btn-sm" onclick="editPlName()" title="เปลี่ยนชื่อรายการเพลง" aria-label="เปลี่ยนชื่อรายการเพลง">✏️</button>
         <button class="btn-sm" onclick="shufflePl()" title="สุ่มลำดับ" aria-label="สุ่มลำดับ">🔀</button>
-        <button class="btn-sm" onclick="clearPl()" title="ล้างเพลงใน playlist นี้" aria-label="ล้างเพลงใน playlist นี้">🧹</button>
-        <button class="btn-sm" onclick="deleteList()" title="ลบ playlist นี้" aria-label="ลบ playlist นี้">🗑</button>
+        <button class="btn-sm" onclick="clearPl()" title="ล้างเพลงในรายการเพลงนี้" aria-label="ล้างเพลงในรายการเพลงนี้">🧹</button>
+        <button class="btn-sm" onclick="deleteList()" title="ลบรายการเพลงนี้" aria-label="ลบรายการเพลงนี้">🗑</button>
       </div>
     </div>
     <div class="pl-list" id="plList">
@@ -739,7 +743,7 @@ input[type=range].vslider::-webkit-slider-thumb{-webkit-appearance:none;width:12
 
 <dialog class="dlg" id="autoDlg">
   <h3>เล่นเพลงต่อเนื่อง</h3>
-  <p>สุ่มเพลงให้ฟังเรื่อยๆ ใช้เพลงใน playlist ที่มีก่อน แล้วค่อยหาเพิ่มจาก YouTube ไม่รวมคลิปคาราโอเกะ มีคนเข้าคิวร้องเมื่อไหร่ คิวได้เล่นก่อน</p>
+  <p>สุ่มเพลงให้ฟังเรื่อยๆ ใช้เพลงในรายการเพลงที่มีก่อน แล้วค่อยหาเพิ่มจาก YouTube ไม่รวมคลิปคาราโอเกะ มีคนเข้าคิวร้องเมื่อไหร่ คิวได้เล่นก่อน</p>
   <form onsubmit="event.preventDefault();autoGo()">
     <label for="autoInp">ระบุนักร้องหรือแนวเพลง</label>
     <div class="auto-own"><input id="autoInp" maxlength="60" autocomplete="off" placeholder="เช่น คาราบาว หรือ เพลงแจ๊ส"><button class="btn">▶ เล่น</button></div>
@@ -799,16 +803,16 @@ input[type=range].vslider::-webkit-slider-thumb{-webkit-appearance:none;width:12
   <div class="log-list" id="logList"></div>
   <div class="dlg-acts">
     <span id="logActs" style="display:contents"><button type="button" class="btn-sm" id="logClear" onclick="clearLog()">ลบประวัติ</button>
-    <button type="button" class="btn-sm" onclick="logToList()">เก็บเป็น playlist</button></span>
+    <button type="button" class="btn-sm" onclick="logToList()">เก็บเป็นรายการเพลง</button></span>
     <button type="button" class="btn" onclick="document.getElementById('logDlg').close()">ปิด</button>
   </div>
 </dialog>
 
 <dialog class="dlg" id="cenPwDlg">
   <form onsubmit="event.preventDefault();cenPwOk()">
-    <h3>บันทึก playlist กลาง</h3>
+    <h3>บันทึกเพลงทั้งหมด</h3>
     <p id="cenPwSum"></p>
-    <label for="cenPw">รหัสแก้ไข playlist กลาง</label>
+    <label for="cenPw">รหัสแก้ไขเพลงทั้งหมด</label>
     <input id="cenPw" type="password" autocomplete="off" aria-describedby="cenPwErr">
     <p class="sync-err" id="cenPwErr" role="alert" style="margin:6px 0 0"></p>
     <label class="cen-rem"><input type="checkbox" id="cenRem"> จำรหัสในเครื่องนี้</label>
@@ -820,16 +824,16 @@ input[type=range].vslider::-webkit-slider-thumb{-webkit-appearance:none;width:12
 </dialog>
 
 <dialog class="dlg" id="dataDlg">
-  <h3>บันทึกและซิงก์ playlist</h3>
+  <h3>บันทึกและซิงก์รายการเพลง</h3>
   <div class="dlg-col">
-    <button type="button" class="btn-sm" onclick="savePl()">💾 บันทึกเฉพาะ playlist ที่เปิดอยู่</button>
-    <button type="button" class="btn-sm" id="saveAllBtn" onclick="saveAll()">🗂 สำรองทุก playlist ในไฟล์เดียว</button>
+    <button type="button" class="btn-sm" onclick="savePl()">💾 บันทึกเฉพาะรายการเพลงที่เปิดอยู่</button>
+    <button type="button" class="btn-sm" id="saveAllBtn" onclick="saveAll()">🗂 สำรองทุกรายการเพลงในไฟล์เดียว</button>
     <button type="button" class="btn-sm" onclick="document.getElementById('dataDlg').close();document.getElementById('loadFile').click()">📂 เปิดไฟล์ที่บันทึกไว้</button>
   </div>
   <h4>ซิงก์ข้ามเครื่อง</h4>
   <p id="syncNo">ซิงก์ใช้ได้เฉพาะบนเว็บจริง ไม่ใช่ตอนเปิดในเครื่อง</p>
   <div id="syncOff">
-    <p>playlist ทุกชุดจะตรงกันทุกเครื่องที่ใส่รหัสเดียวกัน</p>
+    <p>รายการเพลงทุกชุดจะตรงกันทุกเครื่องที่ใส่รหัสเดียวกัน</p>
     <button type="button" class="btn" id="syncNew" onclick="startSync()">สร้างรหัสซิงก์</button>
     <label for="syncInp" style="margin-top:14px">มีรหัสจากอีกเครื่องแล้ว</label>
     <div class="sync-row"><input id="syncInp" autocomplete="off" autocapitalize="off" spellcheck="false" onkeydown="if(event.key==='Enter')joinSync()"><button type="button" class="btn" id="syncJoin" onclick="joinSync()">เชื่อม</button></div>
@@ -837,7 +841,7 @@ input[type=range].vslider::-webkit-slider-thumb{-webkit-appearance:none;width:12
   <div id="syncOn">
     <div class="sync-code" id="syncCode"></div>
     <p id="syncSt" role="status"></p>
-    <p>ใครมีรหัสนี้จะเห็นและแก้ playlist ของคุณได้ เก็บไว้เหมือนรหัสผ่าน</p>
+    <p>ใครมีรหัสนี้จะเห็นและแก้รายการเพลงของคุณได้ เก็บไว้เหมือนรหัสผ่าน</p>
     <div class="sync-row"><button type="button" class="btn-sm" onclick="copySync()">คัดลอกลิงก์</button><button type="button" class="btn-sm" onclick="stopSync()">เลิกซิงก์เครื่องนี้</button></div>
   </div>
   <div class="dlg-acts"><button type="button" class="btn" onclick="document.getElementById('dataDlg').close()">ปิด</button></div>
@@ -849,7 +853,7 @@ input[type=range].vslider::-webkit-slider-thumb{-webkit-appearance:none;width:12
 <script src="qrcode.js"></script>
 <script src="fx.js?v=5"></script>
 <script src="seg.js?v=2"></script>
-<script src="extras.js?v=33"></script>
+<script src="extras.js?v=34"></script>
 <script>
 // ═══════════════════════════════════════════
 // STATE
@@ -999,8 +1003,8 @@ function renderMode() {
   btn.classList.toggle('on', isKaraoke);
   btn.setAttribute('aria-pressed', isKaraoke);
   document.getElementById('urlInput').placeholder = isKaraoke
-    ? 'ค้นคาราโอเกะจาก playlist และ YouTube หรือวาง URL'
-    : 'ค้นเพลงจาก playlist และ YouTube หรือวาง URL';
+    ? 'ค้นคาราโอเกะจากรายการเพลงและ YouTube หรือวาง URL'
+    : 'ค้นจากรายการเพลงและ YouTube หรือวาง URL';
 }
 // โหมดคาราโอเกะ → เติมคำค้นภาษาไทย (ถ้ายังไม่ได้พิมพ์ไว้เอง)
 function searchText(q) {
@@ -1158,7 +1162,7 @@ function findInLists(raw) {
 function renderFound() {
   var box = document.getElementById('plFound'), hits = findInLists(findText), cen = findCentral(findText);
   box.hidden = !hits.length && !cen.length; box.innerHTML = '';
-  if (hits.length) box.innerHTML = '<h4>ใน playlist ของคุณ (' + hits.length.toLocaleString() + ')</h4>';
+  if (hits.length) box.innerHTML = '<h4>ในรายการเพลงของคุณ (' + hits.length.toLocaleString() + ')</h4>';
   hits.slice(0,100).forEach(function(h) {
     var d = document.createElement('div'); d.className = 'pf-row';
     d.innerHTML = '<img src="' + h.item.thumb + '" alt="" loading="lazy"><div><div class="q-singer" title="' + esc(h.item.title) + '">' + esc(h.item.title) + '</div><div class="q-song">📋 ' + esc(h.names.join(', ')) + '</div></div>'
@@ -1173,7 +1177,7 @@ function renderFound() {
     if (canSync()) d.appendChild(cenBtn(h.item));
     box.appendChild(d);
   });
-  if (cen.length) box.insertAdjacentHTML('beforeend', '<h4>ใน playlist กลาง (' + cen.length.toLocaleString() + ')</h4>');
+  if (cen.length) box.insertAdjacentHTML('beforeend', '<h4>ในเพลงทั้งหมด (' + cen.length.toLocaleString() + ')</h4>');
   cen.slice(0,100).forEach(function(item) { box.appendChild(cenRow(item)); });
   return hits.length + cen.length;
 }
@@ -1251,7 +1255,7 @@ function addQueueCard(item) {
     '<div class="vcard-thumb">' +
       '<img src="' + item.thumb + '" alt="" loading="lazy" onerror="this.onerror=null;this.src=\'https://i.ytimg.com/vi/' + vidOf(item.id) + '/hqdefault.jpg\'">' +
       '<div class="vcard-overlay"><div class="vcard-play">▶</div></div>' +
-      '<button class="vcard-addbtn' + (inPl?' done':'') + '" id="addbtn_' + item.id + '" onclick="addCardBtn(event,\'' + item.id + '\')" title="เพิ่มเข้า playlist" aria-label="เพิ่มเข้า playlist: ' + esc(item.title) + '">' + (inPl?'✓':'+') + '</button>' +
+      '<button class="vcard-addbtn' + (inPl?' done':'') + '" id="addbtn_' + item.id + '" onclick="addCardBtn(event,\'' + item.id + '\')" title="เพิ่มเข้ารายการเพลง" aria-label="เพิ่มเข้ารายการเพลง: ' + esc(item.title) + '">' + (inPl?'✓':'+') + '</button>' +
       '<button class="vcard-off" onclick="cardOff(event,\'' + item.id + '\')" title="นำออก" aria-label="นำออก: ' + esc(item.title) + '">✕</button>' +
     '</div>' +
     '<div class="vcard-body">' +
@@ -1282,7 +1286,7 @@ function addCardBtn(e, id) {
 function addToPl(item, notify) {
   if (notify === undefined) notify = true;
   if (playlist.some(function(p){ return p.id===item.id; })) {
-    if (notify) toast('วิดีโอนี้อยู่ใน Playlist แล้ว');
+    if (notify) toast('วิดีโอนี้อยู่ในรายการเพลงแล้ว');
     return false; // already in playlist
   }
   playlist.push(item);
@@ -1409,7 +1413,7 @@ function editPlName(){
   if (box.querySelector('input')) return;
   var inp=document.createElement('input');
   inp.className='pl-name-inp'; inp.maxLength=40; inp.value=plName;
-  inp.setAttribute('aria-label','ชื่อ playlist');
+  inp.setAttribute('aria-label','ชื่อรายการเพลง');
   sel.style.display='none'; box.appendChild(inp); inp.focus(); inp.select();
   var id=activeId, cancelled=false;
   inp.onblur=function(){
@@ -1434,13 +1438,13 @@ function loadLists(){
   var out=[];
   try{
     out=(JSON.parse(localStorage.getItem('yp5_lists'))||[]).filter(function(l){ return l&&l.id; }).map(function(l){
-      return { id:String(l.id), name:String(l.name||'Playlist'), items:cleanItems(l.items), u:Number(l.u)||0 };
+      return { id:String(l.id), name:String(l.name||'รายการเพลง'), items:cleanItems(l.items), u:Number(l.u)||0 };
     });
   }catch(_){}
   if (!out.length) {   // ใช้ครั้งแรก → ย้าย playlist เดิม (รุ่นชุดเดียว) เข้ามา
     var old=[];
     try{ old=JSON.parse(localStorage.getItem('yp5_pl')||'[]'); }catch(_){}
-    out=[{ id:newId(), name:localStorage.getItem('yp5_name')||'Playlist', items:cleanItems(old) }];
+    out=[{ id:newId(), name:localStorage.getItem('yp5_name')||'รายการเพลง', items:cleanItems(old) }];
   }
   return out;
 }
@@ -1486,12 +1490,12 @@ function addList(name, items){
   var l={ id:newId(), name:uniqueName(name), items:items };
   lists.push(l); openList(l.id);
 }
-function newList(){ addList('Playlist ใหม่', []); editPlName(); }
+function newList(){ addList('รายการเพลงใหม่', []); editPlName(); }
 function deleteList(){
-  if (!confirm('ลบ playlist "'+plName+'" ('+playlist.length.toLocaleString()+' วิดีโอ)?')) return;
+  if (!confirm('ลบรายการเพลง "'+plName+'" ('+playlist.length.toLocaleString()+' วิดีโอ)?')) return;
   var i=lists.findIndex(function(l){ return l.id===activeId; }), name=plName;
   lists.splice(i,1);
-  if (!lists.length) lists.push({ id:newId(), name:'Playlist', items:[] });
+  if (!lists.length) lists.push({ id:newId(), name:'รายการเพลง', items:[] });
   openList(lists[Math.min(i,lists.length-1)].id);
   toast('ลบ "'+name+'" แล้ว');
 }
@@ -1595,7 +1599,7 @@ function renderQueue(){
     : 'ยังไม่มีคนร้อง';
   var list=document.getElementById('qList');
   list.innerHTML = queue.length ? '' :
-    '<div class="pl-empty"><span style="font-size:36px">🎤</span><span>ไปที่แท็บ Playlist แล้วกด 🎤 ที่เพลง<br>เพื่อใส่ชื่อคนร้องเข้าคิว</span>'+(songLog.length?'<button class="btn-sm" onclick="openLog(\'fav\')">👤 เลือกจากเพลงประจำ</button>':'')+'</div>';
+    '<div class="pl-empty"><span style="font-size:36px">🎤</span><span>ไปที่แท็บรายการเพลงแล้วกด 🎤 ที่เพลง<br>เพื่อใส่ชื่อคนร้องเข้าคิว</span>'+(songLog.length?'<button class="btn-sm" onclick="openLog(\'fav\')">👤 เลือกจากเพลงประจำ</button>':'')+'</div>';
   queue.forEach(function(e,i){
     var div=document.createElement('div');
     div.className='pl-item q-item';
@@ -1711,7 +1715,7 @@ function savePl(){
   var blob=new Blob([JSON.stringify({name:plName,items:playlist},null,2)],{type:'application/json'});
   var a=document.createElement('a'); a.href=URL.createObjectURL(blob);
   a.download=(plName.replace(/[^a-z0-9ก-๙]/gi,'_'))+'.json'; a.click();
-  toast('บันทึก Playlist แล้ว 💾','ok');
+  toast('บันทึกรายการเพลงแล้ว 💾','ok');
 }
 function handleLoad(e){
   var f=e.target.files[0]; if(!f) return;
@@ -1723,7 +1727,7 @@ function handleLoad(e){
       if(d.items&&Array.isArray(d.items)){
         var items=cleanItems(d.items);
         if(d.items.length&&!items.length) throw new Error('no valid items');
-        addList(String(d.name||'Playlist').slice(0,40), items);   // เพิ่มเป็นชุดใหม่ ไม่ทับชุดที่เปิดอยู่
+        addList(String(d.name||'รายการเพลง').slice(0,40), items);   // เพิ่มเป็นชุดใหม่ ไม่ทับชุดที่เปิดอยู่
         toast('โหลด "'+plName+'" สำเร็จ ✓','ok');
       }
     }catch(e_){ toast('ไฟล์ไม่ถูกต้อง','err'); }
@@ -2458,7 +2462,7 @@ function reqRoom(renew) {
   return c;
 }
 function renderTabQ() {
-  document.getElementById('tabQ').textContent = '🎤 คิวร้อง (' + queue.length + ')' + (reqs.length ? ' 🔔' + reqs.length : '');
+  document.getElementById('tabQ').innerHTML = '<span class="ti">🎤 </span>คิวร้อง (' + queue.length + ')' + (reqs.length ? ' 🔔' + reqs.length : '');
 }
 function openReqDlg() {
   reqOn = true;

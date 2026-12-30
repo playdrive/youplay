@@ -113,8 +113,8 @@ function renderLog() {
     d.innerHTML = '<div><div class="q-singer">' + esc(h.singer) + ' <small>' + esc(when) + '</small></div><div class="q-song" title="' + esc(h.item.title) + '">' + esc(h.item.title) + '</div></div>'
       + '<button class="btn-sm">🎤 ร้องอีก</button><button class="btn-sm">+ เพิ่ม</button>';
     var b = d.querySelectorAll('button'), item = cleanItems([h.item])[0];
-    b[0].title = 'เข้าคิวให้ ' + h.singer + ' อีกครั้ง'; b[1].title = 'เพิ่มเข้า playlist "' + plName + '"';
-    b[0].setAttribute('aria-label', 'ร้องอีกครั้ง: ' + h.item.title); b[1].setAttribute('aria-label', 'เพิ่มเข้า playlist: ' + h.item.title);
+    b[0].title = 'เข้าคิวให้ ' + h.singer + ' อีกครั้ง'; b[1].title = 'เพิ่มเข้ารายการเพลง "' + plName + '"';
+    b[0].setAttribute('aria-label', 'ร้องอีกครั้ง: ' + h.item.title); b[1].setAttribute('aria-label', 'เพิ่มเข้ารายการเพลง: ' + h.item.title);
     b[0].onclick = function(){ logSing(h.singer, item); };
     b[1].onclick = function(){ if (addToPl(item)) addQueueCard(item); };
     box.appendChild(d);
@@ -167,7 +167,7 @@ function setFill(id) {
   if (autoG) return;                               // เล่นเพลงต่อเนื่องเปิดอยู่ → ใช้ค่านี้หลังปิด
   fillBag = [];
   if (!id) { if (filling) doStop(); return; }
-  if (!fillList()) { toast('playlist นี้ยังไม่มีเพลง เพิ่มเพลงก่อนแล้วจะเล่นคั่นให้', 'err'); return; }
+  if (!fillList()) { toast('รายการเพลงนี้ยังไม่มีเพลง เพิ่มเพลงก่อนแล้วจะเล่นคั่นให้', 'err'); return; }
   if (filling || (!queue.length && !gap && (!nowItem || finished))) startFill();
   else toast('จะเล่นคั่นให้เองเมื่อไม่มีเพลงเล่นและไม่มีคิว', 'ok');
 }
@@ -393,7 +393,7 @@ async function startAuto(id) {
     });
     if (own) autoItems = autoMatch(autoItems, own);
     if (!autoItems.length) { autoOff(); setSt('err', 'หาเพลงมาเล่นต่อเนื่องไม่ได้'); toast('ค้นเพลงจาก YouTube ไม่ได้ในตอนนี้ ลองใหม่อีกครั้งภายหลัง', 'err'); return; }
-    toast('ค้น YouTube ไม่ได้ในตอนนี้ สุ่มจาก playlist ที่มีให้แทน', 'err');
+    toast('ค้น YouTube ไม่ได้ในตอนนี้ สุ่มจากรายการเพลงที่มีให้แทน', 'err');
   }
   if (nowEntry || queue.length || gap || fx) toast('จะสุ่มเพลงให้เองเมื่อร้องครบทุกคิว', 'ok');
   else startFill();
@@ -602,7 +602,7 @@ function slpShow() {
   b.textContent = t ? '⏰ ' + t : '⏰'; b.classList.toggle('on', !!t);
   b.title = t ? 'ตั้งเวลาปิดเพลงไว้: ' + t : 'ตั้งเวลาปิดเพลง'; b.setAttribute('aria-label', b.title);
   el('slpOff').hidden = !t;
-  el('slpNow').textContent = !t ? 'ครบเวลาแล้วเพลงจะหยุดเอง คิวร้องและ playlist ยังอยู่ครบ'
+  el('slpNow').textContent = !t ? 'ครบเวลาแล้วเพลงจะหยุดเอง คิวร้องและรายการเพลงยังอยู่ครบ'
     : slp.fade ? 'กำลังเบาเสียงและหยุดเพลง' : slp.wait ? 'จะหยุดเมื่อจบเพลงที่กำลังเล่น'
     : 'จะครบเวลา ' + new Date(slp.end).toLocaleTimeString('th-TH', {hour:'2-digit', minute:'2-digit'}) + ' น. (อีก ' + t + ')';
 }
@@ -746,7 +746,7 @@ function renderListSelects() {
   [['fillSel', fillId, 'ไม่เล่น'], ['shareSel', shareId, 'ไม่แสดง']].forEach(function(c) {
     function opts(a, pre) { return a.map(function(l){ return '<option value="' + pre + esc(l.id) + '">' + esc(l.name) + ' (' + l.items.length.toLocaleString() + ')</option>'; }).join(''); }
     var s = el(c[0]), own = opts(lists, ''), h = '<option value="">' + c[2] + '</option>' + (c[0] === 'fillSel' && cenL.length
-      ? '<optgroup label="Playlist ของฉัน">' + own + '</optgroup><optgroup label="🎶 Playlist กลาง">' + opts(cenL, 'c:') + '</optgroup>' : own);
+      ? '<optgroup label="รายการเพลงของฉัน">' + own + '</optgroup><optgroup label="🎶 เพลงทั้งหมด">' + opts(cenL, 'c:') + '</optgroup>' : own);
     if (s.dataset.h !== h) { s.innerHTML = h; s.dataset.h = h; }
     s.value = c[1]; if (s.selectedIndex < 0) s.value = '';
   });
@@ -812,9 +812,9 @@ function impBuild(one) {      // one = เฉพาะคลิปที่ว�
   var sel = el('impTo'); sel.innerHTML = '';
   function opt(v, t, into) { var p = document.createElement('option'); p.value = v; p.textContent = t; into.appendChild(p); }
   function grp(t) { var g = document.createElement('optgroup'); g.label = t; sel.appendChild(g); return g; }
-  var g = grp('playlist ของฉัน'); opt('new', '+ สร้างใหม่: ' + uniqueName(imp.title), g);
+  var g = grp('รายการเพลงของฉัน'); opt('new', '+ สร้างใหม่: ' + uniqueName(imp.title), g);
   lists.forEach(function(l){ opt('l:' + l.id, l.name + ' (' + l.items.length.toLocaleString() + ')', g); });
-  if (cenReady) { g = grp('playlist กลาง (ต้องกดบันทึกด้วยรหัส)'); opt('cnew', '+ สร้างชุดกลางใหม่: ' + cenFree(imp.title), g); cenAll().filter(function(l){ return !l.drop; }).forEach(function(l){ opt('c:' + l.id, '🎶 ' + l.name + ' (' + (l.items.length + l.add.length).toLocaleString() + ')', g); }); }
+  if (cenReady) { g = grp('เพลงทั้งหมด (ต้องกดบันทึกด้วยรหัส)'); opt('cnew', '+ สร้างชุดใหม่ในเพลงทั้งหมด: ' + cenFree(imp.title), g); cenAll().filter(function(l){ return !l.drop; }).forEach(function(l){ opt('c:' + l.id, '🎶 ' + l.name + ' (' + (l.items.length + l.add.length).toLocaleString() + ')', g); }); }
   if (one) sel.value = 'l:' + activeId;              // คลิปเดียว → เข้า playlist ที่เปิดอยู่ เหมือนวางลิงก์ปกติ
   el('impWhole').hidden = !one || !split;
   impDraw(); el('impBody').hidden = el('impOk').hidden = false; el('impList').scrollTop = 0; el('impQ').focus();
@@ -885,7 +885,7 @@ function impSave() {
   if (v[0] === 'c') {
     var l = v === 'cnew' ? cenMake(imp.title) : cenAll().find(function(c){ return c.id === v.slice(2); });
     var d = cenEd(l.id); d.add = d.add.concat(r.items); cenOpen(l.id); cenDraft(); showTab('c');
-    toast('ใส่ในชุดกลาง "' + l.name + '" แล้ว ' + n + ' เพลง' + skip + ' กดบันทึกเพื่อให้ทุกคนเห็น', 'ok'); return;
+    toast('ใส่ในเพลงทั้งหมด ชุด "' + l.name + '" แล้ว ' + n + ' เพลง' + skip + ' กดบันทึกเพื่อให้ทุกคนเห็น', 'ok'); return;
   }
   if (v === 'new') addList(imp.title, r.items);
   else {
@@ -904,7 +904,7 @@ function openCut() {
   cut = { id:nowItem.id, vid:vidOf(nowItem.id), title:nowItem.title, s:g.s, e:g.e || Math.round(g.s + len), open:!g.e, moved:false };
   el('cutSong').textContent = nowItem.title;
   var own = lists.some(function(l){ return l.items.some(function(p){ return p.id === cut.id; }); });
-  el('cutNote').textContent = own ? 'บันทึกแล้วใช้กับเพลงนี้ใน playlist ของคุณและคิวร้อง ส่วน playlist กลางไม่เปลี่ยน' : 'เพลงนี้ไม่ได้อยู่ใน playlist ของคุณ เวลาที่ปรับจะใช้เฉพาะครั้งนี้ ถ้าอยากเก็บไว้ กด 🤍 ก่อนแล้วค่อยปรับ';
+  el('cutNote').textContent = own ? 'บันทึกแล้วใช้กับเพลงนี้ในรายการเพลงของคุณและคิวร้อง ส่วนในแท็บเพลงทั้งหมดไม่เปลี่ยน' : 'เพลงนี้ไม่ได้อยู่ในรายการเพลงของคุณ เวลาที่ปรับจะใช้เฉพาะครั้งนี้ ถ้าอยากเก็บไว้ กด 🤍 ก่อนแล้วค่อยปรับ';
   cutShow(); el('cutDlg').onclose = function(){ if (cut.moved && !cut.done && nowItem && nowItem.id === cut.id && !gap && !fx) playNow(0); };      // ลองฟังแล้วไม่บันทึก → กลับไปใช้เวลาเดิม
   el('cutDlg').showModal();
 }
@@ -945,7 +945,7 @@ function clearCards() { queueItems = []; document.querySelectorAll('#queueArea .
 function leftCards() { var at = new Set(playlist.map(function(p){ return p.id; })); return queueItems.filter(function(p){ return !at.has(p.id); }); }
 function renderCardBar() {
   var n = leftCards().length; el('cardBar').hidden = !n;
-  el('cardBar').firstChild.textContent = n.toLocaleString() + ' เพลงในหน้านี้ไม่ได้อยู่ใน playlist';
+  el('cardBar').firstChild.textContent = n.toLocaleString() + ' เพลงในหน้านี้ไม่ได้อยู่ในรายการเพลง';
 }
 function clearLeft() {
   var left = leftCards(), list = activeId; if (!left.length) return;
@@ -965,7 +965,7 @@ function cardOff(e, id) {
   card.remove(); queueItems = queueItems.filter(function(p){ return p.id !== id; });
   if (at >= 0) removeItem(at, true); else renderHome();
   if (!e.detail && near && near.querySelector) { var b = near.querySelector('.vcard-off'); if (b) b.focus(); }   // ใช้คีย์บอร์ด → ไปการ์ดถัดไป
-  toast((at >= 0 ? 'นำออกจาก playlist แล้ว: ' : 'นำออกแล้ว: ') + item.title.substring(0,24), 'ok', function() {
+  toast((at >= 0 ? 'นำออกจากรายการเพลงแล้ว: ' : 'นำออกแล้ว: ') + item.title.substring(0,24), 'ok', function() {
     var l = lists.find(function(x){ return x.id === list; });
     if (!l) return;                                  // playlist นั้นถูกลบไปแล้ว
     if (list !== activeId) {                         // เปลี่ยนไปดูชุดอื่นแล้ว → คืนเข้าชุดเดิม
@@ -1012,7 +1012,7 @@ function renderHome(again) {
   src.forEach(function(l) {
     var b = document.createElement('button'); b.className = 'btn-sm';
     b.innerHTML = (l.cen ? '🎶 ' : '📋 ') + esc(l.name) + ' <small>' + l.items.length.toLocaleString() + ' เพลง</small>';
-    b.title = l.cen ? 'ดูทั้งชุดในแท็บ 🎶 กลาง' : 'เปิด playlist นี้';
+    b.title = l.cen ? 'ดูทั้งชุดในแท็บ 🎶 เพลงทั้งหมด' : 'เปิดรายการเพลงนี้';
     b.onclick = function(){ if (l.cen) { cenOpen(l.id); showTab('c'); } else { openList(l.id); showTab('pl'); } };
     box.querySelector('.home-lists').appendChild(b);
   });
@@ -1022,7 +1022,7 @@ function renderHome(again) {
       + '<div class="racts"><button class="btn-sm" style="flex:1">🎤 เข้าคิว</button><button class="btn-sm">+ เพิ่ม</button></div>';
     var b = d.querySelectorAll('button');
     b[0].setAttribute('aria-label', 'เข้าคิวร้อง: ' + p.title); b[0].onclick = function(){ askSinger({ item:p }); };
-    b[1].title = 'เพิ่มเข้า "' + plName + '"'; b[1].setAttribute('aria-label', 'เพิ่มเข้า playlist: ' + p.title);
+    b[1].title = 'เพิ่มเข้า "' + plName + '"'; b[1].setAttribute('aria-label', 'เพิ่มเข้ารายการเพลง: ' + p.title);
     b[1].onclick = function(){ if (addToPl(p)) { addQueueCard(p); syncPopOut(); } };
     box.querySelector('.home-grid').appendChild(d);
   });
@@ -1038,14 +1038,14 @@ function saveAll() {
   var d = new Date(), day = d.getFullYear() + '-' + ('0'+(d.getMonth()+1)).slice(-2) + '-' + ('0'+d.getDate()).slice(-2);
   download('YouPlay-สำรอง-' + day + '.json', { youplay:'backup', v:1, at:Date.now(),
     lists:lists.map(function(l){ return { name:l.name, items:l.items }; }), singers:singerNames(), log:songLog });
-  toast('สำรอง ' + lists.length + ' playlist แล้ว', 'ok');
+  toast('สำรองรายการเพลง ' + lists.length + ' ชุดแล้ว', 'ok');
 }
 function sameItems(a, b) { return a.length === b.length && a.every(function(p,i){ return p.id === b[i].id; }); }
 function restoreAll(d) {
   var added = [], skipped = 0;
   (Array.isArray(d.lists) ? d.lists : []).slice(0,300).forEach(function(l) {
     if (!l) return;
-    var name = String(l.name||'Playlist').slice(0,40), items = cleanItems(l.items);
+    var name = String(l.name||'รายการเพลง').slice(0,40), items = cleanItems(l.items);
     if (lists.some(function(x){ return x.name === name && sameItems(x.items, items); })) { skipped++; return; }
     var n = { id:newId(), name:uniqueName(name), items:items }; lists.push(n); added.push(n);
   });
@@ -1055,7 +1055,7 @@ function restoreAll(d) {
   var have = {}; songLog.forEach(function(h){ have[h.at + h.item.id] = 1; });
   songLog = cleanLog(songLog.concat(cleanLog(d.log).filter(function(h){ return !have[h.at + h.item.id]; })).sort(function(a,b){ return a.at-b.at; })); saveLog();
   if (added.length) openList(added[0].id);
-  toast(added.length ? 'เพิ่ม ' + added.length + ' playlist แล้ว' + (skipped ? ' (มีอยู่แล้ว ' + skipped + ')' : '') : 'ทุก playlist ในไฟล์นี้มีอยู่แล้ว', 'ok');
+  toast(added.length ? 'เพิ่มรายการเพลง ' + added.length + ' ชุดแล้ว' + (skipped ? ' (มีอยู่แล้ว ' + skipped + ')' : '') : 'ทุกรายการเพลงในไฟล์นี้มีอยู่แล้ว', 'ok');
 }
 
 // ── ซิงก์ playlist ข้ามเครื่อง ──
@@ -1086,7 +1086,7 @@ function mergeLists(data) {      // คืน true ถ้าเครื่อ�
   var theirs = {}, mine = {}, out = [], ahead = false, g = {}, old = Date.now() - 180*86400000;
   [data.gone||{}, gone].forEach(function(s, k) { Object.keys(s).forEach(function(id){ var t = Number(s[id]); if (t > old) { if (k && !(t <= g[id])) ahead = true; g[id] = Math.max(g[id]||0, t); } }); });
   (Array.isArray(data.lists) ? data.lists : []).forEach(function(l) {
-    if (l && typeof l.id === 'string' && l.id) theirs[l.id] = { id:l.id.slice(0,40), name:String(l.name||'Playlist').slice(0,60), items:cleanItems(l.items), u:Number(l.u)||1 };
+    if (l && typeof l.id === 'string' && l.id) theirs[l.id] = { id:l.id.slice(0,40), name:String(l.name||'รายการเพลง').slice(0,60), items:cleanItems(l.items), u:Number(l.u)||1 };
   });
   lists.forEach(function(l) {
     mine[l.id] = 1; var t = theirs[l.id], u = l.u||1;
@@ -1094,7 +1094,7 @@ function mergeLists(data) {      // คืน true ถ้าเครื่อ�
     if (!(g[l.id] >= (l.u||1))) out.push(l);
   });
   Object.keys(theirs).forEach(function(id){ if (!mine[id]) { if (g[id] >= theirs[id].u) ahead = true; else out.push(theirs[id]); } });
-  if (!out.length) { out.push({ id:newId(), name:'Playlist', items:[], u:1 }); }
+  if (!out.length) { out.push({ id:newId(), name:'รายการเพลง', items:[], u:1 }); }
   gone = g; lsSet('yp5_gone', gone);
   var before = activeList(), sig = before && listSig(before);
   lists = out; resetSigs();
@@ -1120,7 +1120,7 @@ async function syncNow() {
   try {
     var d = await syncPost(s.dirty ? { code:s.code, rev:s.rev, data:packLists() } : { code:s.code, rev:s.rev });
     if (syncS === s) {
-      syncErr = d.status === 404 ? 'ไม่พบรหัสนี้แล้ว เลิกซิงก์แล้วสร้างรหัสใหม่' : d.status === 413 ? 'playlist รวมกันใหญ่เกินกว่าจะซิงก์ได้ ลบชุดที่ไม่ใช้ออก' : '';
+      syncErr = d.status === 404 ? 'ไม่พบรหัสนี้แล้ว เลิกซิงก์แล้วสร้างรหัสใหม่' : d.status === 413 ? 'รายการเพลงรวมกันใหญ่เกินกว่าจะซิงก์ได้ ลบชุดที่ไม่ใช้ออก' : '';
       if (!syncErr) {
         s.rev = d.rev; syncAt = Date.now();
         if (d.data) { s.dirty = mergeLists(d.data); syncAgain = syncAgain || s.dirty; }
@@ -1159,18 +1159,18 @@ async function joinSync() {
     if (d.status === 404) toast('ไม่พบรหัสนี้ ตรวจว่าพิมพ์ครบทุกตัว', 'err');
     else {
       // playlist ว่างที่แอปสร้างให้ตอนเปิดครั้งแรก ไม่ต้องส่งไปรวม
-      if (d.data.lists.length) lists = lists.filter(function(l){ return l.items.length || l.name !== 'Playlist'; });
+      if (d.data.lists.length) lists = lists.filter(function(l){ return l.items.length || l.name !== 'Playlist' && l.name !== 'รายการเพลง'; });
       lists.forEach(function(l){ l.u = l.u || Date.now(); });
       syncS = { code:code, rev:d.rev, dirty:false }; syncErr = ''; syncAt = Date.now();
       syncS.dirty = mergeLists(d.data); lsSet('yp5_sync', syncS);
       syncSoon(syncS.dirty ? 100 : 30000);
-      toast('เชื่อมแล้ว มี ' + lists.length + ' playlist', 'ok');
+      toast('เชื่อมแล้ว มีรายการเพลง ' + lists.length + ' ชุด', 'ok');
     }
   } catch(_) { toast('เชื่อมไม่สำเร็จ ตรวจอินเทอร์เน็ตแล้วลองใหม่', 'err'); }
   b.disabled = false; renderSync();
 }
 function stopSync() {
-  if (!confirm('เลิกซิงก์บนเครื่องนี้? playlist ในเครื่องนี้ยังอยู่ครบ และเครื่องอื่นยังซิงก์กันต่อได้')) return;
+  if (!confirm('เลิกซิงก์บนเครื่องนี้? รายการเพลงในเครื่องนี้ยังอยู่ครบ และเครื่องอื่นยังซิงก์กันต่อได้')) return;
   syncS = null; lsSet('yp5_sync', null); clearTimeout(syncTimer); renderSync();
 }
 function copySync() {
@@ -1191,7 +1191,7 @@ function renderSync() {
 // เพิ่ม/ลบได้อิสระ เก็บเป็นรายการรอบันทึกในเครื่องก่อน แล้วถามรหัสตอนกดบันทึก
 // มีได้หลายชุด · cenL = ชุดที่บันทึกแล้ว · cenDr = สิ่งที่แก้แต่ยังไม่บันทึก แยกตามชุด {name, made, drop, add:[เพลง], del:[id]}
 var cenKey = lsGet('yp5_cenkey', '') || '', cenAt = 0, cenBusy = false, CEN_STEP = 5000, cenV = 0, cenL = [], cenDr = {}, cenSel = lsGet('yp5_censel', '') || '';
-var CEN_ERR = { key:'รหัสไม่ถูกต้อง ลองใส่อีกครั้ง', nokey:'ยังไม่ได้ตั้งรหัส playlist กลางใน Cloudflare', busy:'ใส่รหัสผิดหลายครั้ง รอ 1 นาทีแล้วลองใหม่', full:'playlist กลางเก็บได้รวม 100,000 เพลง ลบเพลงที่ไม่ใช้ก่อน', lists:'มีชุดกลางได้ไม่เกิน 50 ชุด ลบชุดที่ไม่ใช้ก่อน', big:'เพลงที่รอบันทึกมากเกินไป เอาออกบางส่วนแล้วบันทึกทีละรอบ' };
+var CEN_ERR = { key:'รหัสไม่ถูกต้อง ลองใส่อีกครั้ง', nokey:'ยังไม่ได้ตั้งรหัสเพลงทั้งหมดใน Cloudflare', busy:'ใส่รหัสผิดหลายครั้ง รอ 1 นาทีแล้วลองใหม่', full:'เพลงทั้งหมดเก็บได้รวม 100,000 เพลง ลบเพลงที่ไม่ใช้ก่อน', lists:'มีชุดเพลงได้ไม่เกิน 50 ชุด ลบชุดที่ไม่ใช้ก่อน', big:'เพลงที่รอบันทึกมากเกินไป เอาออกบางส่วนแล้วบันทึกทีละรอบ' };
 function cenBase(id) { return cenL.find(function(l){ return l.id === id; }); }
 function cenEd(id) { return cenDr[id] || (cenDr[id] = { add:[], del:[] }); }
 // ทุกชุดตามที่จะเป็นหลังบันทึก
@@ -1223,7 +1223,7 @@ function cenCount() {      // จำนวนสิ่งที่ยังไ�
 function cenDraft() {
   Object.keys(cenDr).forEach(function(id) {
     var d = cenDr[id], b = cenBase(id);
-    if (!b) { if (d.drop || (!d.made && !d.add.length)) delete cenDr[id]; else { d.made = true; d.del = []; d.name = d.name || 'เพลงกลาง'; } return; }
+    if (!b) { if (d.drop || (!d.made && !d.add.length)) delete cenDr[id]; else { d.made = true; d.del = []; d.name = d.name || 'ชุดใหม่'; } return; }
     d.made = false;
     if (d.add.length || d.del.length) {
       if (d.add.some(function(p){ return cenHas(b.items, p.id); })) d.add = d.add.filter(function(p){ return !cenHas(b.items, p.id); });
@@ -1261,11 +1261,11 @@ async function cenKeep() {      // เก็บรายการรอบัน
     keepAgain = false;
     var s = {}; Object.keys(cenDr).forEach(function(id){ s[id] = Object.assign({}, cenDr[id], { add:cenSlim(cenDr[id].add) }); });
     try { await kvPut({ draft:{ lists:s } }); localStorage.removeItem('yp5_cendraft'); keepBad = false; }
-    catch(_) { if (!lsSet('yp5_cendraft', { lists:s }) && !keepBad) { keepBad = true; toast('เครื่องนี้เก็บรายการรอบันทึกไม่ได้ กดบันทึก playlist กลางก่อนปิดหน้านี้', 'err'); } }
+    catch(_) { if (!lsSet('yp5_cendraft', { lists:s }) && !keepBad) { keepBad = true; toast('เครื่องนี้เก็บรายการรอบันทึกไม่ได้ กดบันทึกเพลงทั้งหมดก่อนปิดหน้านี้', 'err'); } }
   } while (keepAgain);
   keepBusy = false;
 }
-function cenClean(a) { return (Array.isArray(a) ? a : []).filter(function(l){ return l && /^[a-z0-9]{1,24}$/.test(l.id); }).map(function(l){ return { id:l.id, name:String(l.name || 'เพลงกลาง'), items:cleanItems(l.items) }; }); }
+function cenClean(a) { return (Array.isArray(a) ? a : []).filter(function(l){ return l && /^[a-z0-9]{1,24}$/.test(l.id); }).map(function(l){ return { id:l.id, name:String(l.name || 'ชุดใหม่'), items:cleanItems(l.items) }; }); }
 var cenReady = false, cenC = new Map();      // cenC = เลขส่วน → { ver, items }
 async function cenInit() {
   var c = lsGet('yp5_cen', null), d = lsGet('yp5_cendraft', null), k = [];      // มีใน localStorage = จากรุ่นก่อน หรือเครื่องที่ใช้ IndexedDB ไม่ได้
@@ -1279,7 +1279,7 @@ async function cenInit() {
   } catch(_) {}
   if (!k[0] && c) { cenV = -1; cenL = cenClean(c.lists); }      // ใช้ของเดิมไปก่อนจนกว่าจะโหลดแบบใหม่
   d = d || k[1] || {}; var s = d.lists || {};
-  if (Array.isArray(d.add) && d.add.length) s = { main:{ name:'เพลงกลาง', made:true, add:d.add } };      // รายการรอบันทึกจากรุ่นที่มีชุดเดียว
+  if (Array.isArray(d.add) && d.add.length) s = { main:{ name:'ชุดใหม่', made:true, add:d.add } };      // รายการรอบันทึกจากรุ่นที่มีชุดเดียว
   Object.keys(s).forEach(function(id) {
     var x = s[id]; if (!x || !/^[a-z0-9]{1,24}$/.test(id)) return;
     cenDr[id] = { add:cleanItems(x.add), del:Array.isArray(x.del) ? x.del : [], made:!!x.made, drop:!!x.drop };
@@ -1353,7 +1353,7 @@ function cenRow(h) {
     + '<button class="btn-sm">' + (has ? '✓ เพิ่มแล้ว' : '+ เพิ่ม') + '</button><button class="btn-sm">🎤 เข้าคิว</button>';
   var b = d.querySelectorAll('button');
   b[0].disabled = has;
-  b[0].setAttribute('aria-label', 'เพิ่มเข้า playlist: ' + item.title); b[1].setAttribute('aria-label', 'เข้าคิวร้อง: ' + item.title);
+  b[0].setAttribute('aria-label', 'เพิ่มเข้ารายการเพลง: ' + item.title); b[1].setAttribute('aria-label', 'เข้าคิวร้อง: ' + item.title);
   b[0].onclick = function(){ if (addToPl(item)) addQueueCard(item); };
   b[1].onclick = function(){ askSinger({ item:item }); };
   return d;
@@ -1364,20 +1364,20 @@ function cenBtn(item) {
   b.onclick = function(e) {
     e.stopPropagation(); if (!cenReady) return;
     var l = cenCur();
-    if (l && l.drop) { toast('ชุดกลาง "' + l.name + '" กำลังจะถูกลบ เลือกชุดอื่นในแท็บ 🎶 กลางก่อน', 'err'); return; }
-    if (!l) l = cenMake('เพลงกลาง');
-    if (cenHas(l.items, item.id)) { toast('เพลงนี้อยู่ในชุดกลาง "' + l.name + '" แล้ว'); return; }
+    if (l && l.drop) { toast('ชุด "' + l.name + '" กำลังจะถูกลบ เลือกชุดอื่นในแท็บ 🎶 เพลงทั้งหมดก่อน', 'err'); return; }
+    if (!l) l = cenMake('ชุดใหม่');
+    if (cenHas(l.items, item.id)) { toast('เพลงนี้อยู่ในเพลงทั้งหมด ชุด "' + l.name + '" แล้ว'); return; }
     var d = cenEd(l.id);
     if (cenHas(d.add, item.id)) d.add = d.add.filter(function(p){ return p.id !== item.id; });
-    else { d.add.push(cleanItems([item])[0]); toast('รอบันทึกในชุดกลาง "' + l.name + '" กดบันทึกได้ที่แท็บ 🎶 กลาง', 'ok'); }
+    else { d.add.push(cleanItems([item])[0]); toast('รอบันทึกในเพลงทั้งหมด ชุด "' + l.name + '" กดบันทึกได้ที่แท็บ 🎶 เพลงทั้งหมด', 'ok'); }
     cenDraft();
   };
   cenBtnState(b, cenCur()); return b;
 }
 function cenBtnState(b, l) {
-  var id = b.dataset.cen, inn = !!l && cenHas(l.items, id), w = !!l && !inn && cenHas(l.add, id), n = l ? ' "' + l.name + '"' : '';
+  var id = b.dataset.cen, inn = !!l && cenHas(l.items, id), w = !!l && !inn && cenHas(l.add, id), n = l ? ' ชุด "' + l.name + '"' : '';
   b.classList.toggle('in', inn); b.classList.toggle('wait', w); b.setAttribute('aria-pressed', w);
-  b.title = inn ? 'อยู่ในชุดกลาง' + n + ' แล้ว' : w ? 'รอบันทึก — กดเพื่อเอาออก' : 'เพิ่มเข้าชุดกลาง' + n;
+  b.title = inn ? 'อยู่ในเพลงทั้งหมด' + n + ' แล้ว' : w ? 'รอบันทึก — กดเพื่อเอาออก' : 'เพิ่มเข้าเพลงทั้งหมด' + n;
   b.setAttribute('aria-label', b.title + ': ' + b.dataset.t);
 }
 function cenOpen(id) { cenSel = id; lsSet('yp5_censel', id); el('cenQ').value = ''; renderCen(); el('cenList').scrollTop = 0; }
@@ -1395,8 +1395,8 @@ function cenName(isNew) {
   var box = el('cenNameBox'), sel = el('cenSelect'), l = cenCur(), off = false;
   if (box.querySelector('input') || (!isNew && !l)) return;
   var inp = document.createElement('input');
-  inp.className = 'pl-name-inp'; inp.maxLength = 40; inp.value = isNew ? '' : l.name; inp.placeholder = 'ชื่อชุดกลาง เช่น ลูกทุ่ง';
-  inp.setAttribute('aria-label', isNew ? 'ชื่อชุดกลางใหม่' : 'ชื่อชุดกลาง');
+  inp.className = 'pl-name-inp'; inp.maxLength = 40; inp.value = isNew ? '' : l.name; inp.placeholder = 'ชื่อชุดเพลง เช่น ลูกทุ่ง';
+  inp.setAttribute('aria-label', isNew ? 'ชื่อชุดเพลงใหม่' : 'ชื่อชุดเพลง');
   sel.style.display = 'none'; box.appendChild(inp); inp.focus(); inp.select();
   inp.onblur = function() {
     var name = inp.value.trim(); inp.remove(); sel.style.display = '';
@@ -1414,13 +1414,13 @@ function cenDropList() {      // ชุดที่บันทึกแล้�
 function cenCopy() {
   var l = cenCur(), a = l ? l.items.concat(l.add) : [];
   if (!a.length) { toast('ชุดนี้ยังไม่มีเพลง'); return; }
-  addList(l.name, cleanItems(a)); showTab('pl'); toast('คัดลอกมาเป็น playlist "' + plName + '" ' + a.length.toLocaleString() + ' เพลงแล้ว', 'ok');
+  addList(l.name, cleanItems(a)); showTab('pl'); toast('คัดลอกมาเป็นรายการเพลง "' + plName + '" ' + a.length.toLocaleString() + ' เพลงแล้ว', 'ok');
 }
 function cenAddAll() {
-  if (!playlist.length) { toast('playlist นี้ยังไม่มีเพลง'); return; }
+  if (!playlist.length) { toast('รายการเพลงนี้ยังไม่มีเพลง'); return; }
   var l = cenCur() || cenMake(plName);
   var at = new Set(l.items.concat(l.add).map(function(p){ return p.id; })), add = playlist.filter(function(p){ return !at.has(p.id); });
-  if (!add.length) { toast('ทุกเพลงใน "' + plName + '" อยู่ในชุดกลางนี้แล้ว'); return; }
+  if (!add.length) { toast('ทุกเพลงใน "' + plName + '" อยู่ในชุดเพลงนี้แล้ว'); return; }
   var d = cenEd(l.id); d.add = d.add.concat(cleanItems(add)); cenDraft();
 }
 function cenReset() { cenDr = {}; cenDraft(); }
@@ -1428,19 +1428,19 @@ function renderCen() {
   var l = cenCur(), c = cenCount();
   document.querySelectorAll('.cenb').forEach(function(b){ cenBtnState(b, l); });
   el('tabC').hidden = !cenReady;
-  el('tabC').textContent = '🎶 กลาง' + (c.n ? ' •' + c.n : '');
+  el('tabC').innerHTML = '<span class="ti">🎶 </span>เพลงทั้งหมด' + (c.n ? ' •' + c.n : '');
   if (el('paneC').hidden) return;
-  el('cenSelect').innerHTML = cenAll().map(function(x){ return '<option value="' + esc(x.id) + '">' + esc(x.name) + ' (' + (x.items.length + x.add.length - x.del.length).toLocaleString() + ')' + (x.drop ? ' — จะลบ' : cenBase(x.id) ? '' : ' — ใหม่') + '</option>'; }).join('') || '<option value="">ยังไม่มีชุดกลาง</option>';
+  el('cenSelect').innerHTML = cenAll().map(function(x){ return '<option value="' + esc(x.id) + '">' + esc(x.name) + ' (' + (x.items.length + x.add.length - x.del.length).toLocaleString() + ')' + (x.drop ? ' — จะลบ' : cenBase(x.id) ? '' : ' — ใหม่') + '</option>'; }).join('') || '<option value="">ยังไม่มีชุดเพลง</option>';
   if (l) el('cenSelect').value = l.id;
   el('cenRen').disabled = !l || l.drop; el('cenCopy').disabled = el('cenDel').disabled = !l;
-  el('cenDel').textContent = l && l.drop ? '↩' : '🗑'; el('cenDel').title = l && l.drop ? 'ไม่ลบชุดนี้แล้ว' : 'ลบชุดกลางนี้'; el('cenDel').setAttribute('aria-label', el('cenDel').title);
+  el('cenDel').textContent = l && l.drop ? '↩' : '🗑'; el('cenDel').title = l && l.drop ? 'ไม่ลบชุดนี้แล้ว' : 'ลบชุดเพลงนี้'; el('cenDel').setAttribute('aria-label', el('cenDel').title);
   el('cenBar').hidden = !c.n;
   el('cenWait').textContent = 'ยังไม่บันทึก: ' + [['ชุดใหม่ ', c.made, ' ชุด'], ['เพิ่ม ', c.add.toLocaleString(), ' เพลง', c.add], ['ลบ ', c.del.toLocaleString(), ' เพลง', c.del], ['เปลี่ยนชื่อ ', c.name, ' ชุด'], ['ลบ ', c.drop, ' ชุด']].filter(function(x){ return x.length > 3 ? x[3] : x[1]; }).map(function(x){ return x.slice(0,3).join(''); }).join(' · ');
   el('cenAll').textContent = '+ เพิ่มทั้งชุด "' + plName + '" (' + playlist.length.toLocaleString() + ')'; el('cenAll').disabled = !!l && l.drop;
   el('cenForget').hidden = !cenKey;
   var box = el('cenList'), top = box.scrollTop, all = l ? l.add.concat(l.items) : [], q = el('cenQ').value.trim(), hit = q ? all.filter(cenMatch(q)) : all;
   box.innerHTML = hit.length ? '' : '<div class="pl-empty"><span style="font-size:36px">🎶</span><span>'
-    + (all.length ? 'ไม่พบเพลงนี้ในชุดนี้' : 'เพลงกลางทุกคนเห็นร่วมกัน<br>ไปที่แท็บ Playlist แล้วกด 🎶 ที่เพลง<br>หรือกดเพิ่มทั้งชุดด้านบน') + '</span></div>';
+    + (all.length ? 'ไม่พบเพลงนี้ในชุดนี้' : 'เพลงในแท็บนี้ทุกคนเห็นร่วมกัน<br>ไปที่แท็บรายการเพลงแล้วกด 🎶 ที่เพลง<br>หรือกดเพิ่มทั้งชุดด้านบน') + '</span></div>';
   hit.slice(0,200).forEach(function(p) {
     var wait = cenHas(l.add, p.id), del = l.drop || l.del.indexOf(p.id) >= 0, has = playlist.some(function(x){ return x.id === p.id; }), d = document.createElement('div');
     d.className = 'pl-item c-item' + (del ? ' del' : '');
@@ -1449,8 +1449,8 @@ function renderCen() {
     var two = d.querySelector('.pl-two');
     function btn(t, label, fn, into) { var b = document.createElement('button'); b.className = 'micbtn'; b.textContent = t; b.title = label; b.setAttribute('aria-label', label + ': ' + p.title); b.onclick = fn; into.appendChild(b); return b; }
     btn('🎤', 'เพิ่มเข้าคิวร้อง', function(){ askSinger({ item:p }); }, two);
-    if (!has) btn('+', 'เพิ่มเข้า playlist ของฉัน', function(){ if (addToPl(p)) addQueueCard(p); }, two).style.color = 'var(--txt)';
-    if (!l.drop) btn(del ? '↩' : '✕', wait ? 'เอาออกจากรายการรอบันทึก' : del ? 'ไม่ลบแล้ว' : 'ลบออกจากชุดกลาง', function() {
+    if (!has) btn('+', 'เพิ่มเข้ารายการเพลงของฉัน', function(){ if (addToPl(p)) addQueueCard(p); }, two).style.color = 'var(--txt)';
+    if (!l.drop) btn(del ? '↩' : '✕', wait ? 'เอาออกจากรายการรอบันทึก' : del ? 'ไม่ลบแล้ว' : 'ลบออกจากชุดเพลงนี้', function() {
       var e = cenEd(l.id);
       if (wait) e.add = e.add.filter(function(x){ return x.id !== p.id; });
       else if (del) e.del = e.del.filter(function(x){ return x !== p.id; });
@@ -1500,7 +1500,7 @@ async function cenCommit(key) {
   if (any) try { await cenPull(); } catch(_) { cenAt = 0; }      // โหลดไม่ได้ → รายการรอบันทึกค้างไว้ บันทึกซ้ำได้ไม่เกิดเพลงซ้ำ
   cenBusy = false; renderCen(); el('cenPwBtn').disabled = el('cenSaveBtn').disabled = false;
   if (r && r.ok) {
-    toast('บันทึก playlist กลางแล้ว' + (added ? ' เพิ่ม ' + added.toLocaleString() + ' เพลง' : '') + (removed ? ' ลบ ' + removed.toLocaleString() + ' เพลง' : ''), 'ok');
+    toast('บันทึกเพลงทั้งหมดแล้ว' + (added ? ' เพิ่ม ' + added.toLocaleString() + ' เพลง' : '') + (removed ? ' ลบ ' + removed.toLocaleString() + ' เพลง' : ''), 'ok');
     return true;
   }
   if (d.error === 'key' && cenKey) { cenLock(); cenSave(); }      // รหัสที่จำไว้ถูกเปลี่ยนแล้ว → ถามใหม่
