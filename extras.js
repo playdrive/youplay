@@ -7,11 +7,13 @@ function lsGet(k, def) { try { var v = JSON.parse(localStorage.getItem(k)); retu
 function lsSet(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch(_) { return false; } }
 
 // ── ประวัติเพลงที่ร้องแล้ว ──
+var LOG_MAX = 2000, LOG_SHOW = 300;            // เก็บนานพอให้เห็นเพลงประจำ · รายการล่าสุดแสดงแค่ส่วนท้าย
+var logView = 'new', favKey = '';              // 'new' = ล่าสุด · 'fav' = เพลงประจำของ favKey
 var songLog = cleanLog(lsGet('yp5_log', []));   // [{at, singer, item}] เก่า → ใหม่
 function cleanLog(a) {
   return (Array.isArray(a) ? a : []).filter(function(h){ return h && h.item && /^[A-Za-z0-9_-]{11}$/.test(h.item.id) && h.at > 0; }).map(function(h){
     return { at:Number(h.at), singer:String(h.singer||'').slice(0,40), item:{ id:h.item.id, title:String(h.item.title||''), ch:String(h.item.ch||'') } };
-  }).slice(-500);
+  }).slice(-LOG_MAX);
 }
 function saveLog() { lsSet('yp5_log', songLog); }
 function logDrop(e) {      // เพลงเล่นไม่ได้ หรือกำลังจะเริ่มใหม่หลังรีเฟรช → ไม่นับซ้ำ
@@ -22,17 +24,60 @@ function logDrop(e) {      // เพลงเล่นไม่ได้ หร�
 function logAdd(e) {
   if (e.again) { logDrop(e); e.again = false; }
   songLog.push({ at:Date.now(), singer:e.singer, item:{ id:e.item.id, title:e.item.title, ch:e.item.ch } });
-  songLog = songLog.slice(-500); saveLog();
+  songLog = songLog.slice(-LOG_MAX); saveLog();
 }
-function openLog() { renderLog(); el('logDlg').showModal(); }
+function openLog(view) { logView = view || 'new'; renderLog(); el('logDlg').showModal(); }
+function logTab(v) { logView = v; renderLog(); el('logList').scrollTop = 0; }
+// คนที่เคยร้อง เรียงตามจำนวนเพลง: [{key, name, n, songs:[{item, n, at}]}] · เพลงเรียงตามจำนวนครั้ง แล้วตามวันล่าสุด
+function favPeople() {
+  var by = {};
+  songLog.forEach(function(h) {
+    var k = singerKey(h.singer), p = by[k] = by[k] || { key:k, n:0, at:{} }, s = p.at[h.item.id] = p.at[h.item.id] || { n:0 };
+    p.name = h.singer; p.n++; s.item = h.item; s.n++; s.at = h.at;
+  });
+  return Object.keys(by).map(function(k) {
+    var p = by[k]; p.songs = Object.keys(p.at).map(function(id){ return p.at[id]; }).sort(function(a,b){ return b.n - a.n || b.at - a.at; });
+    return p;
+  }).sort(function(a,b){ return b.n - a.n || a.name.localeCompare(b.name, 'th'); });
+}
+function favCur(ps) { return ps.find(function(p){ return p.key === favKey; }) || ps[0]; }
+function logDay(at) { return new Date(at).toLocaleDateString('th-TH', { day:'numeric', month:'short', year:new Date(at).getFullYear() === new Date().getFullYear() ? undefined : '2-digit' }); }
+function logSing(singer, item) {
+  var dup = queueDup(item.id);
+  if (dup && !confirm(dup + '\nเพิ่มซ้ำเข้าคิวให้ ' + singer + ' หรือไม่?')) return;
+  el('logDlg').close(); addToQueue({ qid:newId(), singer:singer, item:item });
+}
+function renderFav() {
+  var ps = favPeople(), cur = favCur(ps), who = el('favWho'), box = el('logList');
+  who.innerHTML = '';
+  if (!cur) return;
+  ps.forEach(function(p) {
+    var b = document.createElement('button'); b.type = 'button'; b.className = 'btn-sm' + (p === cur ? ' on' : '');
+    b.textContent = p.name + ' (' + p.songs.length + ')'; b.setAttribute('aria-pressed', p === cur);
+    b.onclick = function(){ favKey = p.key; logTab('fav'); var o = who.querySelector('.on'); if (o) o.focus(); };
+    who.appendChild(b);
+  });
+  cur.songs.forEach(function(s) {
+    var item = cleanItems([s.item])[0], d = document.createElement('div'); d.className = 'log-row';
+    d.innerHTML = '<div><div class="q-singer" title="' + esc(item.title) + '">' + esc(item.title) + '</div><div class="q-song">ร้อง ' + s.n + ' ครั้ง · ล่าสุด ' + esc(logDay(s.at)) + '</div></div><button class="btn-sm">🎤 เข้าคิว</button>';
+    var b = d.querySelector('button'); b.title = 'เข้าคิวให้ ' + cur.name; b.setAttribute('aria-label', 'เข้าคิวให้ ' + cur.name + ': ' + item.title);
+    b.onclick = function(){ logSing(cur.name, item); };
+    box.appendChild(d);
+  });
+}
 function renderLog() {
   var people = {}, box = el('logList');
   songLog.forEach(function(h){ people[singerKey(h.singer)] = 1; });
   el('logSum').textContent = songLog.length ? 'ร้องไปแล้ว ' + songLog.length + ' เพลง · ' + Object.keys(people).length + ' คน' : 'ยังไม่มีเพลงที่ร้อง เพลงจากคิวร้องจะมาอยู่ที่นี่เอง';
   el('logActs').hidden = !songLog.length;
   box.innerHTML = '';
+  var fav = logView === 'fav';
+  el('logTabs').hidden = !songLog.length; el('favWho').hidden = !fav || !songLog.length; el('logClear').hidden = fav;
+  el('logTabNew').setAttribute('aria-pressed', !fav); el('logTabFav').setAttribute('aria-pressed', fav);
+  el('logTabNew').classList.toggle('on', !fav); el('logTabFav').classList.toggle('on', fav);
+  if (fav) { renderFav(); return; }
   var today = new Date().toDateString();
-  songLog.slice().reverse().forEach(function(h) {
+  songLog.slice(-LOG_SHOW).reverse().forEach(function(h) {
     var t = new Date(h.at), d = document.createElement('div'); d.className = 'log-row';
     var when = (t.toDateString() === today ? '' : t.toLocaleDateString('th-TH',{day:'numeric',month:'short'}) + ' ') + t.toLocaleTimeString('th-TH',{hour:'2-digit',minute:'2-digit'});
     d.innerHTML = '<div><div class="q-singer">' + esc(h.singer) + ' <small>' + esc(when) + '</small></div><div class="q-song" title="' + esc(h.item.title) + '">' + esc(h.item.title) + '</div></div>'
@@ -40,18 +85,15 @@ function renderLog() {
     var b = d.querySelectorAll('button'), item = cleanItems([h.item])[0];
     b[0].title = 'เข้าคิวให้ ' + h.singer + ' อีกครั้ง'; b[1].title = 'เพิ่มเข้า playlist "' + plName + '"';
     b[0].setAttribute('aria-label', 'ร้องอีกครั้ง: ' + h.item.title); b[1].setAttribute('aria-label', 'เพิ่มเข้า playlist: ' + h.item.title);
-    b[0].onclick = function(){
-      var dup = queueDup(item.id);
-      if (dup && !confirm(dup + '\nเพิ่มซ้ำเข้าคิวให้ ' + h.singer + ' หรือไม่?')) return;
-      el('logDlg').close(); addToQueue({ qid:newId(), singer:h.singer, item:item }); renderLog(); };
+    b[0].onclick = function(){ logSing(h.singer, item); };
     b[1].onclick = function(){ if (addToPl(item)) addQueueCard(item); };
     box.appendChild(d);
   });
 }
 function logToList() {
-  var seen = {}, items = cleanItems(songLog.map(function(h){ return h.item; })).filter(function(p){ return !seen[p.id] && (seen[p.id] = 1); });
+  var fav = logView === 'fav' && favCur(favPeople()), seen = {}, items = cleanItems((fav ? fav.songs : songLog).map(function(h){ return h.item; })).filter(function(p){ return !seen[p.id] && (seen[p.id] = 1); });
   el('logDlg').close();
-  addList('เพลงที่ร้อง ' + new Date().toLocaleDateString('th-TH',{day:'numeric',month:'short'}), items);
+  addList(fav ? 'เพลงของ ' + fav.name : 'เพลงที่ร้อง ' + new Date().toLocaleDateString('th-TH',{day:'numeric',month:'short'}), items);
   showTab('pl'); toast('สร้าง "' + plName + '" ' + items.length + ' เพลงแล้ว', 'ok');
 }
 function clearLog() {

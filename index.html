@@ -120,6 +120,8 @@ body{font-family:'Sarabun',sans-serif;background:var(--bg);color:var(--txt);heig
 .q-set .btn-sm:not(select){width:100%;}
 .q-acts .btn-sm{padding-inline:10px;}
 .q-acts .btn-sm[aria-pressed=true]{border-color:var(--y);}
+.log-tabs{display:flex;gap:8px;margin-top:12px;} .log-tabs .btn-sm{flex:1;color:var(--txt);} .log-tabs .on,.fav-who .on{border-color:var(--p);background:var(--s3);}
+.fav-who{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px;max-height:132px;overflow-y:auto;} .fav-who .btn-sm{color:var(--txt);max-width:100%;overflow:hidden;text-overflow:ellipsis;}
 .log-list{max-height:50vh;overflow-y:auto;margin-top:8px;}
 .log-row{display:flex;align-items:center;gap:6px;padding:8px 0;border-bottom:1px solid var(--bdr);}
 .log-row>div{flex:1;min-width:0;} .log-row small{font-size:13px;font-weight:400;color:var(--txt2);} .log-row .btn-sm{flex-shrink:0;padding:7px 9px;}
@@ -499,7 +501,7 @@ input[type=range].vslider::-webkit-slider-thumb{-webkit-appearance:none;width:12
         <div class="q-acts">
           <button class="btn" id="qNextBtn" onclick="singNext()">▶ เรียกคิวถัดไป</button>
           <button class="btn-sm" id="annBtn" onclick="openAnn()" title="ข้อความวิ่งบนจอ 2" aria-label="ข้อความวิ่งบนจอ 2">📢</button>
-          <button class="btn-sm" onclick="openLog()" title="ประวัติเพลงที่ร้องแล้ว" aria-label="ประวัติเพลงที่ร้องแล้ว">🎵</button>
+          <button class="btn-sm" onclick="openLog()" title="เพลงที่ร้องแล้ว และเพลงประจำของแต่ละคน" aria-label="เพลงที่ร้องแล้ว และเพลงประจำของแต่ละคน">🎵</button>
           <button class="btn-sm" onclick="clearQueue()" title="ล้างคิวทั้งหมด" aria-label="ล้างคิวทั้งหมด">🧹</button>
         </div>
         <details class="q-set" id="qSet"><summary>⚙ ตั้งค่าคิวและเพลงคั่น</summary>
@@ -696,9 +698,11 @@ input[type=range].vslider::-webkit-slider-thumb{-webkit-appearance:none;width:12
 <dialog class="dlg" id="logDlg">
   <h3>เพลงที่ร้องแล้ว</h3>
   <p id="logSum" style="margin:0"></p>
+  <div class="log-tabs" id="logTabs"><button type="button" class="btn-sm" id="logTabNew" onclick="logTab('new')">🕒 ล่าสุด</button><button type="button" class="btn-sm" id="logTabFav" onclick="logTab('fav')">👤 เพลงประจำของแต่ละคน</button></div>
+  <div class="fav-who" id="favWho" role="group" aria-label="เลือกคนร้อง"></div>
   <div class="log-list" id="logList"></div>
   <div class="dlg-acts">
-    <span id="logActs" style="display:contents"><button type="button" class="btn-sm" onclick="clearLog()">ลบประวัติ</button>
+    <span id="logActs" style="display:contents"><button type="button" class="btn-sm" id="logClear" onclick="clearLog()">ลบประวัติ</button>
     <button type="button" class="btn-sm" onclick="logToList()">เก็บเป็น playlist</button></span>
     <button type="button" class="btn" onclick="document.getElementById('logDlg').close()">ปิด</button>
   </div>
@@ -748,7 +752,7 @@ input[type=range].vslider::-webkit-slider-thumb{-webkit-appearance:none;width:12
 <script src="config.js"></script>
 <script src="qrcode.js"></script>
 <script src="fx.js?v=5"></script>
-<script src="extras.js?v=19"></script>
+<script src="extras.js?v=20"></script>
 <script>
 // ═══════════════════════════════════════════
 // STATE
@@ -1467,7 +1471,7 @@ function renderQueue(){
     : 'ยังไม่มีคนร้อง';
   var list=document.getElementById('qList');
   list.innerHTML = queue.length ? '' :
-    '<div class="pl-empty"><span style="font-size:36px">🎤</span><span>ไปที่แท็บ Playlist แล้วกด 🎤 ที่เพลง<br>เพื่อใส่ชื่อคนร้องเข้าคิว</span></div>';
+    '<div class="pl-empty"><span style="font-size:36px">🎤</span><span>ไปที่แท็บ Playlist แล้วกด 🎤 ที่เพลง<br>เพื่อใส่ชื่อคนร้องเข้าคิว</span>'+(songLog.length?'<button class="btn-sm" onclick="openLog(\'fav\')">👤 เลือกจากเพลงประจำ</button>':'')+'</div>';
   queue.forEach(function(e,i){
     var div=document.createElement('div');
     div.className='pl-item q-item';
