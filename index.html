@@ -149,6 +149,7 @@ body{font-family:'Sarabun',sans-serif;background:var(--bg);color:var(--txt);heig
 .q-dup{color:var(--y);font-size:15px;line-height:1.5;} .dlg p.q-dup{color:var(--y);}
 .auto-own{display:flex;gap:8px;} .auto-own input{flex:1;min-width:0;} .auto-rec{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px;} .auto-rec .btn-sm{color:var(--txt);max-width:100%;overflow:hidden;text-overflow:ellipsis;} .auto-rec .btn-sm.on{border-color:var(--p);}
 .auto-list{margin-top:10px;display:grid;grid-template-columns:1fr 1fr;gap:10px;} .auto-list .btn-sm{color:var(--txt);font-size:17px;min-height:52px;} .auto-list .btn-sm.on{border-color:var(--p);}
+.auto-no summary{cursor:pointer;font-size:16px;margin-top:16px;} .auto-no ul{list-style:none;max-height:32vh;overflow:auto;margin-top:8px;} .auto-no li{padding:8px 0;border-top:1px solid var(--bdr);font-size:15px;overflow-wrap:anywhere;} .auto-no li div{display:flex;gap:8px;flex-wrap:wrap;margin-top:6px;} .auto-no .btn-sm{color:var(--txt);}
 .dlg p.sync-err{color:#ff8fa3;}
 .q-fair{cursor:pointer;min-height:28px;}
 .q-fair input{width:20px;height:20px;margin:0;accent-color:var(--g);cursor:pointer;}
@@ -394,7 +395,8 @@ input[type=range].vslider::-webkit-slider-thumb{-webkit-appearance:none;width:12
 .ktag{font-size:13px;padding:2px 6px;}
 .spin-wrap{font-size:16px;}
 .status-bar{font-size:15px;}
-.now-wrap{width:240px;}
+.now-wrap{width:clamp(270px,30vw,420px);} .now-info{flex:1;}
+.now-acts{display:flex;gap:6px;flex-shrink:0;} .now-acts[hidden],.now-acts [hidden]{display:none;} .now-acts button:focus-visible{outline:2px solid var(--g);outline-offset:1px;}
 .now-title{font-size:16px;}
 .now-ch{font-size:14px;}
 .t-lbl{font-size:14px;}
@@ -586,6 +588,11 @@ input[type=range].vslider::-webkit-slider-thumb{-webkit-appearance:none;width:12
         <div class="now-title" id="nowTitle">ไม่มีวิดีโอที่กำลังเล่น</div>
         <div class="now-ch"    id="nowCh">—</div>
       </div>
+      <div class="now-acts" id="nowActs" hidden>
+        <button class="cbtn" id="keepBtn" onclick="nowKeep()"></button>
+        <button class="cbtn" id="singBtn" onclick="nowSing()" title="อยากร้องเพลงนี้: หาฉบับคาราโอเกะ" aria-label="อยากร้องเพลงนี้: หาฉบับคาราโอเกะ">🎤</button>
+        <button class="cbtn" id="noBtn" onclick="nowNo()" title="ไม่เอาเพลงนี้: ข้าม และออโต้เพลย์จะไม่สุ่มเจออีก" aria-label="ไม่เอาเพลงนี้: ข้าม และออโต้เพลย์จะไม่สุ่มเจออีก">🚫</button>
+      </div>
     </div>
     <div class="ctrl-center">
       <div class="ctrl-btns">
@@ -679,6 +686,7 @@ input[type=range].vslider::-webkit-slider-thumb{-webkit-appearance:none;width:12
   <div class="auto-rec" id="autoRec" aria-label="คำที่เคยใช้"></div>
   <h4>หรือเลือกแนว</h4>
   <div class="auto-list" id="autoList"></div>
+  <details class="auto-no" id="autoNoBox" hidden><summary id="autoNoSum"></summary><ul id="autoNoList"></ul></details>
   <div class="dlg-acts">
     <button type="button" class="btn-sm" id="autoOff" onclick="document.getElementById('autoDlg').close();doStop()">⏹ ปิดออโต้เพลย์</button>
     <button type="button" class="btn-sm" onclick="document.getElementById('autoDlg').close()">ยกเลิก</button>
@@ -740,7 +748,7 @@ input[type=range].vslider::-webkit-slider-thumb{-webkit-appearance:none;width:12
 <script src="config.js"></script>
 <script src="qrcode.js"></script>
 <script src="fx.js?v=5"></script>
-<script src="extras.js?v=18"></script>
+<script src="extras.js?v=19"></script>
 <script>
 // ═══════════════════════════════════════════
 // STATE
@@ -946,15 +954,17 @@ function handleInput() {
 // ═══════════════════════════════════════════
 var searchSeq = 0;         // กันผลของคำค้นเก่ามาทับคำค้นใหม่
 var searchItems = [];
+var findKar = false;       // หาใน playlist เฉพาะคลิปคาราโอเกะ
 var findText = '';         // คำที่ใช้หาใน playlist
 var searchRaw = '';        // คำที่ผู้ใช้พิมพ์ (ก่อนเติม "คาราโอเกะ")
 
 // ที่อยู่ API ตาม config.js (ว่าง = เซิร์ฟเวอร์เดียวกับหน้าเว็บ)
 function apiUrl(p) { return (window.YP_API ? window.YP_API.replace(/\/*$/, '/') : '') + p; }
-async function searchSongs(raw) {
-  searchRaw = raw; findText = raw;
+// kar = ชื่อเพลงที่อยากร้อง → เอาเฉพาะคลิปคาราโอเกะ แม้ไม่ได้เปิดโหมดคาราโอเกะ
+async function searchSongs(raw, kar) {
+  searchRaw = raw; findText = kar || raw; findKar = !!kar;
   document.getElementById('searchArea').classList.remove('live');
-  var onlyK = isKaraoke;
+  var onlyK = isKaraoke || !!kar;
   var seq = ++searchSeq, q = searchText(raw);
   var title = document.getElementById('searchTitle'), list = document.getElementById('searchList');
   document.getElementById('searchArea').hidden = false;
@@ -986,7 +996,7 @@ async function searchSongs(raw) {
   if (onlyK) searchItems = searchItems.filter(function(v){ return /karaoke|คาราโอเก/i.test(v.title); });
   title.textContent = 'ผลค้นหา "' + q + '" (' + searchItems.length + ')';
   if (onlyK && found && !searchItems.length) {
-    list.innerHTML = '<div class="search-msg">ไม่พบคลิปคาราโอเกะของเพลงนี้<br><button class="btn" onclick="toggleMode()">ดูผลค้นหาทั่วไป</button></div>';
+    list.innerHTML = '<div class="search-msg">ไม่พบคลิปคาราโอเกะของเพลงนี้<br><button class="btn" onclick="isKaraoke?toggleMode():searchSongs(searchRaw)">ดูผลค้นหาทั่วไป</button></div>';
     return;
   }
   list.innerHTML = searchItems.length ? '' : '<div class="search-msg">ไม่พบเพลงนี้ ลองใช้คำอื่น หรือใส่ชื่อศิลปินด้วย</div>';
@@ -1019,7 +1029,7 @@ function findInLists(raw) {
     l.items.forEach(function(p) {
       if (at[p.id]) { if (at[p.id].names.indexOf(l.name) < 0) at[p.id].names.push(l.name); return; }
       var t = (p.title + ' ' + p.ch).toLowerCase();
-      if (w.every(function(x){ return t.indexOf(x) >= 0; })) out.push(at[p.id] = { item:p, list:l.id, names:[l.name] });
+      if (w.every(function(x){ return t.indexOf(x) >= 0; }) && (!findKar || isKar(p))) out.push(at[p.id] = { item:p, list:l.id, names:[l.name] });
     });
   });
   return out;
@@ -1048,7 +1058,7 @@ function renderFound() {
 }
 function liveFind() {
   var area = document.getElementById('searchArea'), t = document.getElementById('urlInput').value.trim();
-  findText = t;
+  findText = t; findKar = false;
   if (!area.hidden && !area.classList.contains('live')) { renderFound(); return; }   // มีผลจาก YouTube แสดงอยู่ → คงไว้
   if (!renderFound()) { if (!area.hidden) closeSearch(); return; }
   searchRaw = ''; area.classList.add('live'); area.hidden = false;
@@ -1449,6 +1459,7 @@ function addToQueue(e){
   if (filling) playEntry(queue[0]);                  // เพลงคั่นเวลาหลีกให้คนร้อง
 }
 function renderQueue(){
+  renderNowActs();
   renderTabQ();
   document.getElementById('qNextBtn').disabled=!queue.length && !gap;
   document.getElementById('qNow').innerHTML = nowEntry && !finished

@@ -171,7 +171,7 @@ async function autoFetch(gen) {
     if (gen !== autoGen) return false;
     autoErr = false; autoQ.shift();
     var got = shuf(cleanItems(r.items).filter(function(p) {
-      return !AUTO_BAD.test(p.title) && autoOk(p) && !(isNew && autoOld(p.title)) && (AUTO_COVER.test(own || '') || !AUTO_COVER.test(p.title + ' ' + p.ch)) && !autoItems.some(function(x){ return x.id === p.id; });
+      return !AUTO_BAD.test(p.title) && autoOk(p) && !autoNoHas(p) && !(isNew && autoOld(p.title)) && (AUTO_COVER.test(own || '') || !AUTO_COVER.test(p.title + ' ' + p.ch)) && !autoItems.some(function(x){ return x.id === p.id; });
     }));
     if (own && !autoGenre(own)) got = autoMatch(got, own);
     if (!autoQ.length && autoItems.length + got.length < AUTO_FEW) { autoQ = autoSpare; autoSpare = []; }
@@ -241,7 +241,7 @@ async function startAuto(id) {
   if (!autoItems.length) {                                    // ค้นไม่ได้ → ใช้เพลงที่มีอยู่แทน ดีกว่าเงียบ
     var seen = {};
     autoItems = cenL.concat(lists).reduce(function(a, l){ return a.concat(l.items); }, []).filter(function(p) {
-      return !seen[p.id] && (seen[p.id] = 1) && autoOk(p);
+      return !seen[p.id] && (seen[p.id] = 1) && autoOk(p) && !autoNoHas(p);
     });
     if (own) autoItems = autoMatch(autoItems, own);
     if (!autoItems.length) { autoOff(); setSt('err', 'ออโต้เพลย์หาเพลงไม่ได้'); toast('ค้นเพลงจาก YouTube ไม่ได้ในตอนนี้ ลองใหม่อีกครั้งภายหลัง', 'err'); return; }
@@ -271,6 +271,7 @@ function autoGo() {
   if (t) startAuto('q:' + t); else el('autoInp').focus();
 }
 function openAuto() {
+  renderAutoNo();
   renderAuto();
   el('autoInp').value = autoG && autoOf(autoG).own || '';
   el('autoDlg').showModal(); el('autoInp').focus(); el('autoInp').select();
@@ -286,6 +287,94 @@ function renderAuto() {
     b.textContent = g.own || g.name; if (g.id === autoG) b.setAttribute('aria-current', 'true');
     b.onclick = function(){ startAuto(g.id); };
     el(g.own ? 'autoRec' : 'autoList').appendChild(b);
+  });
+}
+
+// ── ปุ่มของเพลงที่กำลังเล่น: เก็บเข้า playlist · อยากร้อง · ไม่เอา (เฉพาะออโต้เพลย์) ──
+function isKar(p) { return /karaoke|คาราโอเก/i.test(p.title); }
+function renderNowActs() {
+  el('nowActs').hidden = !nowItem; if (!nowItem) return;
+  var has = playlist.some(function(p){ return p.id === nowItem.id; }), b = el('keepBtn');
+  b.textContent = has ? '❤️' : '🤍';
+  b.title = has ? 'อยู่ใน "' + plName + '" แล้ว' : 'เก็บเพลงนี้เข้า "' + plName + '"';
+  b.setAttribute('aria-label', b.title);
+  el('noBtn').hidden = !(autoG && filling);
+}
+function nowKeep() {
+  if (!nowItem) return;
+  if (playlist.some(function(p){ return p.id === nowItem.id; })) { toast('เพลงนี้อยู่ใน "' + plName + '" แล้ว'); return; }
+  var item = cleanItems([nowItem])[0];
+  if (addToPl(item, false)) { addQueueCard(item); syncPopOut(); toast('เก็บเข้า "' + plName + '" แล้ว', 'ok'); }
+}
+// ชื่อคลิป → [ชื่อเพลง, ศิลปิน] เช่น "เพลง - ศิลปิน [Official MV]"
+function songParts(p) {
+  var q = p.title.replace(/【[^】]*】|「[^」]*」|『[^』]*』|\[[^\]]*\]|\([^)]*\)|（[^）]*）/g, ' ').replace(/#\S+/g, ' ')
+    .split('|').map(function(x) {
+      return x.replace(/\b(official|music video|lyrics?( video)?|video|audio|m\/?v|visuali[sz]er|performance|teaser)\b/gi, ' ').replace(/เนื้อเพลง|\bost\.?.*$|\b(feat|ft)\.?\s.*$/gi, ' ').replace(/['"‘’“”]/g, ' ').replace(/\s+/g, ' ').trim();
+    }).filter(function(x){ return /[^\s\-–—:.,]/.test(x); });
+  var a = (q[0] || '').split(/\s+[-–—:]\s*|\s*[-–—:]\s+/).map(function(x){ return x.trim(); }).filter(Boolean);
+  if (a.length < 2 && q[1]) a.push(q[1]);
+  a = a.slice(0, 2);
+  var norm = function(x){ return x.toLowerCase().replace(/\s+/g, ''); }, ch = norm(p.ch);
+  if (a.length === 2 && ch.indexOf(norm(a[0])) >= 0 && ch.indexOf(norm(a[1])) < 0) a.reverse();      // "ศิลปิน - เพลง"
+  return a;
+}
+function nowSing() {
+  if (!nowItem) return;
+  if (isKar(nowItem)) { askSinger({ item:cleanItems([nowItem])[0] }); return; }
+  var a = songParts(nowItem), inp = el('urlInput');
+  if (!a.length || /รวม\s*(เพลง|ฮิต|บทเพลง|\d)|\d+\s*(เพลง|songs)|long ?play|playlist|non-?stop|medley|album|ฟังยาว/i.test(nowItem.title)) {
+    toast('คลิปนี้มีหลายเพลง พิมพ์ชื่อเพลงที่อยากร้องได้เลย'); inp.value = ''; inp.focus(); return;
+  }
+  var full = a.join(' ').slice(0, 80), raw = full + ' คาราโอเกะ';
+  inp.value = raw;
+  // หาใน playlist ที่มีก่อน ไม่เปลืองโควตา · ไม่มี → ค้น YouTube
+  findKar = true; findText = full;
+  if (!renderFound()) { findText = a[0]; if (a[0].length < 3 || !renderFound()) { searchSongs(raw, full); return; } }
+  searchSeq++; searchRaw = '';
+  var area = el('searchArea'); area.classList.add('live'); area.hidden = false; el('queueArea').hidden = true;
+  el('searchTitle').textContent = 'ฉบับคาราโอเกะของ "' + a[0] + '"';
+  el('searchList').innerHTML = '<div class="search-msg"><button class="btn-sm">🔍 หาเพิ่มจาก YouTube</button></div>';
+  el('searchList').querySelector('button').onclick = function(){ searchSongs(raw, full); };
+}
+// รายการที่ไม่เอา: v = คลิป, c = ช่อง · เก็บในเบราว์เซอร์นี้
+var autoNo = (function() {
+  var d = lsGet('yp5_autono', {}) || {}, str = function(x){ return typeof x === 'string' && x; };
+  return { v:(Array.isArray(d.v) ? d.v : []).filter(function(p){ return p && str(p.id); }), c:(Array.isArray(d.c) ? d.c : []).filter(str) };
+})();
+function autoNoHas(p) { return autoNo.c.indexOf(p.ch) >= 0 || autoNo.v.some(function(x){ return x.id === p.id; }); }
+function autoNoSave() {      // ตัดออกจากชุดที่กำลังสุ่มด้วย
+  autoNo.v = autoNo.v.slice(-1000); lsSet('yp5_autono', autoNo);
+  autoItems = autoItems.filter(function(p){ return !autoNoHas(p); });
+  fillBag = fillBag.filter(function(id){ return !autoG || autoItems.some(function(p){ return p.id === id; }); });
+}
+function nowNo() {
+  if (!nowItem || !autoG || !filling) return;
+  var p = nowItem;
+  autoNo.v.push({ id:p.id, t:p.title, ch:p.ch }); autoNoSave();
+  toast('ไม่เอาเพลงนี้แล้ว ดูรายการหรือตัดทั้งช่องได้ที่ 📻 ออโต้เพลย์', 'ok');
+  if (!startFill()) doStop();
+}
+function renderAutoNo() {
+  var n = autoNo.v.length + autoNo.c.length, ul = el('autoNoList');
+  el('autoNoBox').hidden = !n; el('autoNoSum').textContent = '🚫 ที่ไม่เอา (' + n + ')'; ul.innerHTML = '';
+  function row(text, acts) {
+    var li = document.createElement('li'), d = document.createElement('div'); li.textContent = text;
+    acts.forEach(function(a) {
+      var b = document.createElement('button'); b.type = 'button'; b.className = 'btn-sm'; b.textContent = a[0];
+      b.setAttribute('aria-label', a[0] + ': ' + text);
+      b.onclick = function(){ a[1](); autoNoSave(); renderAutoNo(); }; d.appendChild(b);
+    });
+    li.appendChild(d); ul.appendChild(li);
+  }
+  autoNo.c.forEach(function(c) { row('ทั้งช่อง ' + c, [['↩ เอากลับ', function(){ autoNo.c = autoNo.c.filter(function(x){ return x !== c; }); }]]); });
+  autoNo.v.slice().reverse().forEach(function(p) {
+    var acts = [['↩ เอากลับ', function(){ autoNo.v = autoNo.v.filter(function(x){ return x !== p; }); }]];
+    if (p.ch && autoNo.c.indexOf(p.ch) < 0) acts.push(['🚫 ไม่เอาทั้งช่อง ' + p.ch, function() {
+      autoNo.c.push(p.ch);
+      if (autoG && filling && nowItem && nowItem.ch === p.ch) { autoNoSave(); if (!startFill()) doStop(); }
+    }]);
+    row(p.t || p.id, acts);
   });
 }
 
@@ -701,7 +790,7 @@ function findCentral(raw) {
   if (!raw.trim() || isYtUrl(raw)) return out;
   lists.forEach(function(l){ l.items.forEach(function(p){ at[p.id] = { names:[] }; }); });
   cenL.forEach(function(l){ l.items.forEach(function(p) {
-    if (at[p.id]) at[p.id].names.push(l.name); else if (ok(p)) out.push(at[p.id] = { item:p, names:[l.name] });
+    if (at[p.id]) at[p.id].names.push(l.name); else if (ok(p) && (!findKar || isKar(p))) out.push(at[p.id] = { item:p, names:[l.name] });
   }); });
   return out;
 }
