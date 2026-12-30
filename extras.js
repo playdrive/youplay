@@ -450,6 +450,68 @@ function renderAutoNo() {
   });
 }
 
+// ── ตั้งเวลาปิดเพลง ──
+// slp = { end:เวลาที่ครบ, after:รอเพลงจบก่อน, wait:ครบแล้วกำลังรอเพลงจบ, song:เลือก "จบเพลงนี้", fade:ขั้นที่เบาเสียงไปแล้ว }
+var slp = null, slpTimer = 0, SLP_FADE = 8, SLP_LONG = 15*60;      // เพลงเหลือเกิน 15 นาที (คลิปรวมเพลง) ไม่รอ
+var SLP_MIN = [15, 30, 45, 60, 90, 120];
+function slpMin(m) { return m < 60 ? m + ' นาที' : Math.floor(m/60) + ' ชม.' + (m % 60 ? ' ' + m % 60 + ' นาที' : ''); }
+function slpVol(v) {
+  if (isPopped && popWin && !popWin.closed) popWin.postMessage({ type:'yp_vol', vol:v }, '*'); else ytInlineCmd('setVolume', [v]);
+}
+function slpClear() {
+  var f = slp && slp.fade; slp = null; clearInterval(slpTimer);
+  if (f) slpVol(effVol());                         // คืนระดับเสียงเดิม
+  slpShow();
+}
+function slpStart(o) {
+  slpClear(); slp = o; slpTimer = setInterval(slpTick, 1000); slpShow(); el('slpDlg').close();
+}
+function slpSet(m) {
+  var after = el('slpAfter').checked; lsSet('yp5_slp', after);
+  slpStart({ end:Date.now() + m*60000, after:after });
+  toast('จะหยุดเพลงในอีก ' + slpMin(m), 'ok');
+}
+function slpSong() {
+  if (!nowItem || finished) { toast('ยังไม่มีเพลงที่กำลังเล่น'); return; }
+  slpStart({ wait:true, song:true }); toast('จะหยุดเมื่อจบเพลงนี้', 'ok');
+}
+function slpStop() { slpClear(); doStop(); setSt('idle', 'หยุดเพลงตามเวลาที่ตั้งไว้'); toast('หยุดเพลงตามเวลาที่ตั้งไว้แล้ว', 'ok'); }
+function slpTick() {
+  if (!slp) return;
+  if (slp.wait || slp.fade) {
+    if (!nowItem || finished) { slpClear(); return; }                // หยุดหรือจบไปเองแล้ว
+    if (slp.fade) { if (++slp.fade > SLP_FADE) slpStop(); else slpVol(Math.round(effVol() * (1 - slp.fade/SLP_FADE))); return; }
+    var left = !gap && !fx && playing ? songLeft() : 0;
+    slp.long = left > SLP_LONG && left < Infinity ? (slp.long||0) + 1 : 0;      // นับ 3 ครั้งติด กันค่าความยาวของเพลงก่อนหน้า
+    if (!slp.song && slp.long >= 3) { slp.wait = false; slp.fade = 1; }
+  } else if (Date.now() >= slp.end) {
+    if (!nowItem || finished || (!playing && !gap && !fx)) { slpClear(); toast('ครบเวลาที่ตั้งไว้แล้ว'); return; }
+    if (slp.after) { slp.wait = true; toast('ครบเวลาแล้ว จะหยุดเมื่อจบเพลงนี้'); } else slp.fade = 1;
+  } else if (!slp.warn && slp.end - Date.now() < 60000) { slp.warn = true; toast('อีก 1 นาทีจะครบเวลาปิดเพลง'); }
+  slpShow();
+}
+function slpText() {
+  if (!slp) return '';
+  if (slp.fade) return 'กำลังหยุด';
+  return slp.wait ? 'จบเพลงนี้' : slpMin(Math.max(1, Math.ceil((slp.end - Date.now())/60000)));
+}
+function slpShow() {
+  var b = el('slpBtn'), t = slpText();
+  b.textContent = t ? '⏰ ' + t : '⏰'; b.classList.toggle('on', !!t);
+  b.title = t ? 'ตั้งเวลาปิดเพลงไว้: ' + t : 'ตั้งเวลาปิดเพลง'; b.setAttribute('aria-label', b.title);
+  el('slpOff').hidden = !t;
+  el('slpNow').textContent = !t ? 'ครบเวลาแล้วเพลงจะหยุดเอง คิวร้องและ playlist ยังอยู่ครบ'
+    : slp.fade ? 'กำลังเบาเสียงและหยุดเพลง' : slp.wait ? 'จะหยุดเมื่อจบเพลงที่กำลังเล่น'
+    : 'จะครบเวลา ' + new Date(slp.end).toLocaleTimeString('th-TH', {hour:'2-digit', minute:'2-digit'}) + ' น. (อีก ' + t + ')';
+}
+function openSlp() {
+  var box = el('slpList');
+  if (!box.children.length) SLP_MIN.forEach(function(m) {
+    var b = document.createElement('button'); b.type = 'button'; b.className = 'btn-sm'; b.textContent = slpMin(m); b.onclick = function(){ slpSet(m); }; box.appendChild(b);
+  });
+  el('slpAfter').checked = lsGet('yp5_slp', true) !== false; slpShow(); el('slpDlg').showModal();
+}
+
 // ── เอฟเฟกต์ร้องจบ ──
 var fxMode = String(lsGet('yp5_fx', '3')), fx = null, FX_MS = 6000;
 function fxSound() { return fxMode === '3' ? 'fireworks' : 'applause'; }
