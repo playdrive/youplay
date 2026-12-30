@@ -98,6 +98,7 @@ body:not(.mouse,.pin) #stage .s-qr{display:none;}
 <!-- YouTube IFrame API — gives us a real player OBJECT with loadVideoById() -->
 <script src="https://www.youtube.com/iframe_api"></script>
 <script src="fx.js?v=5"></script>
+<script src="seg.js?v=1"></script>
 <script>
 var vol=100, isFS=false;
 var player=null;
@@ -130,7 +131,7 @@ function noCaptions(p) {
 }
 
 function onPlayerReady() {
-  playerReady = true;
+  playerReady = true; segPlayer(player, onPlayerStateChange);
   player.setVolume(vol);
   if (pending) {
     var p = pending; pending = null;
@@ -151,6 +152,7 @@ function onBlocked() {
 }
 
 function onPlayerStateChange(e) {
+  if (player.segState && !player.segState(e.data)) return;
   // เพลงเก่าโหลดเสร็จช้า ระหว่างพักหรือหลังหยุด → ไม่ให้เล่นใต้หน้ารอ
   if (e.data === 1 && strip && (strip.gap || strip.idle)) { player.pauseVideo(); return; }
   if (e.data === 1 || e.data === 2) sendP('yp_state', { playing: e.data === 1 });
@@ -200,7 +202,7 @@ function doLoad(videoId, autoplay, startAt) {
     rateDue = rate !== 1; try { player.setPlaybackRate(1); } catch(_) {}
     player.loadVideoById({ videoId: videoId, startSeconds: 0 });
   } else {
-    player.cueVideoById({ videoId: videoId });
+    player.cueVideoById({ videoId: vidOf(videoId) });
   }
 }
 

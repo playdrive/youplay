@@ -141,6 +141,85 @@ async function handleSearch(req, res) {
 }
 
 // ═══════════════════════════════════════════════════════════
+// รายการในเพลย์ลิสต์ YouTube:  GET /api/list?list=<รหัส playlist>  หรือ  ?v=<รหัสวิดีโอ>
+//   → { title, items:[{ id, title, ch, sec, embed, times:[บรรทัดในคำอธิบายที่มีเวลา] }], more:ยังมีต่อ, miss:จำนวนที่อ่านไม่ได้ }
+//   ใช้โควตา 1 หน่วยต่อ 50 คลิป (คนละก้อนกับการค้นหา)
+// ═══════════════════════════════════════════════════════════
+const LIST_MAX = 500, RE_LIST = /^[A-Za-z0-9_-]{10,64}$/, RE_ONE = /^[A-Za-z0-9_-]{11}$/;
+const timeLines = (t) => String(t || '').split('\n').filter((x) => /\d:[0-5]\d/.test(x)).slice(0, 200).map((x) => x.trim().slice(0, 200));
+const isoSec = (t) => { const m = /^P(?:(\d+)D)?T?(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?$/.exec(t || ''); return m ? (+m[1] || 0) * 86400 + (+m[2] || 0) * 3600 + (+m[3] || 0) * 60 + (+m[4] || 0) : 0; };
+const gone = (e) => /HTTP (403|404|400)/.test(e.message);
+
+async function listByKey(list, v) {
+  const api = (path, q) => requestJson('https://www.googleapis.com/youtube/v3/' + path + '?' + new URLSearchParams({ ...q, key: YT_KEY }));
+  let ids = v ? [v] : [], title = '', more = false, token = '';
+  if (list) {
+    do {
+      const d = await api('playlistItems', { part: 'contentDetails', maxResults: '50', playlistId: list, ...(token ? { pageToken: token } : {}) });
+      ids.push(...(d.items || []).map((x) => x.contentDetails.videoId)); token = d.nextPageToken || '';
+    } while (token && ids.length < LIST_MAX);
+    more = !!token; title = (((await api('playlists', { part: 'snippet', id: list })).items || [])[0] || { snippet: {} }).snippet.title || '';
+  }
+  ids = [...new Set(ids)];
+  const parts = []; for (let i = 0; i < ids.length; i += 50) parts.push(ids.slice(i, i + 50));
+  const got = await Promise.all(parts.map((p) => api('videos', { part: 'snippet,contentDetails,status', id: p.join(','), maxResults: '50' })));
+  const by = new Map(got.flatMap((d) => d.items || []).map((x) => [x.id, x]));
+  return { title, more, miss: ids.length - by.size, items: ids.filter((id) => by.has(id)).map((id) => { const x = by.get(id);      // คลิปที่ถูกลบหรือเป็นส่วนตัวจะไม่มีในนี้
+    return { id, title: x.snippet.title, ch: x.snippet.channelTitle, sec: isoSec(x.contentDetails.duration), embed: x.status.embeddable !== false, times: timeLines(x.snippet.description) }; }) };
+}
+// ไม่มี API key → อ่านจากช่องทางของหน้าเว็บ (มีเฉพาะที่นี่ Worker ต้องมี key)
+async function listByWeb(list, v) {
+  const api = (path, q) => requestJson('https://www.youtube.com/youtubei/v1/' + path + '?prettyPrint=false', JSON.stringify({ context: { client: { clientName: 'WEB', clientVersion: '2.20250101.00.00', hl: 'th', gl: 'TH' } }, ...q }));
+  let ids = v ? [v] : [], title = '', token = '';
+  if (list) {
+    let d = await api('browse', { browseId: 'VL' + list });
+    title = (d.metadata && d.metadata.playlistMetadataRenderer || {}).title || '';
+    for (;;) {
+      token = '';
+      (function walk(n) {
+        if (!n || typeof n !== 'object') return;
+        if (n.playlistVideoRenderer) { ids.push(n.playlistVideoRenderer.videoId); return; }
+        if (n.lockupViewModel) { if (RE_ONE.test(n.lockupViewModel.contentId)) ids.push(n.lockupViewModel.contentId); return; }
+        if (n.continuationCommand && n.continuationCommand.token) token = n.continuationCommand.token;
+        for (const k in n) walk(n[k]);
+      })(d.contents || d.onResponseReceivedActions);
+      if (!token || ids.length >= LIST_MAX) break;
+      const before = new Set(ids).size; d = await api('browse', { continuation: token });
+      if (!d.onResponseReceivedActions) break;
+      if (new Set(ids).size === before && ids.length > before) break;
+    }
+  }
+  ids = [...new Set(ids)].slice(0, LIST_MAX);
+  const out = []; let at = 0, stop = false;
+  await Promise.all(Array.from({ length: 6 }, async () => {
+    while (at < ids.length && !stop) {
+      const i = at++, d = await api('player', { videoId: ids[i] }).catch(() => api('player', { videoId: ids[i] })).catch((e) => ({ err: e.message })), x = d.videoDetails;
+      if (!x) { console.error('list: no details', ids[i], d.err || (d.playabilityStatus || {}).status); stop = stop || (d.playabilityStatus || {}).status === 'LOGIN_REQUIRED'; continue; }   // YouTube ขอให้หยุดเรียกอัตโนมัติ → หยุด
+      out[i] = { id: ids[i], title: x.title, ch: x.author, sec: +x.lengthSeconds || 0, embed: (d.playabilityStatus || {}).playableInEmbed !== false, times: timeLines(x.shortDescription) };
+    }
+  }));
+  return { title, more: !!token && ids.length >= LIST_MAX, miss: ids.length - out.filter(Boolean).length, items: out.filter(Boolean) };
+}
+async function handleList(req, res) {
+  const sp = new URL(req.url, 'http://x').searchParams, list = sp.get('list') || '', v = list ? '' : sp.get('v') || '';
+  if (!(list ? RE_LIST : RE_ONE).test(list || v)) return sendJson(res, 400, { error: 'bad' });
+  const key = 'l:' + (list || v), now = Date.now(), hit = cache.get(key);
+  if (hit && now - hit.at < CACHE_MS) return sendJson(res, 200, hit.items);
+  hits = hits.filter((t) => now - t < 60000);
+  if (hits.length >= RATE_MAX) return sendJson(res, 429, { error: 'busy' });
+  hits.push(now);
+  try {
+    const d = await (YT_KEY ? listByKey : listByWeb)(list, v);
+    if (!d.items.length) return sendJson(res, 404, { error: 'none' });
+    cache.set(key, { at: now, items: d }); if (cache.size > CACHE_MAX) cache.delete(cache.keys().next().value);
+    sendJson(res, 200, d);
+  } catch (e) {
+    console.error('list failed:', e.message);
+    sendJson(res, gone(e) ? 404 : 502, { error: gone(e) ? 'none' : 'upstream' });
+  }
+}
+
+// ═══════════════════════════════════════════════════════════
 // ขอเพลงผ่านมือถือ — เก็บในหน่วยความจำ ไม่เขียนลงดิสก์
 //   จอหลัก  POST /api/room     { room, key, open, now, queue, handled } → คำขอที่รออยู่ (เรียกทุก 3 วินาที)
 //   มือถือ   GET  /api/request  ?room=&me=   → สถานะห้อง + เพลงที่ตัวเองขอ
@@ -152,7 +231,8 @@ const ROOM_IDLE  = 150 * 1000;          // จอหลักเงียบเ�
 const ROOM_TTL   = 6 * 3600 * 1000;
 const ROOMS_MAX  = 200, WAIT_MAX = 50, MINE_MAX = 3, KEEP_MAX = 300;
 const rooms      = new Map();           // room → { key, seen, open, now, queue, reqs }
-const RE_ROOM = /^[a-z0-9]{10}$/, RE_HEX = /^[a-f0-9]{32}$/, RE_VID = /^[A-Za-z0-9_-]{11}$/;
+const RE_ROOM = /^[a-z0-9]{10}$/, RE_HEX = /^[a-f0-9]{32}$/;
+const RE_VID = /^[A-Za-z0-9_-]{11}(~\d{1,5}-\d{1,5})?$/;      // ~เริ่ม-จบ = เพลงที่เป็นช่วงหนึ่งของคลิป (ดู seg.js)
 const text = (v, n) => (typeof v === 'string' ? v : '').replace(/[\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069]/g, ' ').trim().slice(0, n);
 // เพลงแนะนำ + รีโมต (ใช้ร่วมกันทุกเส้นทางของห้อง)
 const CMDS = new Set(['toggle', 'next', 'vol', 'mute']), CMD_TTL = 15000, SONGS_MAX = 200;
@@ -267,8 +347,9 @@ async function handleRequest(req, res) {
   // ใช้ชื่อคลิปจริงจาก YouTube ไม่เชื่อชื่อที่ส่งมา · YouTube ไม่ตอบ → ใช้ชื่อที่ส่งมาแทน
   let title = text(d.title, 200), ch = text(d.ch, 100);
   try {
-    const v = await requestJson('https://www.youtube.com/oembed?format=json&url=' + encodeURIComponent('https://www.youtube.com/watch?v=' + d.id));
-    title = text(v.title, 200) || title; ch = text(v.author_name, 100) || ch;
+    const v = await requestJson('https://www.youtube.com/oembed?format=json&url=' + encodeURIComponent('https://www.youtube.com/watch?v=' + d.id.slice(0, 11)));
+    if (d.id.length === 11) title = text(v.title, 200) || title;      // ช่วงเพลง → ชื่อคลิปคือชื่ออัลบั้ม ใช้ชื่อเพลงที่ส่งมา
+    ch = text(v.author_name, 100) || ch;
   } catch (e) {
     if (/HTTP (400|401|403|404)$/.test(e.message)) return sendJson(res, 409, { error: 'novideo' });
   }
@@ -298,6 +379,7 @@ const server = http.createServer((req, res) => {
   }
 
   if (urlPath === '/api/search') return handleSearch(req, res);
+  if (urlPath === '/api/list') return handleList(req, res);
   if (urlPath === '/api/room' && req.method === 'POST') return handleRoom(req, res);
   if (urlPath === '/api/request' && (req.method === 'POST' || req.method === 'GET')) return handleRequest(req, res);
 

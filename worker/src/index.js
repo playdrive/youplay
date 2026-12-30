@@ -1,6 +1,7 @@
 // ═══════════════════════════════════════════════════════════
 // YouPlay API สำหรับ Cloudflare Workers — ทำงานเหมือน /api/ ใน server.js
 //   GET  /api/search?q=[&new=1][&keep=1[&page=2|3]]   POST /api/room   GET|POST /api/request   POST /api/remote
+//   GET  /api/list?list=<playlist>|v=<วิดีโอ>  (รายการคลิป + บรรทัดเวลาในคำอธิบาย ใช้แยกคลิปรวมเพลงเป็นรายเพลง)
 //   GET|POST /api/central  (playlist กลาง — อ่านได้ทุกคน แก้ได้เมื่อมีรหัส CENTRAL_KEY · มีเฉพาะที่นี่)
 //   POST /api/sync  (ซิงก์ playlist ข้ามเครื่อง — มีเฉพาะที่นี่)
 // แก้กติกาที่นี่แล้วต้องแก้ใน server.js ด้วย (และกลับกัน)
@@ -12,7 +13,8 @@ import { DurableObject } from 'cloudflare:workers';
 const CACHE_MS = 10 * 60 * 1000, KEY_CACHE_MS = 24 * 3600 * 1000, KEEP_MS = 7 * KEY_CACHE_MS, RATE_MAX = 60;   // ใช้ API key → จำผลนานขึ้นเพื่อประหยัดโควตา
 const ROOM_IDLE = 150 * 1000, ROOM_TTL = 6 * 3600 * 1000;
 const WAIT_MAX = 50, MINE_MAX = 3, KEEP_MAX = 300, BODY_MAX = 200000;
-const RE_ROOM = /^[a-z0-9]{10}$/, RE_HEX = /^[a-f0-9]{32}$/, RE_VID = /^[A-Za-z0-9_-]{11}$/;
+const RE_ROOM = /^[a-z0-9]{10}$/, RE_HEX = /^[a-f0-9]{32}$/;
+const RE_VID = /^[A-Za-z0-9_-]{11}(~\d{1,5}-\d{1,5})?$/;      // ~เริ่ม-จบ = เพลงที่เป็นช่วงหนึ่งของคลิป (ดู seg.js)
 const text = (v, n) => (typeof v === 'string' ? v : '').replace(/[\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069]/g, ' ').trim().slice(0, n);
 const json = (obj, status = 200) => Response.json(obj, { status, headers: { 'Cache-Control': 'no-store' } });
 
@@ -51,8 +53,51 @@ const newSince = () => { const d = new Date(); return new Date(Date.UTC(d.getUTC
 // ไม่มี API key → อ่านจากข้อความ "2 ปีที่ผ่านมา" (YouTube ปัดลง 3 ปี = เกิน 3 ปีแล้ว) · ไม่บอกอายุ = ไม่เอา
 const isNew = (t) => { const m = /(\d+)\s*(ปี|year)/i.exec(t); return !!t && (!m || +m[1] < NEW_YEARS); };
 
+// ── รายการใน playlist ของ YouTube ── ใช้โควตา 1 หน่วยต่อ 50 คลิป (คนละก้อนกับการค้นหา)
+const LIST_MAX = 500, RE_PL = /^[A-Za-z0-9_-]{10,64}$/, RE_ONE = /^[A-Za-z0-9_-]{11}$/;
+const timeLines = (t) => String(t || '').split('\n').filter((x) => /\d:[0-5]\d/.test(x)).slice(0, 200).map((x) => x.trim().slice(0, 200));
+const isoSec = (t) => { const m = /^P(?:(\d+)D)?T?(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?$/.exec(t || ''); return m ? (+m[1] || 0) * 86400 + (+m[2] || 0) * 3600 + (+m[3] || 0) * 60 + (+m[4] || 0) : 0; };
+
 export class Search extends DurableObject {
   hits = [];
+
+  async list(list, v) {
+    if (!(list ? RE_PL : RE_ONE).test(list || v || '')) return { status: 400, error: 'bad' };
+    if (!this.env.YOUTUBE_API_KEY) return { status: 502, error: 'upstream' };
+    const store = this.ctx.storage, now = Date.now(), key = 'l:' + (list || v), hit = await store.get(key);
+    if (hit && now - hit.at < KEY_CACHE_MS) return { status: 200, ...hit.d };
+    this.hits = this.hits.filter((t) => now - t < 60000);
+    if (this.hits.length >= RATE_MAX) return { status: 429, error: 'busy' };
+    this.hits.push(now);
+    try {
+      const d = await this.videos(list, v);
+      if (!d.items.length) return { status: 404, error: 'none' };
+      try { await store.put(key, { at: now, d }); if (!(await store.getAlarm())) await store.setAlarm(now + KEY_CACHE_MS); } catch (_) {}   // ใหญ่เกินเก็บ → ไม่จำ
+      return { status: 200, ...d };
+    } catch (e) {
+      console.error('list failed:', e.message);
+      return /HTTP (400|404)|playlistNotFound|playlistItemsNotAccessible/.test(e.message) ? { status: 404, error: 'none' } : { status: 502, error: 'upstream' };
+    }
+  }
+
+  async videos(list, v) {
+    const api = (path, q) => retry(() => fetchJson('https://www.googleapis.com/youtube/v3/' + path + '?' + new URLSearchParams({ ...q, key: this.env.YOUTUBE_API_KEY })));
+    let ids = v && !list ? [v] : [], title = '', more = false, token = '';
+    if (list) {
+      do {
+        const d = await api('playlistItems', { part: 'contentDetails', maxResults: '50', playlistId: list, ...(token ? { pageToken: token } : {}) });
+        ids.push(...(d.items || []).map((x) => x.contentDetails.videoId)); token = d.nextPageToken || '';
+      } while (token && ids.length < LIST_MAX);
+      const h = await api('playlists', { part: 'snippet', id: list });
+      more = !!token; title = ((h.items || [])[0] || { snippet: {} }).snippet.title || '';
+    }
+    ids = [...new Set(ids)];
+    const parts = []; for (let i = 0; i < ids.length; i += 50) parts.push(ids.slice(i, i + 50));
+    const got = await Promise.all(parts.map((p) => api('videos', { part: 'snippet,contentDetails,status', id: p.join(','), maxResults: '50' })));
+    const by = new Map(got.flatMap((d) => d.items || []).map((x) => [x.id, x]));
+    return { title, more, miss: ids.length - by.size, items: ids.filter((id) => by.has(id)).map((id) => { const x = by.get(id);      // คลิปที่ถูกลบหรือเป็นส่วนตัวจะไม่มีในนี้
+      return { id, title: x.snippet.title, ch: x.snippet.channelTitle, sec: isoSec(x.contentDetails.duration), embed: x.status.embeddable !== false, times: timeLines(x.snippet.description) }; }) };
+  }
 
   // keep → ขอ 50 คลิปต่อครั้ง (โควตาเท่าเดิม) และขอหน้า 2-3 ได้ ถ้าหน้าก่อนหน้ายังจำไว้อยู่
   async query(raw, fresh, keep, page) {
@@ -189,8 +234,9 @@ export class Room extends DurableObject {
     // ใช้ชื่อคลิปจริงจาก YouTube ไม่เชื่อชื่อที่ส่งมา · YouTube ไม่ตอบ → ใช้ชื่อที่ส่งมาแทน
     let title = text(d.title, 200), ch = text(d.ch, 100);
     try {
-      const v = await fetchJson('https://www.youtube.com/oembed?format=json&url=' + encodeURIComponent('https://www.youtube.com/watch?v=' + d.id));
-      title = text(v.title, 200) || title; ch = text(v.author_name, 100) || ch;
+      const v = await fetchJson('https://www.youtube.com/oembed?format=json&url=' + encodeURIComponent('https://www.youtube.com/watch?v=' + d.id.slice(0, 11)));
+      if (d.id.length === 11) title = text(v.title, 200) || title;      // ช่วงเพลง → ชื่อคลิปคือชื่ออัลบั้ม ใช้ชื่อเพลงที่ส่งมา
+      ch = text(v.author_name, 100) || ch;
     } catch (e) {
       if (/HTTP (400|401|403|404)$/.test(e.message)) return { status: 409, error: 'novideo' };
     }
@@ -314,6 +360,7 @@ async function route(req, env, url) {
   if (req.method === 'GET') {
     if (p === '/api/health') return json({ status: 'ok', app: 'play', ts: Date.now() });
     if (p === '/api/search') return reply(await one(env.SEARCH, 'all').query(url.searchParams.get('q'), url.searchParams.get('new') === '1', url.searchParams.get('keep') === '1', +url.searchParams.get('page')));
+    if (p === '/api/list') return reply(await one(env.SEARCH, 'all').list(url.searchParams.get('list'), url.searchParams.get('v')));
     if (p === '/api/central') return central(req);
     if (p === '/api/request') {
       const room = url.searchParams.get('room') || '';

@@ -11,7 +11,7 @@ var LOG_MAX = 2000, LOG_SHOW = 300;            // เก็บนานพอใ
 var logView = 'new', favKey = '';              // 'new' = ล่าสุด · 'fav' = เพลงประจำของ favKey
 var songLog = cleanLog(lsGet('yp5_log', []));   // [{at, singer, item}] เก่า → ใหม่
 function cleanLog(a) {
-  return (Array.isArray(a) ? a : []).filter(function(h){ return h && h.item && /^[A-Za-z0-9_-]{11}$/.test(h.item.id) && h.at > 0; }).map(function(h){
+  return (Array.isArray(a) ? a : []).filter(function(h){ return h && h.item && SONG_ID.test(h.item.id) && h.at > 0; }).map(function(h){
     return { at:Number(h.at), singer:String(h.singer||'').slice(0,40), item:{ id:h.item.id, title:String(h.item.title||''), ch:String(h.item.ch||'') } };
   }).slice(-LOG_MAX);
 }
@@ -407,7 +407,7 @@ function renderNowActs() {
   b.textContent = has ? '❤️' : '🤍';
   b.title = has ? 'อยู่ใน "' + plName + '" แล้ว' : 'เก็บเพลงนี้เข้า "' + plName + '"';
   b.setAttribute('aria-label', b.title);
-  el('noBtn').hidden = !(autoG && filling);
+  el('noBtn').hidden = !(autoG && filling); el('cutBtn').hidden = !segOf(nowItem.id);
 }
 function nowKeep() {
   if (!nowItem) return;
@@ -714,6 +714,177 @@ function renderListSelects() {
     if (s.dataset.h !== h) { s.innerHTML = h; s.dataset.h = h; }
     s.value = c[1]; if (s.selectedIndex < 0) s.value = '';
   });
+}
+
+// ── นำเข้า playlist ของ YouTube ── คลิปรวมเพลงที่เขียนเวลาไว้ในคำอธิบาย → แยกเป็นรายเพลง (ดู seg.js)
+var imp = null, impSeq = 0;      // imp = { title, vids:[{v, songs:[{item, len}], on:[true/false]}] }
+function listOf(raw) { var m = /[?&]list=([A-Za-z0-9_-]{10,64})/.exec(raw); return m && !/^(RD|WL|LL|LM)/.test(m[1]) ? m[1] : ''; }      // มิกซ์อัตโนมัติและรายการส่วนตัวอ่านไม่ได้
+async function impGet(o) {
+  var r = await fetch(apiUrl('api/list?' + (o.list ? 'list=' + o.list : 'v=' + o.v)));
+  if (!r.ok) throw new Error(r.status);
+  return r.json();
+}
+// วางลิงก์คลิปเดียวที่มีหลายเพลง → เสนอให้แยก
+async function impHint(id) {
+  try {
+    var d = await impGet({ v:id }), v = d.items[0], n = v ? songTimes(v.times, v.sec).length : 0;
+    if (n) toast('คลิปนี้มี ' + n + ' เพลง', '', function(){ openImp({ v:id }, d); }, 'แยกเป็นรายเพลง');
+  } catch(_) {}
+}
+async function openImp(o, have) {
+  var seq = ++impSeq, d = have; imp = null;
+  el('impTitle').textContent = 'นำเข้าจาก YouTube'; el('impSum').textContent = 'กำลังอ่านรายการเพลงจาก YouTube...';
+  el('impBody').hidden = el('impOk').hidden = true; el('impQ').value = '';
+  if (!el('impDlg').open) el('impDlg').showModal();
+  try { if (!d) d = await impGet(o); } catch(e) {
+    if (seq === impSeq) el('impSum').textContent = e.message === '404' ? 'เปิด playlist นี้ไม่ได้ อาจเป็นส่วนตัวหรือถูกลบไปแล้ว ถ้าเป็นของคุณ ตั้งเป็น "ไม่เป็นสาธารณะ" (Unlisted) แล้ววางลิงก์อีกครั้ง'
+      : e.message === '429' ? 'มีการเรียกถี่เกินไป รอสักครู่แล้ววางลิงก์อีกครั้ง' : 'อ่านรายการจาก YouTube ไม่ได้ในตอนนี้ ลองวางลิงก์อีกครั้งภายหลัง';
+    return;
+  }
+  if (seq !== impSeq || !el('impDlg').open) return;
+  var ok = d.items.filter(function(v){ return v.embed && v.id && /^[A-Za-z0-9_-]{11}$/.test(v.id); });
+  var kar = ok.filter(isKar).length > ok.length/2, split = 0, n = 0;
+  imp = { title:String(d.title || (ok[0] ? ok[0].title : '')).slice(0,40), vids:ok.map(function(v) {
+    var t = songTimes(v.times, v.sec), k = isKar(v); if (t.length) split++;
+    var songs = t.length ? t.map(function(x) {
+      var who = / [-–—] ([^-–—]{2,60})$/.exec(x.title);      // "ชื่อเพลง - นักร้อง" → แสดงนักร้องแทนชื่อช่อง
+      return { len:(x.e || v.sec) - x.s, item:cleanItems([{ id:segId(v.id, x.s, x.e), title:x.title + (k && !/karaoke|คาราโอเก/i.test(x.title) ? ' (คาราโอเกะ)' : ''), ch:who ? who[1] : v.ch }])[0] };
+    }) : [{ len:v.sec, item:cleanItems([v])[0] }];
+    n += songs.length;
+    return { v:v, cut:!!t.length, songs:songs, odd:kar && !k };
+  }) };
+  // ชุดคาราโอเกะที่มีคลิปอื่นปน และคลิปยาวที่แยกไม่ได้ในชุดที่แยกได้ → ไม่ติ๊กไว้ให้
+  imp.vids.forEach(function(x){ x.long = !x.cut && split > 0 && x.v.sec > 15*60; x.on = x.songs.map(function(){ return !x.odd && !x.long; }); });
+  var bad = d.items.length - ok.length;
+  el('impTitle').textContent = d.title || (ok[0] ? ok[0].title : 'นำเข้าจาก YouTube');
+  el('impSum').textContent = ok.length.toLocaleString() + ' คลิป' + (split ? ' แยกได้ ' + n.toLocaleString() + ' เพลง' : '')
+    + (bad ? ' · เจ้าของไม่ให้เล่นนอก YouTube ' + bad + ' คลิป' : '') + (d.miss ? ' · อ่านไม่ได้ ' + d.miss + ' คลิป' : '') + (d.more ? ' · แสดง 500 คลิปแรก' : '');
+  if (!ok.length) return;
+  var sel = el('impTo'); sel.innerHTML = '';
+  function opt(v, t, into) { var p = document.createElement('option'); p.value = v; p.textContent = t; into.appendChild(p); }
+  function grp(t) { var g = document.createElement('optgroup'); g.label = t; sel.appendChild(g); return g; }
+  var g = grp('playlist ของฉัน'); opt('new', '+ สร้างใหม่: ' + uniqueName(imp.title), g);
+  lists.forEach(function(l){ opt('l:' + l.id, l.name + ' (' + l.items.length + ')', g); });
+  if (canSync()) { g = grp('playlist กลาง (ต้องกดบันทึกด้วยรหัส)'); opt('cnew', '+ สร้างชุดกลางใหม่: ' + cenFree(imp.title), g); cenAll().filter(function(l){ return !l.drop; }).forEach(function(l){ opt('c:' + l.id, '🎶 ' + l.name + ' (' + (l.items.length + l.add.length) + ')', g); }); }
+  impDraw(); el('impBody').hidden = el('impOk').hidden = false; el('impList').scrollTop = 0; el('impQ').focus();
+}
+function impDraw() {
+  var box = el('impList'); box.innerHTML = '';
+  imp.vids.forEach(function(x) {
+    var d = document.createElement('div'), one = !x.cut; d.className = 'imp-v'; x.box = d;
+    var note = x.odd ? 'ไม่ใช่คลิปคาราโอเกะ' : x.long ? 'คลิปยาว ไม่ได้เขียนเวลาแต่ละเพลงไว้' : '';
+    d.innerHTML = '<label class="imp-h"><input type="checkbox"><span>' + esc(x.v.title) + (note ? '<small>' + note + '</small>' : '') + '</span><small>' + (one ? fmtSec(x.v.sec) : x.songs.length + ' เพลง') + '</small></label>'
+      + (one ? '' : x.songs.map(function(s){ return '<label><input type="checkbox"><span>' + esc(s.item.title.replace(/ \(คาราโอเกะ\)$/, '')) + '</span><small>' + fmtSec(s.len) + '</small></label>'; }).join(''));
+    x.rows = one ? [d.firstChild] : [].slice.call(d.children, 1); x.head = d.querySelector('input');
+    x.text = x.songs.map(function(s){ return (s.item.title + ' ' + x.v.title).toLowerCase(); }); x.vis = x.songs.map(function(){ return true; });
+    d.onchange = function(e) {
+      var i = x.rows.indexOf(e.target.parentNode), on = e.target.checked;
+      if (i >= 0) x.on[i] = on; else x.on = x.on.map(function(o, j){ return x.vis[j] ? on : o; });      // หัวข้อ → เฉพาะเพลงที่เห็นอยู่
+      impCount();
+    };
+    box.appendChild(d);
+  });
+  impShow();
+}
+function impShow() {
+  if (!imp) return;
+  var w = el('impQ').value.toLowerCase().split(/\s+/).filter(Boolean);
+  imp.vids.forEach(function(x) {
+    x.vis = x.text.map(function(t){ return w.every(function(k){ return t.indexOf(k) >= 0; }); });
+    x.rows.forEach(function(r, i){ r.style.display = x.vis[i] ? '' : 'none'; });
+    x.box.hidden = x.vis.indexOf(true) < 0;
+  });
+  impCount();
+}
+function impTarget() {      // เพลงที่มีอยู่แล้วในปลายทาง
+  var v = el('impTo').value, a = [];
+  if (v.slice(0,2) === 'l:') a = (lists.find(function(l){ return l.id === v.slice(2); }) || { items:[] }).items;
+  if (v.slice(0,2) === 'c:') { var l = cenAll().find(function(c){ return c.id === v.slice(2); }); if (l) a = l.items.concat(l.add); }
+  return new Set(a.map(function(p){ return p.id; }));
+}
+function impItems() {
+  var at = impTarget(), out = [], dup = 0;
+  imp.vids.forEach(function(x){ x.songs.forEach(function(s, i){ if (!x.on[i]) return; if (at.has(s.item.id)) dup++; else { at.add(s.item.id); out.push(s.item); } }); });
+  return { items:out, dup:dup };
+}
+function impCount() {
+  if (!imp) return;
+  var all = true, any = false;
+  imp.vids.forEach(function(x) {
+    var n = 0, m = 0;
+    x.on.forEach(function(o, i) { x.rows[i].firstChild.checked = o; if (x.vis[i]) { m++; if (o) n++; } });
+    if (x.cut) { x.head.checked = m > 0 && n === m; x.head.indeterminate = n > 0 && n < m; }
+    if (m) any = true; if (n < m) all = false;
+  });
+  var r = impItems(), b = el('impOk');
+  b.disabled = !r.items.length; b.textContent = r.items.length ? 'เพิ่ม ' + r.items.length.toLocaleString() + ' เพลง' : r.dup ? 'มีอยู่แล้วทุกเพลง' : 'ยังไม่ได้เลือกเพลง';
+  b.title = r.dup ? 'ข้ามเพลงที่มีอยู่แล้ว ' + r.dup + ' เพลง' : '';
+  el('impAll').disabled = !any; el('impAll').textContent = any && all ? 'ไม่เลือกทั้งหมด' : 'เลือกทั้งหมด'; el('impAll').dataset.on = any && all ? '' : '1';
+}
+function impPick() {
+  var on = !!el('impAll').dataset.on;
+  imp.vids.forEach(function(x){ x.on = x.on.map(function(o, i){ return x.vis[i] ? on : o; }); }); impCount();
+}
+function impSave() {
+  var r = impItems(), v = el('impTo').value, n = r.items.length.toLocaleString(), skip = r.dup ? ' ข้ามที่มีอยู่แล้ว ' + r.dup : '';
+  if (!r.items.length) return;
+  el('impDlg').close(); closeSearch();
+  if (v[0] === 'c') {
+    var l = v === 'cnew' ? cenMake(imp.title) : cenAll().find(function(c){ return c.id === v.slice(2); });
+    var d = cenEd(l.id); d.add = d.add.concat(r.items); cenOpen(l.id); cenDraft(); showTab('c');
+    toast('ใส่ในชุดกลาง "' + l.name + '" แล้ว ' + n + ' เพลง' + skip + ' กดบันทึกเพื่อให้ทุกคนเห็น', 'ok'); return;
+  }
+  if (v === 'new') addList(imp.title, r.items);
+  else {
+    var t = lists.find(function(c){ return c.id === v.slice(2); }); if (!t) return;
+    t.items = t.items.concat(r.items); if (t.id === activeId) playlist = t.items;
+    saveState(); openList(t.id);
+  }
+  showTab('pl'); toast('เพิ่ม ' + n + ' เพลงเข้า "' + plName + '" แล้ว' + skip, 'ok');
+}
+
+// ── ปรับเวลาเริ่ม/จบของเพลงที่แยกมาจากคลิปรวม ──
+var cut = null;      // { id:รหัสเดิม, s, e, max }
+function openCut() {
+  var g = nowItem && segOf(nowItem.id); if (!g) return;
+  var len = 0; try { len = isPopped ? popDur : inlinePlayer.getDuration(); } catch(_) {}
+  cut = { id:nowItem.id, vid:vidOf(nowItem.id), title:nowItem.title, s:g.s, e:g.e || Math.round(g.s + len), open:!g.e, moved:false };
+  el('cutSong').textContent = nowItem.title;
+  var own = lists.some(function(l){ return l.items.some(function(p){ return p.id === cut.id; }); });
+  el('cutNote').textContent = own ? 'บันทึกแล้วใช้กับเพลงนี้ใน playlist ของคุณและคิวร้อง ส่วน playlist กลางไม่เปลี่ยน' : 'เพลงนี้ไม่ได้อยู่ใน playlist ของคุณ เวลาที่ปรับจะใช้เฉพาะครั้งนี้ ถ้าอยากเก็บไว้ กด 🤍 ก่อนแล้วค่อยปรับ';
+  cutShow(); el('cutDlg').onclose = function(){ if (cut.moved && !cut.done && nowItem && nowItem.id === cut.id && !gap && !fx) playNow(0); };      // ลองฟังแล้วไม่บันทึก → กลับไปใช้เวลาเดิม
+  el('cutDlg').showModal();
+}
+function cutShow() { el('cutS').textContent = fmtSec(cut.s); el('cutE').textContent = fmtSec(cut.e); }
+function cutMove(k, n) {
+  var v = cut[k] + n;
+  if (k === 's' ? v < 0 || v > cut.e - 10 : v < cut.s + 10 || (cut.open && n > 0)) return;      // เพลงสุดท้ายจบที่ท้ายคลิปอยู่แล้ว
+  cut[k] = v; if (k === 'e') cut.open = false; cutShow();
+}
+function cutId() { return segId(cut.vid, cut.s, cut.open ? 0 : cut.e); }
+function cutTry(k) {      // ลองฟังด้วยเวลาใหม่ โดยยังไม่บันทึก
+  if (gap || fx || !nowItem || vidOf(nowItem.id) !== cut.vid) { toast('เพลงนี้ไม่ได้เล่นอยู่แล้ว', 'err'); return; }
+  cut.moved = true; var keep = nowItem; nowItem = Object.assign({}, nowItem, { id:cutId() });
+  var at = k === 's' ? 0 : Math.max(0, cut.e - cut.s - 6);
+  try { playNow(at); } finally { nowItem = keep; }
+}
+function cutSave() {
+  var from = cut.id, to = cutId(); el('cutDlg').close();
+  if (to === from) return;
+  cut.done = true;
+  var pos = 0; try { pos = isPopped ? lastPopTime : inlinePlayer.getCurrentTime(); } catch(_) {}
+  var item = function(p){ return p.id === from ? cleanItems([{ id:to, title:p.title, ch:p.ch }])[0] : p; };
+  lists.forEach(function(l){ if (l.items.some(function(p){ return p.id === from; })) l.items = l.items.some(function(p){ return p.id === to; }) ? l.items.filter(function(p){ return p.id !== from; }) : l.items.map(item); });
+  playlist = activeList().items;
+  queue.forEach(function(e){ e.item = item(e.item); });
+  if (removedNextId === from) removedNextId = to;
+  var live = nowItem && nowItem.id === from && !finished;
+  if (nowItem && nowItem.id === from) { nowItem = item(nowItem); if (nowEntry) nowEntry.item = item(nowEntry.item); }
+  queueItems = []; document.querySelectorAll('#queueArea .vcard').forEach(function(c){ c.remove(); }); playlist.forEach(addQueueCard);
+  saveState(); saveQueue(); renderPl();
+  // เล่นต่อจากจุดเดิม ด้วยเวลาใหม่
+  if (live && !gap && !fx) { var a = segOf(from), b = segOf(to); playNow(cut.moved ? 0 : Math.max(0, pos + a.s - b.s)); }
+  toast('บันทึกเวลาใหม่แล้ว', 'ok');
 }
 
 // ── ปุ่ม ✕ บนการ์ดในหน้าหลัก ── เอาการ์ดออก และถ้าอยู่ใน playlist ก็เอาออกจาก playlist ด้วย (ไม่งั้นเปิดใหม่จะกลับมาอีก)

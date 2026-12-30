@@ -107,7 +107,7 @@ var central = [];
 if (API) fetch(API+'api/central').then(function(r){ return r.json(); }).then(function(d){
   var seen = {};
   (d.lists||[]).forEach(function(l){ l.items.forEach(function(v){
-    if (/^[A-Za-z0-9_-]{11}$/.test(v.id) && !seen[v.id]) { seen[v.id] = 1; central.push(v); }
+    if (/^[A-Za-z0-9_-]{11}(~\d{1,5}-\d{1,5})?$/.test(v.id) && !seen[v.id]) { seen[v.id] = 1; central.push(v); }
   }); });
   renderRec();
 }).catch(function(){});
@@ -126,7 +126,7 @@ function renderRec(){
 $('q').addEventListener('input', renderRec);
 function songRow(v){
   var d = document.createElement('div'); d.className = 'song';
-  d.innerHTML = '<img alt="" loading="lazy" src="https://i.ytimg.com/vi/'+encodeURIComponent(v.id)+'/mqdefault.jpg"><div><span class="t">'+esc(v.title)+'</span><span class="muted">'+esc(v.len)+'</span></div><button data-id="'+esc(v.id)+'"></button>';
+  d.innerHTML = '<img alt="" loading="lazy" src="https://i.ytimg.com/vi/'+encodeURIComponent(v.id.slice(0,11))+'/mqdefault.jpg"><div><span class="t">'+esc(v.title)+'</span><span class="muted">'+esc(v.len)+'</span></div><button data-id="'+esc(v.id)+'"></button>';
   var b = d.querySelector('button'); btnState(b); b.setAttribute('aria-label','ขอเพลง '+v.title);
   b.onclick = function(){ ask(v, b); };
   return d;
