@@ -906,8 +906,8 @@ function impBuild(one) {      // one = เฉพาะคลิปที่ว�
   impDraw(); el('impBody').hidden = el('impOk').hidden = false; el('impList').scrollTop = 0; el('impQ').focus();
 }
 // มิวสิกวิดีโอ: ดูจากชื่อคลิป · สั้นกว่า 1:30 = ตัวอย่าง/Shorts · ยาวกว่า 15 นาที = รวมเพลง
-var MV_YES = /(^|[^a-z])(m\/?v|music\s*video|official\s*video)(?![a-z])|มิวสิ[คก]\s*วิดีโอ|เอ็มวี/i, MV_NO = /pre-?launch|พร้อมกัน\s*\d|lyric|เนื้อเพลง|behind|making of|preview|ตัวอย่าง|ฝึกร้อง|backing track/i;
-function isMv(x) { var v = x.v, t = v.title; return MV_YES.test(t) && !MV_NO.test(t) && !AUTO_BAD.test(t) && !KAR_T.test(t) && v.sec >= 90 && (x.cut || v.sec <= 15*60); }
+var MV_YES = /(^|[^a-z])(m\/?v|music\s*video|official\s*video)(?![a-z])|มิวสิ[คก]\s*วิดีโอ|เอ็มวี/i, MV_NO = /รวมเพลง|long\s*play|playlist|highlight|(ดู|เนื้อหา)\s*mv|pre-?launch|พร้อมกัน\s*\d|lyric|เนื้อเพลง|behind|making of|preview|ตัวอย่าง|ฝึกร้อง|backing track/i;
+function isMv(x) { var v = x.v, t = v.title; return MV_YES.test(t) && !MV_NO.test(t) && !AUTO_BAD.test(t) && !KAR_T.test(t) && v.sec >= 90 && v.sec <= 15*60; }      // Non-Stop MV ที่แยกเป็นรายเพลงได้ก็ไม่เอา เพลงมักซ้ำกับ MV เดี่ยว
 // คาราโอเกะ: ชื่อคลิป (รวมที่พิมพ์ผิดบ่อย) หรือเป็นช่องคาราโอเกะที่ไม่ได้เขียนไว้ในชื่อคลิป
 var KAR_T = /k+a+r?a*o+k+e|คารา?โอ?เก|ฝึกร้อง|sing[\s-]?along/i, KAR_NO = /teaser|ทีเซอร์|trailer|ตัวอย่างเพลง|เบื้องหลัง|behind the|#?shorts\b|reaction|รีแอค|interview|สัมภาษณ์/i;
 function isKarV(v) { return KAR_T.test(v.title) || KAR_T.test(v.ch || '') && !MV_YES.test(v.title) && !KAR_NO.test(v.title); }
