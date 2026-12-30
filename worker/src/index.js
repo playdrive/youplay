@@ -1,6 +1,6 @@
 // ═══════════════════════════════════════════════════════════
 // YouPlay API สำหรับ Cloudflare Workers — ทำงานเหมือน /api/ ใน server.js
-//   GET  /api/search?q=   POST /api/room   GET|POST /api/request   POST /api/remote
+//   GET  /api/search?q=[&new=1][&keep=1]   POST /api/room   GET|POST /api/request   POST /api/remote
 //   GET|POST /api/central  (playlist กลาง — อ่านได้ทุกคน แก้ได้เมื่อมีรหัส CENTRAL_KEY · มีเฉพาะที่นี่)
 //   POST /api/sync  (ซิงก์ playlist ข้ามเครื่อง — มีเฉพาะที่นี่)
 // แก้กติกาที่นี่แล้วต้องแก้ใน server.js ด้วย (และกลับกัน)
@@ -8,7 +8,8 @@
 // ═══════════════════════════════════════════════════════════
 import { DurableObject } from 'cloudflare:workers';
 
-const CACHE_MS = 10 * 60 * 1000, KEY_CACHE_MS = 24 * 3600 * 1000, RATE_MAX = 60;   // ใช้ API key → จำผลนานขึ้นเพื่อประหยัดโควตา
+// keep=1 (ออโต้เพลย์) → จำผล 7 วัน เพราะใช้คำค้นชุดเดิมวนซ้ำ · ค้นหาปกติ 1 วัน
+const CACHE_MS = 10 * 60 * 1000, KEY_CACHE_MS = 24 * 3600 * 1000, KEEP_MS = 7 * KEY_CACHE_MS, RATE_MAX = 60;   // ใช้ API key → จำผลนานขึ้นเพื่อประหยัดโควตา
 const ROOM_IDLE = 150 * 1000, ROOM_TTL = 6 * 3600 * 1000;
 const WAIT_MAX = 50, MINE_MAX = 3, KEEP_MAX = 300, BODY_MAX = 200000;
 const RE_ROOM = /^[a-z0-9]{10}$/, RE_HEX = /^[a-f0-9]{32}$/, RE_VID = /^[A-Za-z0-9_-]{11}$/;
@@ -29,20 +30,29 @@ const runs = (t) => !t ? '' : t.simpleText || (t.runs || []).map((x) => x.text).
 const unescapeHtml = (s) => String(s || '').replace(/&(amp|lt|gt|quot|#39);/g,
   (_, e) => ({ amp: '&', lt: '<', gt: '>', quot: '"', '#39': "'" }[e]));
 
+// new=1 → เฉพาะคลิปที่ลงไม่เกิน 3 ปี · ใช้ต้นเดือนเป็นจุดตัด
+const NEW_YEARS = 3;
+const newSince = () => { const d = new Date(); return new Date(Date.UTC(d.getUTCFullYear() - NEW_YEARS, d.getUTCMonth(), 1)).toISOString(); };
+// ไม่มี API key → อ่านจากข้อความ "2 ปีที่ผ่านมา" (YouTube ปัดลง 3 ปี = เกิน 3 ปีแล้ว) · ไม่บอกอายุ = ไม่เอา
+const isNew = (t) => { const m = /(\d+)\s*(ปี|year)/i.exec(t); return !!t && (!m || +m[1] < NEW_YEARS); };
+
 export class Search extends DurableObject {
   hits = [];
 
-  async query(raw) {
+  async query(raw, fresh, keep) {
     const q = String(raw || '').trim().slice(0, 100);
     if (!q) return { status: 400, error: 'empty' };
-    const store = this.ctx.storage, key = 'q:' + q.toLowerCase(), now = Date.now(), hit = await store.get(key);
-    if (hit && now - hit.at < (this.env.YOUTUBE_API_KEY ? KEY_CACHE_MS : CACHE_MS)) return { status: 200, items: hit.items };
+    const store = this.ctx.storage, key = (fresh ? 'n:' : 'q:') + q.toLowerCase(), now = Date.now(), hit = await store.get(key);
+    if (hit && now - hit.at < (keep ? KEEP_MS : this.env.YOUTUBE_API_KEY ? KEY_CACHE_MS : CACHE_MS)) {
+      if (keep && !hit.keep) await store.put(key, { ...hit, keep: true });
+      return { status: 200, items: hit.items };
+    }
     this.hits = this.hits.filter((t) => now - t < 60000);
     if (this.hits.length >= RATE_MAX) return { status: 429, error: 'busy' };
     this.hits.push(now);
     try {
-      const items = await this.youtube(q);
-      await store.put(key, { at: now, items });
+      const items = await this.youtube(q, fresh);
+      await store.put(key, { at: now, items, ...(keep || (hit && hit.keep) ? { keep: true } : {}) });
       if (!(await store.getAlarm())) await store.setAlarm(now + KEY_CACHE_MS);   // ล้างผลค้นเก่าวันละครั้ง
       return { status: 200, items };
     } catch (e) {
@@ -51,14 +61,20 @@ export class Search extends DurableObject {
     }
   }
 
-  async alarm() { await this.ctx.storage.deleteAll(); }
+  async alarm() {          // ลบเฉพาะผลที่หมดอายุ
+    const store = this.ctx.storage, now = Date.now(), all = await store.list(), old = [];
+    for (const [k, v] of all) if (now - v.at >= (v.keep ? KEEP_MS : KEY_CACHE_MS)) old.push(k);
+    for (let i = 0; i < old.length; i += 128) await store.delete(old.slice(i, i + 128));
+    if (old.length < all.size) await store.setAlarm(now + KEY_CACHE_MS);
+  }
 
-  async youtube(q) {
+  async youtube(q, fresh) {
     let items = [];
     if (this.env.YOUTUBE_API_KEY) {
       const d = await fetchJson('https://www.googleapis.com/youtube/v3/search?' + new URLSearchParams({
         part: 'snippet', type: 'video', videoEmbeddable: 'true', maxResults: '20',
-        regionCode: 'TH', relevanceLanguage: 'th', q, key: this.env.YOUTUBE_API_KEY }));
+        regionCode: 'TH', relevanceLanguage: 'th', q, key: this.env.YOUTUBE_API_KEY,
+        ...(fresh ? { publishedAfter: newSince() } : {}) }));
       items = (d.items || []).map((v) => ({ id: v.id && v.id.videoId,
         title: unescapeHtml(v.snippet.title), ch: unescapeHtml(v.snippet.channelTitle), len: '' }));
     } else {
@@ -69,7 +85,7 @@ export class Search extends DurableObject {
       (function walk(n) {
         if (!n || typeof n !== 'object') return;
         const v = n.videoRenderer;
-        if (v) items.push({ id: v.videoId, title: runs(v.title), ch: runs(v.ownerText), len: runs(v.lengthText) });
+        if (v) (!fresh || isNew(runs(v.publishedTimeText))) && items.push({ id: v.videoId, title: runs(v.title), ch: runs(v.ownerText), len: runs(v.lengthText) });
         else for (const k in n) walk(n[k]);
       })(d.contents);
     }
@@ -280,7 +296,7 @@ async function route(req, env, url) {
   const central = async (q) => { const r = await one(env.CENTRAL, 'all').fetch(q); return new Response(r.body, r); };   // ส่งผ่านทั้งก้อน ไม่แกะซ้ำ
   if (req.method === 'GET') {
     if (p === '/api/health') return json({ status: 'ok', app: 'play', ts: Date.now() });
-    if (p === '/api/search') return reply(await one(env.SEARCH, 'all').query(url.searchParams.get('q')));
+    if (p === '/api/search') return reply(await one(env.SEARCH, 'all').query(url.searchParams.get('q'), url.searchParams.get('new') === '1', url.searchParams.get('keep') === '1'));
     if (p === '/api/central') return central(req);
     if (p === '/api/request') {
       const room = url.searchParams.get('room') || '';

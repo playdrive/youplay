@@ -101,10 +101,13 @@ function setFill(id) {
 
 // ── ออโต้เพลย์: เลือกแนวแล้วสุ่มเพลงจาก YouTube เล่นไปเรื่อย ๆ (ใช้กลไกเดียวกับเพลงคั่นเวลา คิวร้องจึงแทรกได้เสมอ) ──
 // ค้นด้วยชื่อแนว (q) เป็นหลัก · ชื่อศิลปิน (a) ใช้เติมเมื่อค้นด้วยแนวแล้วได้เพลงน้อย
+// คำที่ขึ้นต้นด้วย new: = เอาเฉพาะคลิปที่ลงไม่เกิน 3 ปี (เซิร์ฟเวอร์กรองวันที่ให้)
 // ค้นวันละไม่เกิน 5 คำต่อแนว ทุกเครื่องได้คำเดียวกัน → เซิร์ฟเวอร์จำผลไว้ใช้ร่วมกัน ไม่เปลืองโควตา · คำเปลี่ยนทุกวัน
 var AUTO_DAY = 5, AUTO_FEW = 25, AUTO_MAX = 12*3600, AUTO_MIN = 75;      // วินาที: ยาวกว่านี้ = ถ่ายทอดสด สั้นกว่านี้ = คลิปสั้น · คลิปรวมเพลงยาวเล่นได้
 var AUTO = [
   { id:'mix',  name:'🎲 ทุกแนว' },
+  { id:'new',  name:'🆕 ไทยใหม่', q:['new:เพลงไทยใหม่ล่าสุด official mv','new:t-pop official mv','new:เพลงรักใหม่ official mv','new:เพลงอินดี้ไทยใหม่ official mv','new:เพลงอกหักใหม่ official mv','new:เพลงร็อคไทยใหม่ official mv','new:เพลงแร็พไทยใหม่ official mv','new:เพลงป๊อปไทยใหม่ official mv','new:เพลงประกอบละครใหม่ official mv'],
+    a:[] },
   { id:'thai', name:'🎵 ไทยฮิต', q:['เพลงไทยใหม่ล่าสุด official mv','เพลงรักไทย official mv','เพลงอกหัก official mv','เพลงอินดี้ไทย official mv','เพลงร็อคไทย official mv','เพลงไทยสากล official mv','เพลงป๊อปไทย official mv','เพลงประกอบละคร official mv'],
     a:['bodyslam official mv','potato official mv','cocktail วง official mv','ปาล์มมี่ official mv','three man down เพลง','ดา เอ็นโดรฟิน official mv'] },
   { id:'90',   name:'📼 ไทยยุค 90', q:['เพลงไทยยุค 90 official mv','เพลงร็อคไทยยุค 90 official mv','เพลงสตริงยุค 90 official mv','เพลง rs ยุค 90 official mv','เพลงรักยุค 90 official mv','เพลงแกรมมี่ยุค 90 official mv'],
@@ -124,6 +127,11 @@ var AUTO_BAD = /concert|คอนเสิร์[ตท]|\blive\b|ไลฟ์|�
 // ออโต้เพลย์เล่นเฉพาะเพลงที่มีเสียงร้อง ไม่ว่าจะเปิดโหมดคาราโอเกะอยู่หรือไม่
 var AUTO_KAR = /karaoke|คาราโอเก|คาราโอะเก|backing track|instrumental|minus ?one|ตัดเสียงร้อง|ดนตรีล้วน/i;
 var AUTO_COVER = /\bcover(ed|s)?\b|คัฟเวอร์|โคฟเวอร์|คัพเวอร์/i;      // เอาแต่ต้นฉบับ (เว้นแต่ผู้ใช้พิมพ์คำว่า cover เอง)
+// คลิปเพิ่งลง แต่เป็นเพลงเก่านำมาลงใหม่ หรือรวมเพลงที่ไม่รู้ว่าข้างในใหม่จริงไหม → ไม่นับเป็นเพลงใหม่
+function autoOld(t) {
+  var y = (t.match(/(?:19|20)\d\d|25\d\d/g) || []).map(function(x){ return +x > 2400 ? x - 543 : +x; });
+  return /รวม\s*(เพลง|ฮิต|\d)|\d+\s*(เพลง|songs)|playlist|long ?play|non-?stop|medley|ฟังยาว|ต่อเนื่อง|ชั่วโมง|ยุค\s*\d|เพลงเก่า|อมตะ|ต้นฉบับ|remaster/i.test(t) || y.some(function(x){ return x < new Date().getFullYear() - 3; });
+}
 function autoOk(p) { return !AUTO_KAR.test(p.title + ' ' + p.ch); }
 var autoG = '', autoItems = [], autoQ = [], autoBusy = null, autoGen = 0, autoErr = false;
 var autoTag = {}, autoSrc = {}, autoN = 0;      // เพลง → มาจากคำค้นที่เท่าไร (คำค้นส่วนใหญ่คือชื่อศิลปิน ใช้สลับไม่ให้ศิลปินเดิมติดกัน)
@@ -140,7 +148,7 @@ function autoQueries(id) {      // คำค้นของวันนี้
     return /[ก-๙]/.test(own) ? ['แนวเพลง' + g + ' เพลงไทย', 'แนวเพลง' + g + ' official mv', 'แนวเพลง' + g] : [g + ' songs official', g + ' music official video', g + ' official audio'];
   }
   if (own) return [own + ' official mv', own + ' เพลง', own + ' official audio'];
-  if (id === 'mix') { autoSpare = []; return shuf(AUTO.filter(function(g){ return g.q; }).map(function(g){ return pick(g.q, 1)[0]; })); }
+  if (id === 'mix') { autoSpare = []; return shuf(AUTO.filter(function(g){ return g.q; }).map(function(g){ return pick(g.q, AUTO_DAY)[0]; })); }
   var a = autoOf(id), qs = pick(a.q, AUTO_DAY), names = pick(a.a, AUTO_DAY), need = AUTO_DAY - qs.length;
   autoSpare = names.slice(need, need + 2);
   return shuf(qs.concat(names.slice(0, need)));
@@ -157,13 +165,13 @@ function autoMatch(items, own) {
 // ดึงเพลงเพิ่มอีก 1 คำค้น คืน true ถ้าได้เพลงใหม่
 async function autoFetch(gen) {
   while (autoQ.length && gen === autoGen) {
-    var own = autoOf(autoG).own, r;
-    try { r = await fetch(apiUrl('api/search?q=') + encodeURIComponent(autoQ[0])); if (!r.ok) throw 0; r = await r.json(); }
+    var own = autoOf(autoG).own, isNew = autoQ[0].slice(0,4) === 'new:', r;
+    try { r = await fetch(apiUrl('api/search?keep=1&q=') + encodeURIComponent(isNew ? autoQ[0].slice(4) : autoQ[0]) + (isNew ? '&new=1' : '')); if (!r.ok) throw 0; r = await r.json(); }
     catch(_) { if (gen === autoGen) autoErr = true; return false; }                       // เน็ตหลุดหรือโควตาหมด → เก็บคำนี้ไว้ลองใหม่
     if (gen !== autoGen) return false;
     autoErr = false; autoQ.shift();
     var got = shuf(cleanItems(r.items).filter(function(p) {
-      return !AUTO_BAD.test(p.title) && autoOk(p) && (AUTO_COVER.test(own || '') || !AUTO_COVER.test(p.title + ' ' + p.ch)) && !autoItems.some(function(x){ return x.id === p.id; });
+      return !AUTO_BAD.test(p.title) && autoOk(p) && !(isNew && autoOld(p.title)) && (AUTO_COVER.test(own || '') || !AUTO_COVER.test(p.title + ' ' + p.ch)) && !autoItems.some(function(x){ return x.id === p.id; });
     }));
     if (own && !autoGenre(own)) got = autoMatch(got, own);
     if (!autoQ.length && autoItems.length + got.length < AUTO_FEW) { autoQ = autoSpare; autoSpare = []; }
