@@ -312,7 +312,7 @@ export class Sync extends DurableObject {
 
 // ── playlist กลาง (มีตัวเดียวทั้งระบบ) ──
 // รหัสแก้ไข:  npx wrangler secret put CENTRAL_KEY · มีได้หลายชุด ส่งมาเป็นรายการแก้ทีละอย่าง (ops) จึงช่วยกันแก้หลายคนได้โดยไม่ทับกัน
-const CENTRAL_MAX = 100000, CENTRAL_LISTS = 50, CENTRAL_PART = 1000, CENTRAL_BODY = 2000000, RE_LIST = /^[a-z0-9]{1,24}$/;
+const CENTRAL_MAX = 200000, CENTRAL_LISTS = 50, CENTRAL_PART = 1000, CENTRAL_BODY = 2000000, RE_LIST = /^[a-z0-9]{1,24}$/;
 const sameKey = async (a, b) => {
   const h = async (s) => new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s)));
   const [x, y] = await Promise.all([h(a), h(b)]);
@@ -358,7 +358,7 @@ export class Central extends DurableObject {
     }
     l.n = l.c.reduce((n, c) => n + c[2], 0);
   }
-  // ทั้งหมดในก้อนเดียว (หน้าเว็บรุ่นก่อน) — ทยอยส่ง ไม่ต่อข้อความ 100,000 เพลงในหน่วยความจำ
+  // ทั้งหมดในก้อนเดียว (หน้าเว็บรุ่นก่อน) — ทยอยส่ง ไม่ต่อข้อความ 200,000 เพลงในหน่วยความจำ
   full(i, extra = '') {
     const me = this, enc = new TextEncoder();
     async function* gen() {

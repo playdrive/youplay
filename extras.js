@@ -1612,7 +1612,7 @@ function renderSync() {
 // เพิ่ม/ลบได้อิสระ เก็บเป็นรายการรอบันทึกในเครื่องก่อน แล้วถามรหัสตอนกดบันทึก
 // มีได้หลายชุด · cenL = ชุดที่บันทึกแล้ว · cenDr = สิ่งที่แก้แต่ยังไม่บันทึก แยกตามชุด {name, made, drop, add:[เพลง], del:[id]}
 var cenKey = lsGet('yp5_cenkey', '') || '', cenAt = 0, cenBusy = false, CEN_STEP = 5000, cenV = 0, cenL = [], cenDr = {}, cenSel = lsGet('yp5_censel', '') || '';
-var CEN_ERR = { key:'รหัสไม่ถูกต้อง ลองใส่อีกครั้ง', nokey:'ยังไม่ได้ตั้งรหัสเพลงทั้งหมดใน Cloudflare', busy:'ใส่รหัสผิดหลายครั้ง รอ 1 นาทีแล้วลองใหม่', full:'เพลงทั้งหมดเก็บได้รวม 100,000 เพลง ลบเพลงที่ไม่ใช้ก่อน', lists:'มีชุดเพลงได้ไม่เกิน 50 ชุด ลบชุดที่ไม่ใช้ก่อน', big:'เพลงที่รอบันทึกมากเกินไป เอาออกบางส่วนแล้วบันทึกทีละรอบ' };
+var CEN_ERR = { key:'รหัสไม่ถูกต้อง ลองใส่อีกครั้ง', nokey:'ยังไม่ได้ตั้งรหัสเพลงทั้งหมดใน Cloudflare', busy:'ใส่รหัสผิดหลายครั้ง รอ 1 นาทีแล้วลองใหม่', full:'เพลงทั้งหมดเก็บได้รวม 200,000 เพลง ลบเพลงที่ไม่ใช้ก่อน', lists:'มีชุดเพลงได้ไม่เกิน 50 ชุด ลบชุดที่ไม่ใช้ก่อน', big:'เพลงที่รอบันทึกมากเกินไป เอาออกบางส่วนแล้วบันทึกทีละรอบ' };
 function cenBase(id) { return cenL.find(function(l){ return l.id === id; }); }
 function cenEd(id) { return cenDr[id] || (cenDr[id] = { add:[], del:[] }); }
 // ทุกชุดตามที่จะเป็นหลังบันทึก
@@ -1622,7 +1622,7 @@ function cenAll() {
   return sortNames(a);
 }
 function cenCur() { var a = cenAll(); return a.find(function(l){ return l.id === cenSel; }) || a[0] || null; }
-// เพลงกลางมีได้ถึง 100,000 เพลง → จำชุดรหัสและชื่อตัวพิมพ์เล็กของแต่ละรายการไว้ ไม่ไล่หาใหม่ทุกครั้ง
+// เพลงกลางมีได้ถึง 200,000 เพลง → จำชุดรหัสและชื่อตัวพิมพ์เล็กของแต่ละรายการไว้ ไม่ไล่หาใหม่ทุกครั้ง
 var cenIds = new WeakMap(), cenLow = new WeakMap();
 function cenHas(a, id) {
   if (a.length < 40) return a.some(function(p){ return p.id === id; });
