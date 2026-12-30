@@ -1,6 +1,6 @@
 // ═══════════════════════════════════════════════════════════
 // YouPlay API สำหรับ Cloudflare Workers — ทำงานเหมือน /api/ ใน server.js
-//   GET  /api/search?q=[&new=1][&keep=1]   POST /api/room   GET|POST /api/request   POST /api/remote
+//   GET  /api/search?q=[&new=1][&keep=1[&page=2|3]]   POST /api/room   GET|POST /api/request   POST /api/remote
 //   GET|POST /api/central  (playlist กลาง — อ่านได้ทุกคน แก้ได้เมื่อมีรหัส CENTRAL_KEY · มีเฉพาะที่นี่)
 //   POST /api/sync  (ซิงก์ playlist ข้ามเครื่อง — มีเฉพาะที่นี่)
 // แก้กติกาที่นี่แล้วต้องแก้ใน server.js ด้วย (และกลับกัน)
@@ -8,7 +8,7 @@
 // ═══════════════════════════════════════════════════════════
 import { DurableObject } from 'cloudflare:workers';
 
-// keep=1 (ออโต้เพลย์) → จำผล 7 วัน เพราะใช้คำค้นชุดเดิมวนซ้ำ · ค้นหาปกติ 1 วัน
+// keep=1 (เล่นเพลงต่อเนื่อง) → จำผล 7 วัน เพราะใช้คำค้นชุดเดิมวนซ้ำ · ค้นหาปกติ 1 วัน
 const CACHE_MS = 10 * 60 * 1000, KEY_CACHE_MS = 24 * 3600 * 1000, KEEP_MS = 7 * KEY_CACHE_MS, RATE_MAX = 60;   // ใช้ API key → จำผลนานขึ้นเพื่อประหยัดโควตา
 const ROOM_IDLE = 150 * 1000, ROOM_TTL = 6 * 3600 * 1000;
 const WAIT_MAX = 50, MINE_MAX = 3, KEEP_MAX = 300, BODY_MAX = 200000;
@@ -54,20 +54,21 @@ const isNew = (t) => { const m = /(\d+)\s*(ปี|year)/i.exec(t); return !!t &&
 export class Search extends DurableObject {
   hits = [];
 
-  async query(raw, fresh, keep) {
+  // keep → ขอ 50 คลิปต่อครั้ง (โควตาเท่าเดิม) และขอหน้า 2-3 ได้ ถ้าหน้าก่อนหน้ายังจำไว้อยู่
+  async query(raw, fresh, keep, page) {
     const q = String(raw || '').trim().slice(0, 100);
     if (!q) return { status: 400, error: 'empty' };
-    const store = this.ctx.storage, key = (fresh ? 'n:' : 'q:') + q.toLowerCase(), now = Date.now(), hit = await store.get(key);
-    if (hit && now - hit.at < (keep ? KEEP_MS : this.env.YOUTUBE_API_KEY ? KEY_CACHE_MS : CACHE_MS)) {
-      if (keep && !hit.keep) await store.put(key, { ...hit, keep: true });
-      return { status: 200, items: hit.items };
-    }
+    const store = this.ctx.storage, now = Date.now(), n = keep && (page === 2 || page === 3) ? page : 1;
+    const at = (i) => (keep ? 'k' + i : '') + (fresh ? 'n:' : 'q:') + q.toLowerCase(), key = at(n), hit = await store.get(key);
+    if (hit && now - hit.at < (keep ? KEEP_MS : this.env.YOUTUBE_API_KEY ? KEY_CACHE_MS : CACHE_MS)) return { status: 200, items: hit.items };
+    let token = '';
+    if (n > 1) { const prev = await store.get(at(n - 1)); token = (prev && prev.next) || ''; if (!token) return { status: 200, items: [] }; }
     this.hits = this.hits.filter((t) => now - t < 60000);
     if (this.hits.length >= RATE_MAX) return { status: 429, error: 'busy' };
     this.hits.push(now);
     try {
-      const items = await retry(() => this.youtube(q, fresh));
-      await store.put(key, { at: now, items, ...(keep || (hit && hit.keep) ? { keep: true } : {}) });
+      const { items, next } = await retry(() => this.youtube(q, fresh, keep, token));
+      await store.put(key, { at: now, items, ...(keep ? { keep: true, next } : {}) });
       if (!(await store.getAlarm())) await store.setAlarm(now + KEY_CACHE_MS);   // ล้างผลค้นเก่าวันละครั้ง
       return { status: 200, items };
     } catch (e) {
@@ -83,13 +84,14 @@ export class Search extends DurableObject {
     if (old.length < all.size) await store.setAlarm(now + KEY_CACHE_MS);
   }
 
-  async youtube(q, fresh) {
-    let items = [];
+  async youtube(q, fresh, keep, token) {
+    let items = [], next = '';
     if (this.env.YOUTUBE_API_KEY) {
       const d = await fetchJson('https://www.googleapis.com/youtube/v3/search?' + new URLSearchParams({
-        part: 'snippet', type: 'video', videoEmbeddable: 'true', maxResults: '20',
+        part: 'snippet', type: 'video', videoEmbeddable: 'true', maxResults: keep ? '50' : '20',
         regionCode: 'TH', relevanceLanguage: 'th', q, key: this.env.YOUTUBE_API_KEY,
-        ...(fresh ? { publishedAfter: newSince() } : {}) }));
+        ...(token ? { pageToken: token } : {}), ...(fresh ? { publishedAfter: newSince() } : {}) }));
+      next = d.nextPageToken || '';
       items = (d.items || []).map((v) => ({ id: v.id && v.id.videoId,
         title: unescapeHtml(v.snippet.title), ch: unescapeHtml(v.snippet.channelTitle), len: '' }));
     } else {
@@ -105,7 +107,7 @@ export class Search extends DurableObject {
       })(d.contents);
     }
     const seen = new Set();
-    return items.filter((v) => RE_VID.test(v.id || '') && !seen.has(v.id) && seen.add(v.id)).slice(0, 24);
+    return { items: items.filter((v) => RE_VID.test(v.id || '') && !seen.has(v.id) && seen.add(v.id)).slice(0, keep ? 50 : 24), next };
   }
 }
 
@@ -311,7 +313,7 @@ async function route(req, env, url) {
   const central = async (q) => { const r = await one(env.CENTRAL, 'all').fetch(q); return new Response(r.body, r); };   // ส่งผ่านทั้งก้อน ไม่แกะซ้ำ
   if (req.method === 'GET') {
     if (p === '/api/health') return json({ status: 'ok', app: 'play', ts: Date.now() });
-    if (p === '/api/search') return reply(await one(env.SEARCH, 'all').query(url.searchParams.get('q'), url.searchParams.get('new') === '1', url.searchParams.get('keep') === '1'));
+    if (p === '/api/search') return reply(await one(env.SEARCH, 'all').query(url.searchParams.get('q'), url.searchParams.get('new') === '1', url.searchParams.get('keep') === '1', +url.searchParams.get('page')));
     if (p === '/api/central') return central(req);
     if (p === '/api/request') {
       const room = url.searchParams.get('room') || '';

@@ -145,18 +145,19 @@ function startFill() {      // สุ่มไม่ซ้ำจนครบท�
   var l = fillList(); if (!l) return false;
   fillBag = fillBag.filter(function(id){ return l.items.some(function(p){ return p.id === id; }); });
   if (autoG && autoStale()) fillBag = [];
-  if (!fillBag.length && autoG) fillBag = autoSpread(l.items.map(function(p){ return p.id; }));
+  if (!fillBag.length && autoG) fillBag = autoAgain();
   if (!fillBag.length) {
     fillBag = l.items.map(function(p){ return p.id; });
     for (var i = fillBag.length-1; i > 0; i--) { var j = Math.floor(Math.random()*(i+1)), x = fillBag[i]; fillBag[i] = fillBag[j]; fillBag[j] = x; }
     if (fillBag.length > 1 && nowItem && fillBag[0] === nowItem.id) fillBag.push(fillBag.shift());
   }
   var id = fillBag.shift(); popDur = 0;
-  if (autoG && (fillBag.length < 3 || !autoOne())) autoAll();
+  if (autoG) autoHear(id);
   curIdx = -1; curRemoved = true; removedNextId = null; nowEntry = null;
   nowItem = l.items.find(function(p){ return p.id === id; });
   filling = true;
   playNow(0); renderQueue();
+  if (autoG) autoTop();
   setSt('ok', (autoG ? 'เล่นเพลงต่อเนื่อง ' + l.name : 'เพลงคั่นเวลา') + ': ' + nowItem.title);
   return true;
 }
@@ -172,10 +173,10 @@ function setFill(id) {
 }
 
 // ── เล่นเพลงต่อเนื่อง: เลือกแนวแล้วสุ่มเพลงจาก YouTube เล่นไปเรื่อย ๆ (ใช้กลไกเดียวกับเพลงคั่นเวลา คิวร้องจึงแทรกได้เสมอ) ──
-// ค้นด้วยชื่อแนว (q) เป็นหลัก · ชื่อศิลปิน (a) ใช้เติมเมื่อค้นด้วยแนวแล้วได้เพลงน้อย
+// ค้นด้วยชื่อแนว (q) เป็นหลัก · ชื่อศิลปิน (a) แทรกตอนเติมเพลง
 // คำที่ขึ้นต้นด้วย new: = เอาเฉพาะคลิปที่ลงไม่เกิน 3 ปี (เซิร์ฟเวอร์กรองวันที่ให้)
-// ค้นวันละไม่เกิน 5 คำต่อแนว ทุกเครื่องได้คำเดียวกัน → เซิร์ฟเวอร์จำผลไว้ใช้ร่วมกัน ไม่เปลืองโควตา · คำเปลี่ยนทุกวัน
-var AUTO_DAY = 5, AUTO_FEW = 25, AUTO_MAX = 12*3600, AUTO_MIN = 75;      // วินาที: ยาวกว่านี้ = ถ่ายทอดสด สั้นกว่านี้ = คลิปสั้น · คลิปรวมเพลงยาวเล่นได้
+// เริ่มด้วย 5 คำต่อแนว (ทุกเครื่องได้คำเดียวกัน เซิร์ฟเวอร์จำผลไว้ใช้ร่วมกัน) · เพลงใกล้หมดค่อยค้นคำถัดไป จึงเล่นต่อได้เรื่อยๆ โดยไม่เปลืองโควตา
+var AUTO_DAY = 5, AUTO_MAX = 12*3600, AUTO_MIN = 75;      // วินาที: ยาวกว่านี้ = ถ่ายทอดสด สั้นกว่านี้ = คลิปสั้น · คลิปรวมเพลงยาวเล่นได้
 var AUTO = [
   { id:'mix',  name:'🎲 ทุกแนว' },
   { id:'new',  name:'🆕 ไทยใหม่', q:['new:เพลงไทยใหม่ล่าสุด official mv','new:t-pop official mv','new:เพลงรักใหม่ official mv','new:เพลงอินดี้ไทยใหม่ official mv','new:เพลงอกหักใหม่ official mv','new:เพลงร็อคไทยใหม่ official mv','new:เพลงแร็พไทยใหม่ official mv','new:เพลงป๊อปไทยใหม่ official mv','new:เพลงประกอบละครใหม่ official mv'],
@@ -210,47 +211,84 @@ var autoTag = {}, autoSrc = {}, autoN = 0;      // เพลง → มาจา
 // id = แนวใน AUTO หรือ 'q:' + คำที่ผู้ใช้พิมพ์เอง (แนวเพลงหรือนักร้อง)
 function autoOf(id) { return id.slice(0,2) === 'q:' ? { id:id, name:'"' + id.slice(2) + '"', own:id.slice(2) } : AUTO.find(function(g){ return g.id === id; }); }
 function autoGenre(t) { return /^(เพลง|แนว)|^(แจ๊[สซ]|บอสซ่า.*|ร็อ[คก]|ป[๊็]อป|ฮิปฮอป|แร[็๊]?[พป]|อินดี้|หมอลำ|สตริง|โฟล์ค.*|เร้กเก้|ดิสโก้|บลูส์|คลาสสิก|บรรเลง|ลำวง|สามช่า|คันทรี่?|เมทัล|อะคูสติก|jazz|bossa.*|rock|pop|hip ?hop|rap|r&b|edm|indie|reggae|disco|blues|classical|country|metal|acoustic|soul|lofi|lo-fi)$/i.test(t); }
-var autoSpare = [];             // ชื่อศิลปินสำรอง ใช้เมื่อค้นครบแล้วยังได้เพลงน้อย
-function autoQueries(id) {      // คำค้นของวันนี้
+// คำค้นชุดถัดไป ใช้เมื่อเพลงใกล้หมด · '2>คำ' = หน้า 2 ของคำนั้น
+var autoLater = [], autoTopGen = -1, autoTold = false;
+// เพลงที่เล่นไปแล้วใน 7 วัน { id:เวลา } → เปิดใหม่ก็ไม่เจอเพลงเดิม
+var HEARD_MS = 7*86400000, autoHeard = (function(){ var o = {}, a = lsGet('yp5_heard', []); (Array.isArray(a) ? a : []).forEach(function(x){ if (x && x[1] > Date.now() - HEARD_MS) o[x[0]] = x[1]; }); return o; })();
+function autoHear(id) {
+  autoHeard[id] = Date.now();
+  var a = Object.keys(autoHeard).map(function(k){ return [k, autoHeard[k]]; }).sort(function(x, y){ return x[1] - y[1]; });
+  while (a.length > 1000) delete autoHeard[a.shift()[0]];
+  lsSet('yp5_heard', a);
+}
+// ไม่มีเพลงใหม่แล้ว → วนเพลงที่เล่นไปนานที่สุดก่อน
+function autoAgain() {
+  var ids = autoItems.map(function(p){ return p.id; }).filter(function(id){ return autoItems.length < 2 || !nowItem || id !== nowItem.id; });
+  ids.sort(function(a, b){ return (autoHeard[a]||0) - (autoHeard[b]||0); });
+  if (autoErr && !autoTold && ids.some(function(id){ return autoHeard[id]; })) { autoTold = true; toast('หาเพลงใหม่จาก YouTube ไม่ได้ในตอนนี้ เล่นจากชุดเดิมไปก่อน', 'err'); }
+  return autoSpread(ids.slice(0, Math.ceil(ids.length / 2)));
+}
+function autoNew(id) { return !autoHeard[id]; }
+function autoThin() {      // เพลงที่ยังไม่เคยเล่นใกล้หมด หรือเหลือจากคำค้นเดียว
+  return fillBag.filter(autoNew).length < 8 || (!autoOne() && fillBag.every(function(id){ return autoSrc[id] === autoSrc[fillBag[0]]; }));
+}
+async function autoTop() {      // เติมเพลงใหม่ก่อนหมด ค้นเท่าที่ต้องใช้
+  var gen = autoGen; if (autoTopGen === gen) return;
+  autoTopGen = gen;
+  for (var i = 0; i < 3 && gen === autoGen && autoThin() && (autoQ.length || autoLater.length); i++) {
+    if (!autoQ.length) autoQ = autoLater.splice(0, autoOne() ? 1 : 3);
+    while (await autoMore() && gen === autoGen && autoQ.length && !autoOne());
+    if (autoErr) break;
+  }
+  if (autoTopGen === gen) autoTopGen = -1;
+}
+function autoQueries(id) {      // คำค้นของวันนี้ · ที่เหลือเก็บใน autoLater
   var day = Math.floor((Date.now() + 7*3600000) / 86400000);
-  function pick(l, n) { var o = []; for (var i = 0; i < n && i < l.length; i++) o.push(l[(day*n + i) % l.length]); return o; }
+  function own3(l) { autoLater = autoPage(l, 2).concat(autoPage(l, 3)); return l; }
   var own = autoOf(id).own;
   if (own && autoGenre(own)) {      // แนวเพลง → ต้องบอกว่าเป็น "แนว" ไม่งั้นได้นักร้องที่ชื่อเหมือนแนว เช่น แจ๊ส
     var g = own.replace(/^(แนวเพลง|เพลง|แนว)\s*/, '');
-    return /[ก-๙]/.test(own) ? ['แนวเพลง' + g + ' เพลงไทย', 'แนวเพลง' + g + ' official mv', 'แนวเพลง' + g] : [g + ' songs official', g + ' music official video', g + ' official audio'];
+    return own3(/[ก-๙]/.test(own) ? ['แนวเพลง' + g + ' เพลงไทย', 'แนวเพลง' + g + ' official mv', 'แนวเพลง' + g] : [g + ' songs official', g + ' music official video', g + ' official audio']);
   }
-  if (own) return [own + ' official mv', own + ' เพลง', own + ' official audio'];
-  if (id === 'mix') { autoSpare = []; return shuf(AUTO.filter(function(g){ return g.q; }).map(function(g){ return pick(g.q, AUTO_DAY)[0]; })); }
-  var a = autoOf(id), qs = pick(a.q, AUTO_DAY), names = pick(a.a, AUTO_DAY), need = AUTO_DAY - qs.length;
-  autoSpare = names.slice(need, need + 2);
-  return shuf(qs.concat(names.slice(0, need)));
+  if (own) return own3([own + ' official mv', own + ' เพลง', own + ' official audio']);
+  if (id === 'mix') {
+    var gs = AUTO.filter(function(g){ return g.q; }), first = gs.map(function(g){ return g.q[day * AUTO_DAY % g.q.length]; });
+    var all = gs.reduce(function(o, g){ return o.concat(g.q); }, []);
+    autoLater = shuf(all.filter(function(x){ return first.indexOf(x) < 0; })).concat(shuf(autoPage(all, 2)));
+    return shuf(first);
+  }
+  var a = autoOf(id), k = day * AUTO_DAY % a.q.length, q = a.q.slice(k).concat(a.q.slice(0, k)), names = shuf(a.a.slice());
+  // คำที่เหลือก่อน แล้วค่อยหน้า 2-3 ของทุกคำ · แทรกชื่อศิลปิน 1 คำต่อทุก 2 คำ จะได้ไม่ติดศิลปินเดียว
+  q.slice(AUTO_DAY).concat(autoPage(q, 2), autoPage(q, 3)).forEach(function(x, i){ autoLater.push(x); if (i % 2 && names.length) autoLater.push(names.shift()); });
+  return shuf(q.slice(0, AUTO_DAY));
 }
+function autoPage(l, n) { return l.map(function(x){ return n + '>' + x; }); }
 function shuf(a) { for (var i = a.length-1; i > 0; i--) { var j = Math.floor(Math.random()*(i+1)), x = a[i]; a[i] = a[j]; a[j] = x; } return a; }
 // ระบุนักร้องมา → ถ้ามีคลิปที่ชื่อหรือช่องตรงคำพอสมควร ใช้เฉพาะที่ตรง (พิมพ์แนวเพลงมักไม่ตรงชื่อคลิป → ใช้ทั้งหมด)
-function autoMatch(items, own) {
+function autoMatch(items, own, strict) {
   var w = own.toLowerCase().split(/\s+/), hit = items.filter(function(p) {
     var t = (p.title + ' ' + p.ch).toLowerCase();
     return w.every(function(x){ return t.indexOf(x) >= 0; });
   });
-  return hit.length >= 4 ? hit : items;
+  return strict || hit.length >= 4 ? hit : items;
 }
 // ดึงเพลงเพิ่มอีก 1 คำค้น คืน true ถ้าได้เพลงใหม่
 async function autoFetch(gen) {
   while (autoQ.length && gen === autoGen) {
-    var own = autoOf(autoG).own, isNew = autoQ[0].slice(0,4) === 'new:', r;
-    try { r = await fetch(apiUrl('api/search?keep=1&q=') + encodeURIComponent(isNew ? autoQ[0].slice(4) : autoQ[0]) + (isNew ? '&new=1' : '')); if (!r.ok) throw 0; r = await r.json(); }
+    var own = autoOf(autoG).own, m = /^(?:(\d)>)?(new:)?(.*)$/.exec(autoQ[0]), page = +m[1] || 1, isNew = !!m[2], r;
+    try { r = await fetch(apiUrl('api/search?keep=1&q=') + encodeURIComponent(m[3]) + (isNew ? '&new=1' : '') + (page > 1 ? '&page=' + page : '')); if (!r.ok) throw 0; r = await r.json(); }
     catch(_) { if (gen === autoGen) autoErr = true; return false; }                       // เน็ตหลุดหรือโควตาหมด → เก็บคำนี้ไว้ลองใหม่
     if (gen !== autoGen) return false;
     autoErr = false; autoQ.shift();
     var got = shuf(cleanItems(r.items).filter(function(p) {
       return !AUTO_BAD.test(p.title) && autoOk(p) && !autoNoHas(p) && !(isNew && autoOld(p.title)) && (AUTO_COVER.test(own || '') || !AUTO_COVER.test(p.title + ' ' + p.ch)) && !autoItems.some(function(x){ return x.id === p.id; });
     }));
-    if (own && !autoGenre(own)) got = autoMatch(got, own);
-    if (!autoQ.length && autoItems.length + got.length < AUTO_FEW) { autoQ = autoSpare; autoSpare = []; }
+    if (own && !autoGenre(own)) got = autoMatch(got, own, page > 1);
     if (!got.length) continue;
     autoN++; got.forEach(function(p){ autoSrc[p.id] = autoN; autoTag[p.id] = autoWho(p); });
     autoItems = autoItems.concat(got);
-    if (autoG && filling) fillBag = autoSpread(fillBag.concat(got.map(function(p){ return p.id; })));
+    var add = got.map(function(p){ return p.id; }).filter(autoNew);
+    if (add.length) fillBag = autoSpread(fillBag.filter(autoNew).concat(add));      // มีเพลงใหม่ → เลิกวนเพลงเดิมที่หยิบมาคั่นไว้
     return true;
   }
   return false;
@@ -262,11 +300,6 @@ function autoMore() {      // เรียกซ้อนได้ ทำที�
 }
 // ผู้ใช้พิมพ์ชื่อนักร้องเอง → ตั้งใจฟังคนเดียว ไม่ต้องสลับ และค้นเพิ่มเมื่อเพลงใกล้หมดเท่านั้น
 function autoOne() { var own = autoOf(autoG).own; return !!own && !autoGenre(own); }
-// แบบอื่น → ดึงครบทุกคำค้นของวันตั้งแต่ต้น จะได้มีหลายศิลปินให้สลับ
-async function autoAll() {
-  var gen = autoGen;
-  while (await autoMore() && gen === autoGen && !autoOne());
-}
 // ศิลปินเดียวกันไหม: ช่องเดียวกัน หรือชื่อคลิปมีท่อนตรงกัน เช่น "เพลง - ศิลปิน [Official MV]"
 var AUTO_LABEL = /gmm|grammy|rs ?music|rsiam|genie|white ?music|nititad|records?\b|เรคคอร์ด|labels?\b|entertainment|1thek|stone music/i;      // ช่องค่ายเพลง มีหลายศิลปิน
 function autoWho(p) {
@@ -292,17 +325,20 @@ function autoSpread(ids) {
 }
 // เล่นไปเกินครึ่งแล้วเหลือแต่ศิลปินเดียวกับที่เพิ่งเล่น → เริ่มรอบใหม่ ไม่ปล่อยให้ยาวติดกัน
 function autoStale() {
-  if (!nowItem || autoOne() || autoQ.length || autoBusy || fillBag.length > autoItems.length / 2) return false;
+  if (!nowItem || autoOne() || autoQ.length || autoBusy || (autoLater.length && !autoErr) || fillBag.length > autoItems.length / 2) return false;
   var s = autoSrc[nowItem.id];
   return fillBag.length > 0 && fillBag.every(function(id){ return autoSrc[id] === s; }) && autoItems.some(function(p){ return autoSrc[p.id] !== s; });
 }
-function autoReset() { autoSrc = {}; autoTag = {}; autoN = 0; autoGen++; autoErr = false; autoBusy = null; autoItems = []; fillBag = []; autoSpare = []; autoQ = autoG ? autoQueries(autoG) : []; }
+function autoReset() { autoSrc = {}; autoTag = {}; autoN = 0; autoGen++; autoErr = false; autoBusy = null; autoItems = []; fillBag = []; autoLater = []; autoTold = false; autoTopGen = -1; autoQ = autoG ? autoQueries(autoG) : []; }
 async function startAuto(id) {
   autoG = id; lsSet('yp5_auto', id); autoReset(); renderAuto(); renderHome();
   var gen = autoGen, name = autoOf(id).name;
   el('autoDlg').close();
   setSt('ok', 'เล่นเพลงต่อเนื่อง ' + name + ': กำลังหาเพลง...');
-  await autoMore();
+  for (var i = 0; i < 12 && gen === autoGen && !fillBag.length; i++) {      // เพลงที่ได้อาจเคยเล่นไปแล้วทั้งหมด → หาคำถัดไป
+    if (!autoQ.length) autoQ = autoLater.splice(0, 3);
+    if (!await autoMore()) break;
+  }
   if (gen !== autoGen) return;
   var own = autoOf(id).own;
   if (!autoItems.length && own && !autoErr) {
@@ -321,7 +357,7 @@ async function startAuto(id) {
   }
   if (nowEntry || queue.length || gap || fx) toast('จะสุ่มเพลงให้เองเมื่อร้องครบทุกคิว', 'ok');
   else startFill();
-  if (!autoOne()) autoAll();
+  autoTop();
 }
 function autoOff() { if (!autoG) return; autoG = ''; autoReset(); renderAuto(); renderHome(); }
 function autoDrop(id) { autoItems = autoItems.filter(function(p){ return p.id !== id; }); }

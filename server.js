@@ -41,7 +41,7 @@ function isBlocked(rel) {
 }
 
 // ═══════════════════════════════════════════════════════════
-// ค้นหาเพลงจาก YouTube:  GET /api/search?q=...[&new=1]
+// ค้นหาเพลงจาก YouTube:  GET /api/search?q=...[&new=1][&keep=1[&page=2|3]]
 //   - ตั้ง env YOUTUBE_API_KEY → ใช้ YouTube Data API ทางการ (โควตาฟรีราว 100 ครั้ง/วัน)
 //   - ไม่ตั้ง → ใช้ช่องทางค้นหาของหน้าเว็บ YouTube (ไม่เป็นทางการ อาจหยุดทำงานถ้า YouTube เปลี่ยน)
 // ═══════════════════════════════════════════════════════════
@@ -86,13 +86,15 @@ const newSince = () => { const d = new Date(); return new Date(Date.UTC(d.getUTC
 // ไม่มี API key → อ่านจากข้อความ "2 ปีที่ผ่านมา" (YouTube ปัดลง 3 ปี = เกิน 3 ปีแล้ว) · ไม่บอกอายุ = ไม่เอา
 const isNew = (t) => { const m = /(\d+)\s*(ปี|year)/i.exec(t); return !!t && (!m || +m[1] < NEW_YEARS); };
 
-async function searchYouTube(q, fresh) {
-  let items = [];
+// keep = เล่นเพลงต่อเนื่อง → ขอ 50 คลิปต่อครั้ง และขอหน้าถัดไปได้ (หน้าถัดไปต้องมี API key)
+async function searchYouTube(q, fresh, keep, token) {
+  let items = [], next = '';
   if (YT_KEY) {
     const d = await requestJson('https://www.googleapis.com/youtube/v3/search?' + new URLSearchParams({
-      part: 'snippet', type: 'video', videoEmbeddable: 'true', maxResults: '20',
+      part: 'snippet', type: 'video', videoEmbeddable: 'true', maxResults: keep ? '50' : '20',
       regionCode: 'TH', relevanceLanguage: 'th', q, key: YT_KEY,
-      ...(fresh ? { publishedAfter: newSince() } : {}) }));
+      ...(token ? { pageToken: token } : {}), ...(fresh ? { publishedAfter: newSince() } : {}) }));
+    next = d.nextPageToken || '';
     items = (d.items || []).map((v) => ({ id: v.id && v.id.videoId,
       title: unescapeHtml(v.snippet.title), ch: unescapeHtml(v.snippet.channelTitle), len: '' }));
   } else {
@@ -108,7 +110,7 @@ async function searchYouTube(q, fresh) {
     if (!d.contents) throw new Error('unexpected YouTube response');
   }
   const seen = new Set();
-  return items.filter((v) => /^[A-Za-z0-9_-]{11}$/.test(v.id || '') && !seen.has(v.id) && seen.add(v.id)).slice(0, 24);
+  return { items: items.filter((v) => /^[A-Za-z0-9_-]{11}$/.test(v.id || '') && !seen.has(v.id) && seen.add(v.id)).slice(0, keep ? 50 : 24), next };
 }
 
 async function handleSearch(req, res) {
@@ -116,17 +118,20 @@ async function handleSearch(req, res) {
     res.writeHead(code, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
     res.end(JSON.stringify(obj));
   };
-  const sp = new URL(req.url, 'http://x').searchParams, fresh = sp.get('new') === '1';
+  const sp = new URL(req.url, 'http://x').searchParams, fresh = sp.get('new') === '1', keep = sp.get('keep') === '1';
   const q = (sp.get('q') || '').trim().slice(0, 100);
   if (!q) return send(400, { error: 'empty' });
-  const key = (fresh ? 'n:' : 'q:') + q.toLowerCase(), now = Date.now(), hit = cache.get(key);
+  const n = keep && /^[23]$/.test(sp.get('page')) ? +sp.get('page') : 1;
+  const at = (i) => (keep ? 'k' + i : '') + (fresh ? 'n:' : 'q:') + q.toLowerCase(), key = at(n), now = Date.now(), hit = cache.get(key);
   if (hit && now - hit.at < CACHE_MS) return send(200, { items: hit.items });
+  let token = '';
+  if (n > 1) { const prev = cache.get(at(n - 1)); token = (prev && prev.next) || ''; if (!token) return send(200, { items: [] }); }
   hits = hits.filter((t) => now - t < 60000);
   if (hits.length >= RATE_MAX) return send(429, { error: 'busy' });
   hits.push(now);
   try {
-    const items = await searchYouTube(q, fresh);
-    cache.delete(key); cache.set(key, { at: now, items });
+    const { items, next } = await searchYouTube(q, fresh, keep, token);
+    cache.delete(key); cache.set(key, { at: now, items, next });
     if (cache.size > CACHE_MAX) cache.delete(cache.keys().next().value);
     send(200, { items });
   } catch (e) {
