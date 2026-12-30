@@ -343,14 +343,14 @@ export class Central extends DurableObject {
     return raw(`{"c":{${c.map((x, k) => `"${x[0]}":[${x[1]},${t[k]}]`).join(',')}}}`);
   }
   // ค้นชื่อเพลงให้หน้าขอเพลงบนมือถือ ไม่ต้องโหลดทั้งหมดลงเครื่อง
-  async find(i, q) {
+  async find(i, q, kar) {                                                       // kar = เฉพาะคาราโอเกะ
     const w = q.slice(0, 100).toLowerCase().split(/\s+/).filter(Boolean), quick = w.filter((x) => !/["\\]/.test(x)), seen = new Set(), out = [];
     const c = i.lists.flatMap((l) => l.c), n = i.lists.reduce((s, l) => s + l.n, 0);
     for (let j = 0; j < c.length && out.length < 60; j += 10) for (const t of await this.parts(c.slice(j, j + 10))) {
       const low = t.toLowerCase(); if (!quick.every((x) => low.includes(x))) continue;
       for (const p of JSON.parse(t)) {
         const s = (p.title + ' ' + p.ch).toLowerCase();
-        if (out.length < 60 && !seen.has(p.id) && w.every((x) => s.includes(x))) { seen.add(p.id); out.push(p); }
+        if (out.length < 60 && !seen.has(p.id) && (!kar || /karaoke|คาราโอเก/i.test(p.title)) && w.every((x) => s.includes(x))) { seen.add(p.id); out.push(p); }
       }
     }
     return json({ n, items: out });
@@ -358,7 +358,7 @@ export class Central extends DurableObject {
   async fetch(req) {
     if (req.method === 'GET') {
       const i = await this.index(), q = new URL(req.url).searchParams;
-      if (q.has('q')) return this.find(i, q.get('q'));
+      if (q.has('q')) return this.find(i, q.get('q'), q.get('k') === '1');
       if (q.has('c')) return this.some(i, q.get('c'));
       if (String(i.v) === q.get('v')) return json({ v: i.v });
       return q.has('i') ? json({ v: i.v, lists: i.lists.map((l) => ({ id: l.id, name: l.name, c: l.c })) }) : this.full(i);

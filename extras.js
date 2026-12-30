@@ -235,6 +235,8 @@ function autoThin() {      // เพลงที่ยังไม่เคย�
 async function autoTop() {      // เติมเพลงใหม่ก่อนหมด ค้นเท่าที่ต้องใช้
   var gen = autoGen; if (autoTopGen === gen) return;
   autoTopGen = gen;
+  while (autoThin() && autoTake());
+  if (autoMust) { autoMust = false; while (gen === autoGen && autoQ.length && await autoMore()); }
   for (var i = 0; i < 3 && gen === autoGen && autoThin() && (autoQ.length || autoLater.length); i++) {
     if (!autoQ.length) autoQ = autoLater.splice(0, autoOne() ? 1 : 3);
     while (await autoMore() && gen === autoGen && autoQ.length && !autoOne());
@@ -271,6 +273,42 @@ function autoMatch(items, own, strict) {
     return w.every(function(x){ return t.indexOf(x) >= 0; });
   });
   return strict || hit.length >= 4 ? hit : items;
+}
+// ── เพลงที่มีอยู่แล้ว (ชุดกลางและ playlist ของตัวเอง) ใช้ก่อนค้น YouTube ── ดูแนวจากชื่อชุด
+var autoHave = [], autoMust = false, HAVE_STEP = 40;
+var LIST_GENRE = [['krung', /ลูกกรุง|สุนทราภรณ์/], ['tung', /ลูกทุ่ง|หมอลำ/], ['life', /เพื่อชีวิต/], ['asia', /เกาหลี|จีน|ญี่ปุ่น|[kcj]-?pop/i], ['90', /90/], ['new', /ไทยใหม่|เพลงใหม่/], ['thai', /ไทย|สตริง|t-?pop/i], ['inter', /สากล|ฝรั่ง|inter/i]];
+function listGenre(name) { var g = !/คั่น/.test(name) && LIST_GENRE.find(function(x){ return x[1].test(name); }); return g ? g[0] : ''; }
+function autoOwn(id) {      // → เพลงที่ยังไม่ได้เล่นใน 7 วัน สุ่มลำดับแล้ว
+  var own = autoOf(id).own, singer = !!own && !autoGenre(own), want = own ? listGenre(own) : id, w = singer ? own.toLowerCase().split(/\s+/) : [], seen = {}, by = {}, out = [];
+  if (own && !singer && !want) return out;
+  cenL.concat(lists).forEach(function(l) {
+    var g = listGenre(l.name); if (singer ? /คั่น/.test(l.name) : !g || (want !== 'mix' && g !== want)) return;
+    var low = singer ? lowOf(l.items) : null;
+    l.items.forEach(function(p, i) {
+      if (seen[p.id] || !autoNew(p.id) || (low && !w.every(function(k){ return low[i].indexOf(k) >= 0; }))) return;
+      if (!autoOk(p) || AUTO_BAD.test(p.title) || (!AUTO_COVER.test(own || '') && AUTO_COVER.test(p.title + ' ' + p.ch))) return;
+      seen[p.id] = 1; (by[g] = by[g] || []).push(p);
+    });
+  });
+  var gs = shuf(Object.keys(by)); gs.forEach(function(g){ shuf(by[g]); });
+  for (var i = 0, any = true; any; i++) { any = false; gs.forEach(function(g){ if (by[g][i]) { out.push(by[g][i]); any = true; } }); }      // สลับแนวเท่าๆ กัน
+  if (id === 'mix') {      // ทุกแนว → ค้น YouTube เฉพาะแนวที่ยังไม่มีเพลงของตัวเอง
+    var miss = AUTO.filter(function(g){ return g.q && (by[g.id] || []).length < 20; });
+    if (out.length) { autoQ = autoQ.filter(function(x){ return miss.some(function(g){ return g.q.indexOf(x) >= 0; }); }); autoMust = autoQ.length > 0; }
+  }
+  return out;
+}
+function autoTake() {      // หยิบชุดถัดไปจากเพลงที่มี คืน true ถ้าได้เพลง
+  while (autoHave.length) {
+    var at = new Set(autoItems.map(function(p){ return p.id; })), got = autoHave.splice(0, HAVE_STEP).filter(function(p){ return !autoNoHas(p) && !at.has(p.id); });
+    if (!got.length) continue;
+    var two = got.length >= 20 ? 2 : 1;      // แบ่งเป็นสองกลุ่ม จะได้ไม่ถูกมองว่าเหลือเพลงจากที่เดียวแล้วไปค้นเพิ่ม
+    got.forEach(function(p, i){ autoSrc[p.id] = autoN + 1 + i % two; autoTag[p.id] = autoWho(p); }); autoN += two;
+    autoItems = autoItems.concat(got);
+    fillBag = autoSpread(fillBag.filter(autoNew).concat(got.map(function(p){ return p.id; })));
+    return true;
+  }
+  return false;
 }
 // ดึงเพลงเพิ่มอีก 1 คำค้น คืน true ถ้าได้เพลงใหม่
 async function autoFetch(gen) {
@@ -329,12 +367,14 @@ function autoStale() {
   var s = autoSrc[nowItem.id];
   return fillBag.length > 0 && fillBag.every(function(id){ return autoSrc[id] === s; }) && autoItems.some(function(p){ return autoSrc[p.id] !== s; });
 }
-function autoReset() { autoSrc = {}; autoTag = {}; autoN = 0; autoGen++; autoErr = false; autoBusy = null; autoItems = []; fillBag = []; autoLater = []; autoTold = false; autoTopGen = -1; autoQ = autoG ? autoQueries(autoG) : []; }
+function autoReset() { autoSrc = {}; autoTag = {}; autoN = 0; autoGen++; autoErr = false; autoBusy = null; autoItems = []; fillBag = []; autoLater = []; autoHave = []; autoMust = false; autoTold = false; autoTopGen = -1; autoQ = autoG ? autoQueries(autoG) : []; }
 async function startAuto(id) {
   autoG = id; lsSet('yp5_auto', id); autoReset(); renderAuto(); renderHome();
   var gen = autoGen, name = autoOf(id).name;
   el('autoDlg').close();
   setSt('ok', 'เล่นเพลงต่อเนื่อง ' + name + ': กำลังหาเพลง...');
+  await cenSoon(); if (gen !== autoGen) return;
+  autoHave = autoOwn(id); autoTake();
   for (var i = 0; i < 12 && gen === autoGen && !fillBag.length; i++) {      // เพลงที่ได้อาจเคยเล่นไปแล้วทั้งหมด → หาคำถัดไป
     if (!autoQ.length) autoQ = autoLater.splice(0, 3);
     if (!await autoMore()) break;
@@ -440,11 +480,7 @@ function nowSing() {
   // หาใน playlist ที่มีก่อน ไม่เปลืองโควตา · ไม่มี → ค้น YouTube
   findKar = true; findText = full;
   if (!renderFound()) { findText = a[0]; if (a[0].length < 3 || !renderFound()) { searchSongs(raw, full); return; } }
-  searchSeq++; searchRaw = '';
-  var area = el('searchArea'); area.classList.add('live'); area.hidden = false; el('queueArea').hidden = true;
-  el('searchTitle').textContent = 'ฉบับคาราโอเกะของ "' + a[0] + '"';
-  el('searchList').innerHTML = '<div class="search-msg"><button class="btn-sm">🔍 หาเพิ่มจาก YouTube</button></div>';
-  el('searchList').querySelector('button').onclick = function(){ searchSongs(raw, full); };
+  showHave('ฉบับคาราโอเกะของ "' + a[0] + '"', raw, full);
 }
 // รายการที่ไม่เอา: v = คลิป, c = ช่อง · เก็บในเบราว์เซอร์นี้
 var autoNo = (function() {
@@ -1249,8 +1285,11 @@ async function cenInit() {
     cenDr[id] = { add:cleanItems(x.add), del:Array.isArray(x.del) ? x.del : [], made:!!x.made, drop:!!x.drop };
     if (x.name) cenDr[id].name = String(x.name);
   });
-  cenReady = true; cenShow(); cenLoad();
+  cenReady = true; cenShow(); return cenLoad();
 }
+// เปิดครั้งแรกในเครื่องนี้ → รอเพลงกลางมาก่อน (ไม่เกิน 4 วินาที) จะได้ไม่ค้น YouTube โดยไม่จำเป็น
+var cenBoot = null;
+function cenSoon() { return cenBoot && !cenL.length ? Promise.race([cenBoot, new Promise(function(ok){ setTimeout(ok, 4000); })]) : Promise.resolve(); }
 function cenShow() { cenDraft(); renderListSelects(); renderHome(); if (!el('searchArea').hidden) renderFound(); }
 // ประกอบแต่ละชุดจากส่วนย่อย · คืน false ถ้ายังมีส่วนที่ขาด
 function cenBuild(d) {
@@ -1473,7 +1512,7 @@ function cenLock() { cenKey = ''; lsSet('yp5_cenkey', ''); renderCen(); }
 
 function initExtras() {
   if (canSync()) {
-    cenInit();
+    cenBoot = cenInit();
   }
   resetSigs(); renderListSelects(); renderRemote();
   el('fxSel').value = fxMode; if (!el('fxSel').value) el('fxSel').value = fxMode = '3';

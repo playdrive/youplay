@@ -20,6 +20,7 @@ button:disabled{background:#2a2a55;color:#a9b6dd;cursor:default;}
 :focus-visible{outline:3px solid #2dd4bf;outline-offset:2px;}
 .row{display:flex;gap:8px;} .row input{flex:1;min-width:0;}
 .chk{display:flex;align-items:center;gap:10px;font-weight:400;min-height:44px;margin:6px 0 0;} .chk input{width:22px;height:22px;accent-color:#2dd4bf;}
+#have{margin-top:12px;} #have p{margin:0 0 10px;} #more{background:transparent;border:1px solid #3a3a70;color:inherit;}
 .muted{color:#a9b6dd;font-size:15px;}
 .song{display:flex;gap:12px;align-items:center;padding:12px 0;border-bottom:1px solid #2a2a55;}
 .song img{width:96px;aspect-ratio:16/9;object-fit:cover;border-radius:6px;background:#1a1a36;flex-shrink:0;}
@@ -44,6 +45,7 @@ button:disabled{background:#2a2a55;color:#a9b6dd;cursor:default;}
     <div class="row"><input type="search" id="q" maxlength="80" enterkeyhint="search"><button>ค้นหา</button></div>
     <label class="chk"><input type="checkbox" id="kara" checked>เฉพาะคลิปคาราโอเกะ</label>
   </form>
+  <div id="have" role="status" hidden><p id="haveT"></p><button type="button" id="more">ค้นเพิ่มจาก YouTube</button></div>
   <div id="found" aria-live="polite"></div>
   <section id="recBox" hidden><h2>เพลงแนะนำ</h2><p class="muted" id="recHint"></p><div id="rec"></div></section>
   <section id="mineBox" hidden><h2>เพลงที่ฉันขอ</h2><div id="mine"></div></section>
@@ -104,29 +106,31 @@ async function refresh(){
 }
 // playlist กลาง — ค้นได้โดยไม่ใช้โควตา YouTube · เพลงเยอะจึงให้เซิร์ฟเวอร์ค้นแทนการโหลดทั้งหมดลงมือถือ
 var central = [], cenN = 0, cenQ = '', cenSeq = 0, cenTimer = null;
+function cenKey(){ return $('q').value.trim().toLowerCase() + ($('kara').checked ? '\n' : ''); }
 function cenFind(){
-  var q = $('q').value.trim().toLowerCase(), n = ++cenSeq;
-  if (!API) return;
-  fetch(API+'api/central?q='+encodeURIComponent(q)).then(function(r){ if (!r.ok) throw 0; return r.json(); }).then(function(d){
+  var q = cenKey(), n = ++cenSeq; clearTimeout(cenTimer);
+  if (!API) return Promise.resolve();
+  return fetch(API+'api/central?q='+encodeURIComponent(q.trim())+($('kara').checked ? '&k=1' : '')).then(function(r){ if (!r.ok) throw 0; return r.json(); }).then(function(d){
     if (n !== cenSeq) return;
     central = (d.items||[]).filter(function(v){ return /^[A-Za-z0-9_-]{11}(~\d{1,5}-\d{1,5})?$/.test(v.id); }); cenN = d.n||0; cenQ = q; renderRec();
   }).catch(function(){ if (n === cenSeq) { cenQ = q; renderRec(); } });
 }
 cenFind();
 // เพลงที่เจ้าของงานเตรียมไว้ — พิมพ์ในช่องค้นหาเพื่อกรองได้ โดยไม่ต้องค้นจาก YouTube
-var rec = [], recV = '';
+var rec = [], recV = '', recHits = [];      // recHits = เพลงที่มีอยู่แล้วและตรงกับคำที่พิมพ์
 function renderRec(){
   var w = $('q').value.trim().toLowerCase().split(/\s+/).filter(Boolean);
   var own = {}; rec.forEach(function(v){ own[v.id] = 1; });
   var all = w.length || !rec.length ? rec.concat(central.filter(function(v){ return !own[v.id]; })) : rec;
   var hit = all.filter(function(v){ var t = (v.title+' '+v.ch).toLowerCase(); return w.every(function(x){ return t.indexOf(x)>=0; }); });
-  var wait = API && cenN && cenQ !== $('q').value.trim().toLowerCase();      // เซิร์ฟเวอร์ยังค้นคำนี้ไม่เสร็จ
+  var wait = API && cenN && cenQ !== cenKey();      // เซิร์ฟเวอร์ยังค้นคำนี้ไม่เสร็จ
   $('recBox').hidden = !rec.length && !cenN;
   $('recHint').textContent = !hit.length ? wait ? 'กำลังค้นหา...' : 'ไม่มีในรายการแนะนำ กดค้นหาเพื่อหาจาก YouTube' : hit.length >= 60 && all !== rec ? 'พิมพ์ชื่อเพลงหรือศิลปินในช่องด้านบนเพื่อหาจาก '+(rec.length+cenN).toLocaleString()+' เพลง' : '';
-  $('rec').innerHTML = '';
+  $('rec').innerHTML = ''; recHits = w.length ? hit : [];
   (all === rec ? hit : hit.slice(0,60)).forEach(function(v){ $('rec').appendChild(songRow(v)); });
 }
-$('q').addEventListener('input', function(){ renderRec(); clearTimeout(cenTimer); cenTimer = setTimeout(cenFind, 300); });
+$('kara').addEventListener('change', function(){ $('have').hidden = true; cenFind(); });
+$('q').addEventListener('input', function(){ $('have').hidden = true; renderRec(); clearTimeout(cenTimer); cenTimer = setTimeout(cenFind, 300); });
 function songRow(v){
   var d = document.createElement('div'); d.className = 'song';
   d.innerHTML = '<img alt="" loading="lazy" src="https://i.ytimg.com/vi/'+encodeURIComponent(v.id.slice(0,11))+'/mqdefault.jpg"><div><span class="t">'+esc(v.title)+'</span><span class="muted">'+esc(v.len)+'</span></div><button data-id="'+esc(v.id)+'"></button>';
@@ -135,11 +139,21 @@ function songRow(v){
   return d;
 }
 var seq = 0;
+// มีเพลงอยู่แล้ว → แสดงเลย ไม่ใช้โควตาค้น YouTube · ไม่มี หรือกดค้นเพิ่ม → ค้น YouTube
 $('form').onsubmit = async function(e){
   e.preventDefault();
   var raw = $('q').value.trim(), only = $('kara').checked, n = ++seq;
   if (!raw) { $('q').focus(); return; }
-  $('q').blur();
+  $('q').blur(); $('found').innerHTML = ''; $('have').hidden = true;
+  if (API && cenQ !== cenKey()) { $('found').innerHTML = '<p class="muted" style="padding:16px 0">กำลังค้นหา...</p>'; await cenFind(); if (n !== seq || raw !== $('q').value.trim()) return; $('found').innerHTML = ''; }
+  renderRec();
+  var got = recHits.filter(function(v){ return !only || /karaoke|คาราโอเก/i.test(v.title); }).length;
+  if (!got) { findYT(); return; }
+  $('haveT').textContent = (got >= 60 ? 'มีมากกว่า 60' : 'มี ' + got) + ' เพลงให้เลือกในรายการด้านล่าง'; $('have').hidden = false;
+};
+$('more').onclick = function(){ $('have').hidden = true; findYT(); };
+async function findYT(){
+  var raw = $('q').value.trim(), only = $('kara').checked, n = ++seq;
   $('found').innerHTML = '<p class="muted" style="padding:16px 0">กำลังค้นหา...</p>';
   var items, err;
   try {
@@ -153,7 +167,7 @@ $('form').onsubmit = async function(e){
   if (err) { $('found').innerHTML = '<p class="muted" style="padding:16px 0">'+err+'</p>'; return; }
   $('found').innerHTML = '';
   items.forEach(function(v){ $('found').appendChild(songRow(v)); });
-};
+}
 var ERR = {
   many:'ขอได้ครั้งละ 3 เพลง รอให้คนคุมเพลงรับก่อนแล้วค่อยขอเพิ่ม', full:'คำขอเต็มแล้ว รอสักครู่แล้วลองใหม่',
   dup:'เพลงนี้ขอไว้แล้ว', closed:'ปิดรับคำขอเพลงแล้ว', novideo:'คลิปนี้เล่นในแอปไม่ได้ ลองเลือกคลิปอื่น'
