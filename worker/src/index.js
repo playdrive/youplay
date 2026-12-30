@@ -21,8 +21,23 @@ const raw = (s) => new Response(s, { headers: { 'Content-Type': 'application/jso
 async function fetchJson(url, body) {
   const r = await fetch(url, { signal: AbortSignal.timeout(10000),
     ...(body ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body } : {}) });
-  if (r.status !== 200) throw new Error('YouTube HTTP ' + r.status);
+  if (r.status !== 200) {
+    let why = ''; try { const e = (await r.json()).error; why = [e.status, e.errors && e.errors[0] && e.errors[0].reason, e.message].filter(Boolean).join(' | ').slice(0, 300); } catch {}
+    throw Object.assign(new Error('YouTube HTTP ' + r.status + (why ? ': ' + why : '')),
+      { again: (r.status === 429 || r.status >= 500) && !/quotaExceeded|per day/i.test(why) });     // โควตาวันหมด → ลองใหม่ก็ไม่ได้
+  }
   return r.json();
+}
+
+// Google ปฏิเสธชั่วคราวเป็นบางครั้ง → เว้นจังหวะแล้วลองใหม่ ไม่เกิน 2 ครั้ง
+async function retry(fn) {
+  for (let i = 0; ; i++) {
+    try { return await fn(); } catch (e) {
+      if (!e.again || i === 2) throw e;
+      console.warn('retry:', e.message);
+      await new Promise((r) => setTimeout(r, 500 + i * 1000));
+    }
+  }
 }
 
 // ── ค้นหาเพลง (มีตัวเดียวทั้งระบบ จึงจำผลและจำกัดจำนวนครั้งรวมกันได้) ──
@@ -51,7 +66,7 @@ export class Search extends DurableObject {
     if (this.hits.length >= RATE_MAX) return { status: 429, error: 'busy' };
     this.hits.push(now);
     try {
-      const items = await this.youtube(q, fresh);
+      const items = await retry(() => this.youtube(q, fresh));
       await store.put(key, { at: now, items, ...(keep || (hit && hit.keep) ? { keep: true } : {}) });
       if (!(await store.getAlarm())) await store.setAlarm(now + KEY_CACHE_MS);   // ล้างผลค้นเก่าวันละครั้ง
       return { status: 200, items };
