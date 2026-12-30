@@ -366,9 +366,7 @@ input[type=range].vslider::-webkit-slider-thumb{-webkit-appearance:none;width:12
 .btn{font-size:16px;padding:10px 18px;}
 .btn.teal{font-size:16px;}
 .btn-sm{font-size:15px;padding:8px 13px;}
-/* สีแดงทึบไว้ให้ปุ่มคุมงานเท่านั้น (เล่น, เรียกคิวถัดไป, เปิดจอ 2) · ค้นหาเป็นปุ่มเรียบ */
-.btn-sm.main{background:linear-gradient(135deg,var(--r),#c9184a);border-color:transparent;color:#fff;font-weight:600;box-shadow:var(--gR);}
-.btn-sm.main:hover{opacity:.88;color:#fff;}
+/* ปุ่มในแถบบนเป็นปุ่มเรียบทั้งหมด */
 #findBtn{font-size:16px;font-weight:600;color:var(--txt);border-color:var(--bdr2);padding-inline:18px;}
 #findBtn:focus-visible,#scr2Btn:focus-visible{outline:2px solid var(--g);outline-offset:2px;}
 .howto{font-size:15px;}
@@ -421,7 +419,7 @@ input[type=range].vslider::-webkit-slider-thumb{-webkit-appearance:none;width:12
   <button class="btn-sm" id="autoBtn" onclick="openAuto()" title="สุ่มเพลงจาก YouTube เล่นต่อเนื่อง ไม่ต้องค้นหา">📻 ออโต้เพลย์</button>
   <button class="btn-sm" id="modeBtn" onclick="toggleMode()" title="ค้นและแสดงเฉพาะคลิปที่ชื่อมีคำว่า คาราโอเกะ / karaoke">🎤 คาราโอเกะ</button>
   <button class="btn-sm yt-btn" onclick="openYT()" title="เปิดเว็บ YouTube ในแท็บใหม่"><img src="youtube-logo.svg" alt="เปิดเว็บ YouTube" width="93" height="20"></button>
-  <button class="btn-sm" id="scr2PermBtn" onclick="requestMultiScreen()" title="ขอสิทธิ์อ่านข้อมูลหน้าจอทั้งหมด เพื่อให้เปิดจอ 2 ไปที่หน้าจอที่สองได้อัตโนมัติ">🖥 ใช้จอ 2</button>
+  <button class="btn-sm" id="scr2Btn" onclick="toggleScreen2()" title="เปิดจอ 2 ไว้ก่อนได้ แม้ยังไม่เริ่มเพลง">🖥 ใช้จอ 2</button>
   <button class="btn-sm" onclick="openData()" title="บันทึก สำรอง และซิงก์ playlist" aria-label="บันทึก สำรอง และซิงก์ playlist">💾</button>
   <button class="btn-sm" onclick="document.getElementById('loadFile').click()" title="เปิดไฟล์ playlist หรือไฟล์สำรอง (เพิ่มเป็นชุดใหม่)">📂</button>
   <input id="loadFile" type="file" accept=".json" style="display:none" onchange="handleLoad(event)">
@@ -434,7 +432,7 @@ input[type=range].vslider::-webkit-slider-thumb{-webkit-appearance:none;width:12
   <span>① พิมพ์ชื่อเพลง → กด <kbd class="kb">🔍 ค้นหา</kbd></span><span class="sep">·</span>
   <span>② กด <kbd class="kb">+ เพิ่ม</kbd> เข้า playlist หรือ <kbd class="kb">🎤</kbd> เข้าคิวร้อง</span><span class="sep">·</span>
   <span>③ คลิกรายการเพื่อเล่น</span><span class="sep">·</span>
-  <span>④ กด <kbd class="kb">🖥 ใช้จอ 2</kbd> → กด <kbd class="kb">🖥 เปิดจอ 2</kbd> มุมขวาล่าง</span>
+  <span>④ กด <kbd class="kb">🖥 ใช้จอ 2</kbd> เพื่อเปิดจอร้อง</span>
   <span class="sep">·</span>
   <span>⌨️ <kbd class="kb">Space</kbd> เล่น/หยุด · <kbd class="kb">← →</kbd> ก่อน/ถัดไป · <kbd class="kb">↑ ↓</kbd> เพิ่ม/ลดเสียง · <kbd class="kb">M</kbd> ปิดเสียง</span>
   <span class="scr2-badge" id="scr2Badge" style="display:none">🖥 จอที่ 2 พร้อม</span>
@@ -614,7 +612,6 @@ input[type=range].vslider::-webkit-slider-thumb{-webkit-appearance:none;width:12
       <button class="cbtn" id="fsCtrlBtn" onclick="togglePopFS()"
         title="Fullscreen / Restore popup player"
         style="display:none;font-size:14px;width:32px;height:32px;">⛶</button>
-      <button class="btn-sm main" id="scr2Btn" onclick="isPopped?doPopIn():doPopOut()">🖥 เปิดจอ 2</button>
     </div>
   </div>
 </div>
@@ -819,7 +816,6 @@ async function requestMultiScreen() {
     pickScreen2();
     var badge = document.getElementById('scr2Badge');
     badge.style.display = 'inline-block';
-    updateScreenBtn();
     toast('อนุญาตแล้ว — ตรวจพบ ' + screenDetails.screens.length + ' หน้าจอ 🖥', 'ok');
     return true;
   } catch(e) {
@@ -860,21 +856,7 @@ function pickScreen2() {
 
   document.getElementById('scr2Badge').textContent =
     screen2 ? '🖥 จอที่ 2: ' + screen2.width + '×' + screen2.height
-            : '🖥 ตรวจพบหลายหน้าจอ';
-  updateScreenBtn();
-}
-
-function updateScreenBtn() {
-  var permBtn = document.getElementById('scr2PermBtn');
-  if (permBtn) {
-    if (screenDetails) {
-      permBtn.textContent  = '🖥 ' + (screen2 ? 'จอที่ 2 พร้อม' : 'ไม่พบจอที่ 2');
-      permBtn.style.borderColor = screen2 ? 'var(--g2)' : 'var(--y)';
-      permBtn.style.color       = screen2 ? 'var(--g2)' : 'var(--y)';
-    } else {
-      permBtn.textContent = '🖥 ใช้จอ 2';
-    }
-  }
+            : '🖥 ไม่พบจอที่ 2';
 }
 
 // Re-check which screen main window is on every 2s (in case user drags it)
@@ -1897,7 +1879,26 @@ function setGap(v) {
 // ═══════════════════════════════════════════
 // POP OUT
 // ═══════════════════════════════════════════
-async function doPopOut() {
+// ปุ่มเดียวทำครบ: ขอสิทธิ์ (ครั้งแรก) → เปิดจอ 2 → กดซ้ำเพื่อปิด
+// ต้องขอสิทธิ์ก่อนเปิดหน้าต่าง เพราะการเปิดหน้าต่างใช้สิทธิ์จากคลิกหมด แล้วเบราว์เซอร์จะไม่ยอมขึ้นคำถาม
+var scrPerm = '', scrAsked = false;
+try {
+  navigator.permissions.query({ name: 'window-management' }).then(function(p) {
+    scrPerm = p.state;
+    p.onchange = function() { scrPerm = p.state; };
+  }).catch(function() {});
+} catch(_) {}
+async function toggleScreen2() {
+  if (isPopped) { doPopIn(); return; }
+  var ask = !screenDetails && !scrAsked && scrPerm === 'prompt' && !!window.getScreenDetails;
+  if (ask) {
+    scrAsked = true;
+    await requestMultiScreen();
+    if (isPopped) return;             // กดซ้ำระหว่างรอคำตอบ จอ 2 เปิดไปแล้ว
+  }
+  doPopOut(ask);
+}
+async function doPopOut(asked) {
   if (isPopped && popWin && !popWin.closed) { popWin.focus(); return; }
   // มีเพลงเล่นอยู่ → ส่งไปเล่นต่อจอ 2 · ไม่มี → เปิดหน้ารอไว้ (จอ 2 จะแจ้ง yp_ready มารับข้อมูลเอง)
   var live = nowItem && !finished && !gap;
@@ -1915,7 +1916,11 @@ async function doPopOut() {
     'width='+initW+',height='+initH+',left='+initLeft+',top='+initTop+
     ',toolbar=no,menubar=no,location=no,scrollbars=no,resizable=yes'
   );
-  if (!popWin) { toast('Popup ถูก block — คลิก Allow ใน address bar','err'); return; }
+  if (!popWin) {
+    // ตอบคำถามขอสิทธิ์ช้า สิทธิ์จากคลิกแรกจึงหมดอายุ → กดอีกครั้งก็เปิดได้
+    toast(asked ? 'กด 🖥 ใช้จอ 2 อีกครั้งเพื่อเปิดจอ' : 'Popup ถูก block — คลิก Allow ใน address bar', asked ? 'ok' : 'err');
+    return;
+  }
 
   isPopped = true;
   popReady = popPlaced = fsArmed = false;
@@ -1924,7 +1929,6 @@ async function doPopOut() {
   inlinePending = null;
   hideInline();
   stopProg();
-  updateScreenBtn();
   showFSCtrl(true);
 
   // ── ขอ permission และย้ายไปจอที่ 2 (async ได้แล้วเพราะ popup เปิดไปแล้ว) ──
@@ -1964,7 +1968,6 @@ function screen2Gone() {
   var resumeAt = lastPopTime;
   popReady = popPlaced = fsArmed = false;
   popWin = null; isPopped = false; popHasVideo = false; lastPopTime = 0;
-  updateScreenBtn();
   showFSCtrl(false);
   if (gap || fx) return;                             // กำลังพักก่อนร้อง → นับต่อที่จอหลัก
   if (nowItem && !finished) playNow(resumeAt);
@@ -1987,7 +1990,7 @@ function autoFS() {
 document.addEventListener('mousedown', function(e) {
   if (!fsArmed || e.button) return;
   // ปุ่มเหล่านี้ต้องใช้สิทธิ์จากคลิกเอง (เปิดแท็บ/เลือกไฟล์/ขอสิทธิ์) หรือสั่งจอ 2 อยู่แล้ว
-  if (e.target.closest('.top-acts, #searchList, #scr2Btn, #fsCtrlBtn')) return;
+  if (e.target.closest('.top-acts, #searchList, #fsCtrlBtn')) return;
   fsArmed = false;
   if (isPopped && !popIsFS) togglePopFS();
 }, true);
@@ -2007,8 +2010,7 @@ function togglePopFS() {
 function showFSCtrl(show) {
   document.getElementById('fsCtrlBtn').style.display = show ? '' : 'none';
   var b = document.getElementById('scr2Btn');
-  b.textContent = show ? '✕ ปิดจอ 2' : '🖥 เปิดจอ 2';
-  b.classList.toggle('main', !show);      // เด่นเฉพาะตอนที่ยังต้องกดเปิด
+  b.textContent = show ? '✕ ปิดจอ 2' : '🖥 ใช้จอ 2';
   b.title = show ? 'ปิดจอ 2 แล้วเล่นต่อที่จอหลัก' : 'เปิดจอ 2 ไว้ก่อนได้ แม้ยังไม่เริ่มเพลง';
   renderQrMini();
   if (!show) { popIsFS = false; document.getElementById('fsCtrlBtn').textContent = '⛶'; }
