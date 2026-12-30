@@ -323,6 +323,7 @@ body:has(.qr-mini:not([hidden])) .toasts{margin-bottom:150px;}   /* ข้อค
 .vcard-addbtn{position:absolute;top:5px;right:5px;background:var(--r);border:none;border-radius:5px;color:#fff;cursor:pointer;font-size:14px;width:24px;height:24px;display:flex;align-items:center;justify-content:center;opacity:0;transition:opacity .2s,background .15s;z-index:2;}
 .vcard:hover .vcard-addbtn{opacity:1;}
 .vcard-addbtn.done{background:var(--g2);opacity:1;pointer-events:none;}
+.card-bar{grid-column:1/-1;display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:15px;color:var(--txt2);} .card-bar[hidden]{display:none;} .card-bar .btn-sm{color:var(--txt);} .card-bar .btn-sm:focus-visible{outline:2px solid var(--g);outline-offset:1px;}
 .vcard-off{position:absolute;top:5px;left:5px;background:rgba(8,8,16,.82);border:1px solid rgba(255,255,255,.35);border-radius:5px;color:#fff;cursor:pointer;font-size:13px;width:26px;height:26px;display:flex;align-items:center;justify-content:center;opacity:0;transition:opacity .2s,background .15s;z-index:2;}
 .vcard:hover .vcard-off,.vcard-off:focus-visible,.vcard-addbtn:focus-visible{opacity:1;} .vcard-off:hover{background:var(--r);border-color:var(--r);}
 .vcard-off:focus-visible{outline:2px solid var(--g);outline-offset:1px;}
@@ -492,6 +493,7 @@ input[type=range].vslider::-webkit-slider-thumb{-webkit-appearance:none;width:12
 
     <!-- QUEUE -->
     <div class="queue-area" id="queueArea">
+      <div class="card-bar" id="cardBar" hidden><span></span><button class="btn-sm" onclick="clearLeft()">🧹 ล้างออก</button></div>
       <div class="home" id="queueHint"></div>
       <div class="spin-wrap" id="spinner">
         <div class="ring"></div>
@@ -838,7 +840,7 @@ input[type=range].vslider::-webkit-slider-thumb{-webkit-appearance:none;width:12
 <script src="qrcode.js"></script>
 <script src="fx.js?v=5"></script>
 <script src="seg.js?v=1"></script>
-<script src="extras.js?v=28"></script>
+<script src="extras.js?v=29"></script>
 <script>
 // ═══════════════════════════════════════════
 // STATE
@@ -1344,10 +1346,19 @@ function removeItem(i,quiet){
 }
 function clearPl(){
   if(!confirm('ล้างเพลงทั้งหมดใน "'+plName+'"?')) return;
+  var old = playlist, from = activeId, n = old.length;
   var elsewhere = curIdx < 0 && nowItem;   // เพลงที่เล่นอยู่ไม่ได้มาจากชุดนี้ → ปล่อยให้เล่นต่อ
   playlist=[]; curIdx=-1; removedNextId=null;
   if (!elsewhere) { curRemoved=false; doStop(); }
-  saveState(); renderPl(); syncPopOut(); syncQueueCards();
+  clearCards();
+  saveState(); renderPl(); syncPopOut();
+  if (n) toast('ล้าง ' + n.toLocaleString() + ' เพลงแล้ว', 'ok', function() {
+    var l = lists.find(function(x){ return x.id === from; });
+    if (!l) return;                                  // playlist นั้นถูกลบไปแล้ว
+    var have = new Set(l.items.map(function(p){ return p.id; }));
+    l.items = old.filter(function(p){ return !have.has(p.id); }).concat(l.items);      // เพลงที่เพิ่มหลังล้างยังอยู่
+    if (from === activeId) { playlist = l.items; openList(from); } else saveState();
+  });
 }
 
 // Sync all queue card buttons to match current playlist state

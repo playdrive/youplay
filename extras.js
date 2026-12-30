@@ -887,6 +887,21 @@ function cutSave() {
   toast('บันทึกเวลาใหม่แล้ว', 'ok');
 }
 
+// ── การ์ดที่ค้างในหน้าหลักแต่ไม่อยู่ใน playlist แล้ว ──
+function clearCards() { queueItems = []; document.querySelectorAll('#queueArea .vcard').forEach(function(c){ c.remove(); }); }
+function leftCards() { var at = new Set(playlist.map(function(p){ return p.id; })); return queueItems.filter(function(p){ return !at.has(p.id); }); }
+function renderCardBar() {
+  var n = leftCards().length; el('cardBar').hidden = !n;
+  el('cardBar').firstChild.textContent = n.toLocaleString() + ' เพลงในหน้านี้ไม่ได้อยู่ใน playlist';
+}
+function clearLeft() {
+  var left = leftCards(), list = activeId; if (!left.length) return;
+  left.forEach(function(p){ el('qc_' + p.id).remove(); });
+  var gone = new Set(left); queueItems = queueItems.filter(function(p){ return !gone.has(p); });
+  renderHome();
+  toast('ล้างออก ' + left.length.toLocaleString() + ' เพลงแล้ว', 'ok', function(){ if (list === activeId) { left.forEach(addQueueCard); renderHome(); } });
+}
+
 // ── ปุ่ม ✕ บนการ์ดในหน้าหลัก ── เอาการ์ดออก และถ้าอยู่ใน playlist ก็เอาออกจาก playlist ด้วย (ไม่งั้นเปิดใหม่จะกลับมาอีก)
 function cardOff(e, id) {
   e.stopPropagation();
@@ -921,6 +936,7 @@ function cardOff(e, id) {
 // ── หน้าเริ่มต้น ── playlist ที่เปิดอยู่ยังว่าง → เสนอเพลงจากชุดอื่นและชุดกลาง (ไม่ใช้โควตา YouTube)
 var homePick = [], homeKey = '';
 function renderHome(again) {
+  renderCardBar();
   var box = el('queueHint'), show = !playlist.length && !document.querySelector('#queueArea .vcard');
   box.style.display = show ? '' : 'none';
   if (!show) { box.innerHTML = ''; homeKey = ''; return; }
