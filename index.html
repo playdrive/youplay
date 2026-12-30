@@ -122,6 +122,7 @@ body{font-family:'Sarabun',sans-serif;background:var(--bg);color:var(--txt);heig
 .q-acts .btn-sm[aria-pressed=true]{border-color:var(--y);}
 .log-tabs{display:flex;gap:8px;margin-top:12px;} .log-tabs .btn-sm{flex:1;color:var(--txt);} .log-tabs .on,.fav-who .on{border-color:var(--p);background:var(--s3);}
 .fav-who{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px;max-height:132px;overflow-y:auto;} .fav-who .btn-sm{color:var(--txt);max-width:100%;overflow:hidden;text-overflow:ellipsis;}
+.fav-merge{display:flex;align-items:center;gap:8px;margin-top:12px;} .fav-merge label{margin:0;font-size:15px;color:var(--txt2);max-width:45%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;} .fav-merge select{flex:1;width:auto;min-width:0;background:var(--s2);border:1px solid var(--bdr2);border-radius:var(--rad2);font-family:inherit;font-size:16px;padding:8px 10px;} .fav-merge .btn-sm{color:var(--txt);flex-shrink:0;}
 .log-list{max-height:50vh;overflow-y:auto;margin-top:8px;}
 .log-row{display:flex;align-items:center;gap:6px;padding:8px 0;border-bottom:1px solid var(--bdr);}
 .log-row>div{flex:1;min-width:0;} .log-row small{font-size:13px;font-weight:400;color:var(--txt2);} .log-row .btn-sm{flex-shrink:0;padding:7px 9px;}
@@ -700,6 +701,7 @@ input[type=range].vslider::-webkit-slider-thumb{-webkit-appearance:none;width:12
   <p id="logSum" style="margin:0"></p>
   <div class="log-tabs" id="logTabs"><button type="button" class="btn-sm" id="logTabNew" onclick="logTab('new')">🕒 ล่าสุด</button><button type="button" class="btn-sm" id="logTabFav" onclick="logTab('fav')">👤 เพลงประจำของแต่ละคน</button></div>
   <div class="fav-who" id="favWho" role="group" aria-label="เลือกคนร้อง"></div>
+  <div class="fav-merge" id="favMerge" hidden><label for="favTo" id="favFrom"></label><select id="favTo"></select><button type="button" class="btn-sm" onclick="favMerge()">🔗 รวมชื่อ</button></div>
   <div class="log-list" id="logList"></div>
   <div class="dlg-acts">
     <span id="logActs" style="display:contents"><button type="button" class="btn-sm" id="logClear" onclick="clearLog()">ลบประวัติ</button>
@@ -752,7 +754,7 @@ input[type=range].vslider::-webkit-slider-thumb{-webkit-appearance:none;width:12
 <script src="config.js"></script>
 <script src="qrcode.js"></script>
 <script src="fx.js?v=5"></script>
-<script src="extras.js?v=20"></script>
+<script src="extras.js?v=21"></script>
 <script>
 // ═══════════════════════════════════════════
 // STATE

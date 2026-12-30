@@ -33,7 +33,7 @@ function favPeople() {
   var by = {};
   songLog.forEach(function(h) {
     var k = singerKey(h.singer), p = by[k] = by[k] || { key:k, n:0, at:{} }, s = p.at[h.item.id] = p.at[h.item.id] || { n:0 };
-    p.name = h.singer; p.n++; s.item = h.item; s.n++; s.at = h.at;
+    p.name = h.singer.trim(); p.n++; s.item = h.item; s.n++; s.at = h.at;
   });
   return Object.keys(by).map(function(k) {
     var p = by[k]; p.songs = Object.keys(p.at).map(function(id){ return p.at[id]; }).sort(function(a,b){ return b.n - a.n || b.at - a.at; });
@@ -47,6 +47,31 @@ function logSing(singer, item) {
   if (dup && !confirm(dup + '\nเพิ่มซ้ำเข้าคิวให้ ' + singer + ' หรือไม่?')) return;
   el('logDlg').close(); addToQueue({ qid:newId(), singer:singer, item:item });
 }
+// รวมคนที่พิมพ์ชื่อไว้หลายแบบ: ย้ายประวัติ คิว และรอบสลับคิวของ from ไปเป็นของ to
+function mergeSinger(from, to) {
+  var is = function(n){ return singerKey(n) === from.key; }, a = turns.s[from.key], b = turns.s[to.key];
+  var top = function(x, y){ return x === undefined ? y : y === undefined ? x : Math.max(x, y); };
+  songLog.forEach(function(h){ if (is(h.singer)) h.singer = to.name; }); saveLog();
+  lsSet('yp5_singers', [to.name].concat(singerNames().filter(function(n){ return !is(n) && n !== to.name; })).slice(0, 50));
+  queue.forEach(function(e){ if (is(e.singer)) e.singer = to.name; });
+  if (nowEntry) {
+    var f = nowEntry.before;                       // ใช้คืนรอบ ถ้าเพลงนี้ไม่ได้ร้องจริง
+    if (f && f.k === from.key) { f.k = to.key; f.old = top(f.old, b); }
+    else if (f && f.k === to.key) f.old = top(f.old, a);
+    if (is(nowEntry.singer)) { nowEntry.singer = to.name; if (!gap && nowItem) showNowBar(); }
+  }
+  if (a !== undefined) { turns.s[to.key] = top(a, b); delete turns.s[from.key]; }
+  arrangeQueue(); renderQueue();
+  favKey = to.key;
+}
+function favMerge() {
+  var ps = favPeople(), from = favCur(ps), to = ps.find(function(p){ return p.key === el('favTo').value; });
+  if (!from || !to || from === to) { toast('เลือกชื่อที่จะรวมเข้าด้วยก่อน'); el('favTo').focus(); return; }
+  if (!confirm('รวม "' + from.name + '" เข้ากับ "' + to.name + '"?\nเพลงทั้งหมดจะเป็นของ "' + to.name + '" และแยกกลับไม่ได้')) return;
+  mergeSinger(from, to); logTab('fav');
+  toast('รวม "' + from.name + '" เข้ากับ "' + to.name + '" แล้ว', 'ok');
+  var o = el('favWho').querySelector('.on'); if (o) o.focus();
+}
 function renderFav() {
   var ps = favPeople(), cur = favCur(ps), who = el('favWho'), box = el('logList');
   who.innerHTML = '';
@@ -56,6 +81,11 @@ function renderFav() {
     b.textContent = p.name + ' (' + p.songs.length + ')'; b.setAttribute('aria-pressed', p === cur);
     b.onclick = function(){ favKey = p.key; logTab('fav'); var o = who.querySelector('.on'); if (o) o.focus(); };
     who.appendChild(b);
+  });
+  var to = el('favTo'); el('favMerge').hidden = ps.length < 2;
+  el('favFrom').textContent = 'รวม "' + cur.name + '" เข้ากับ'; to.innerHTML = '<option value="">เลือกชื่อ</option>';
+  ps.filter(function(p){ return p !== cur; }).sort(function(a,b){ return a.name.localeCompare(b.name, 'th'); }).forEach(function(p) {
+    var o = document.createElement('option'); o.value = p.key; o.textContent = p.name; to.appendChild(o);
   });
   cur.songs.forEach(function(s) {
     var item = cleanItems([s.item])[0], d = document.createElement('div'); d.className = 'log-row';
@@ -72,7 +102,7 @@ function renderLog() {
   el('logActs').hidden = !songLog.length;
   box.innerHTML = '';
   var fav = logView === 'fav';
-  el('logTabs').hidden = !songLog.length; el('favWho').hidden = !fav || !songLog.length; el('logClear').hidden = fav;
+  el('logTabs').hidden = !songLog.length; el('favWho').hidden = !fav || !songLog.length; el('favMerge').hidden = true; el('logClear').hidden = fav;
   el('logTabNew').setAttribute('aria-pressed', !fav); el('logTabFav').setAttribute('aria-pressed', fav);
   el('logTabNew').classList.toggle('on', !fav); el('logTabFav').classList.toggle('on', fav);
   if (fav) { renderFav(); return; }
