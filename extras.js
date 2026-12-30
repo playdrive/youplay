@@ -72,13 +72,15 @@ function startFill() {      // สุ่มไม่ซ้ำจนครบท�
   if (!autoG && fillId.slice(0,2) === 'c:') cenLoad();      // ชุดกลางอาจมีคนแก้ → รอบถัดไปได้เพลงล่าสุด
   var l = fillList(); if (!l) return false;
   fillBag = fillBag.filter(function(id){ return l.items.some(function(p){ return p.id === id; }); });
+  if (autoG && autoStale()) fillBag = [];
+  if (!fillBag.length && autoG) fillBag = autoSpread(l.items.map(function(p){ return p.id; }));
   if (!fillBag.length) {
     fillBag = l.items.map(function(p){ return p.id; });
     for (var i = fillBag.length-1; i > 0; i--) { var j = Math.floor(Math.random()*(i+1)), x = fillBag[i]; fillBag[i] = fillBag[j]; fillBag[j] = x; }
     if (fillBag.length > 1 && nowItem && fillBag[0] === nowItem.id) fillBag.push(fillBag.shift());
   }
   var id = fillBag.shift(); popDur = 0;
-  if (autoG && fillBag.length < 3) autoMore();
+  if (autoG && (fillBag.length < 3 || !autoOne())) autoAll();
   curIdx = -1; curRemoved = true; removedNextId = null; nowEntry = null;
   nowItem = l.items.find(function(p){ return p.id === id; });
   filling = true;
@@ -98,35 +100,50 @@ function setFill(id) {
 }
 
 // ── ออโต้เพลย์: เลือกแนวแล้วสุ่มเพลงจาก YouTube เล่นไปเรื่อย ๆ (ใช้กลไกเดียวกับเพลงคั่นเวลา คิวร้องจึงแทรกได้เสมอ) ──
-// ค้นวันละไม่เกิน 3 คำต่อแนว ทุกเครื่องได้คำเดียวกัน → เซิร์ฟเวอร์จำผลไว้ใช้ร่วมกัน ไม่เปลืองโควตา · คำเปลี่ยนทุกวัน
-var AUTO_DAY = 3, AUTO_MAX = 15*60, AUTO_MIN = 75;      // วินาที: ยาวกว่านี้ = รวมเพลง สั้นกว่านี้ = คลิปสั้น
+// ค้นด้วยชื่อแนว (q) เป็นหลัก · ชื่อศิลปิน (a) ใช้เติมเมื่อค้นด้วยแนวแล้วได้เพลงน้อย
+// ค้นวันละไม่เกิน 5 คำต่อแนว ทุกเครื่องได้คำเดียวกัน → เซิร์ฟเวอร์จำผลไว้ใช้ร่วมกัน ไม่เปลืองโควตา · คำเปลี่ยนทุกวัน
+var AUTO_DAY = 5, AUTO_FEW = 25, AUTO_MAX = 12*3600, AUTO_MIN = 75;      // วินาที: ยาวกว่านี้ = ถ่ายทอดสด สั้นกว่านี้ = คลิปสั้น · คลิปรวมเพลงยาวเล่นได้
 var AUTO = [
   { id:'mix',  name:'🎲 ทุกแนว' },
-  { id:'thai', name:'🎵 ไทยฮิต', q:['เพลงไทยใหม่ล่าสุด official mv','bodyslam official mv','potato official mv','เพลงรักไทย official mv','cocktail วง official mv','ปาล์มมี่ official mv','เพลงร็อคไทย official mv','three man down เพลง','ดา เอ็นโดรฟิน official mv'] },
-  { id:'90',   name:'📼 ไทยยุค 90', q:['เบิร์ด ธงไชย official mv','คริสติน่า อากีล่าร์ official mv','ใหม่ เจริญปุระ official mv','loso official mv','อัสนี วสันต์ official mv','ทาทา ยัง official mv','โมเดิร์นด็อก official mv','มอส ปฏิภาณ official mv','นูโว official mv'] },
-  { id:'tung', name:'🌾 ลูกทุ่ง', q:['พุ่มพวง ดวงจันทร์ official audio','ต่าย อรทัย official mv','ไมค์ ภิรมย์พร official mv','ยอดรัก สลักใจ official audio','ตั๊กแตน ชลดา official mv','สายัณห์ สัญญา official audio','เพลงลูกทุ่งใหม่ official mv','ก๊อท จักรพันธ์ official mv','ศิริพร อำไพพงษ์ official mv'] },
-  { id:'krung',name:'🌙 ลูกกรุง', q:['สุเทพ วงศ์กำแหง official audio','สวลี ผกาพันธุ์ official audio','ชรินทร์ นันทนาคร official audio','ธานินทร์ อินทรเทพ official audio','สุนทราภรณ์ official audio','จินตนา สุขสถิตย์ official audio','ทนงศักดิ์ ภักดีเทวา official audio','ดาวใจ ไพจิตร official audio','ลินจง บุนนากรินทร์ official audio'] },
-  { id:'life', name:'🎸 เพื่อชีวิต', q:['คาราบาว official mv','พงษ์สิทธิ์ คำภีร์ official mv','พงษ์เทพ กระโดนชำนาญ official audio','มาลีฮวนน่า official audio','คาราวาน เพลงเพื่อชีวิต','ปู พงษ์สิทธิ์ official','เพลงเพื่อชีวิต official mv'] },
-  { id:'inter',name:'🌍 สากล', q:['pop hits official music video','michael jackson official video','backstreet boys official video','ed sheeran official music video','abba official music video','classic rock official music video','bruno mars official music video','westlife official video','taylor swift official music video'] },
-  { id:'asia', name:'🌸 เกาหลี จีน ญี่ปุ่น', q:['kpop official mv','teresa teng official video','korean ballad official mv','jpop official music video','เพลงจีน official mv','jay chou official mv','korean drama ost mv','bts official mv','blackpink official mv'] }
+  { id:'thai', name:'🎵 ไทยฮิต', q:['เพลงไทยใหม่ล่าสุด official mv','เพลงรักไทย official mv','เพลงอกหัก official mv','เพลงอินดี้ไทย official mv','เพลงร็อคไทย official mv','เพลงไทยสากล official mv','เพลงป๊อปไทย official mv','เพลงประกอบละคร official mv'],
+    a:['bodyslam official mv','potato official mv','cocktail วง official mv','ปาล์มมี่ official mv','three man down เพลง','ดา เอ็นโดรฟิน official mv'] },
+  { id:'90',   name:'📼 ไทยยุค 90', q:['เพลงไทยยุค 90 official mv','เพลงร็อคไทยยุค 90 official mv','เพลงสตริงยุค 90 official mv','เพลง rs ยุค 90 official mv','เพลงรักยุค 90 official mv','เพลงแกรมมี่ยุค 90 official mv'],
+    a:['เบิร์ด ธงไชย official mv','คริสติน่า อากีล่าร์ official mv','ใหม่ เจริญปุระ official mv','loso official mv','อัสนี วสันต์ official mv','ทาทา ยัง official mv','โมเดิร์นด็อก official mv','มอส ปฏิภาณ official mv','นูโว official mv'] },
+  { id:'tung', name:'🌾 ลูกทุ่ง', q:['เพลงลูกทุ่ง official mv','เพลงลูกทุ่งใหม่ official mv','ลูกทุ่งอีสาน official mv','ลูกทุ่งอินดี้ official mv','ลูกทุ่งรักหวาน official mv','เพลงหมอลำ official mv','เพลงลูกทุ่งเก่า ต้นฉบับ'],
+    a:['พุ่มพวง ดวงจันทร์ official audio','ต่าย อรทัย official mv','ไมค์ ภิรมย์พร official mv','ยอดรัก สลักใจ official audio','ตั๊กแตน ชลดา official mv','สายัณห์ สัญญา official audio','ก๊อท จักรพันธ์ official mv','ศิริพร อำไพพงษ์ official mv'] },
+  { id:'krung',name:'🌙 ลูกกรุง', q:['เพลงลูกกรุง ต้นฉบับ','เพลงลูกกรุง mv','เพลงลูกกรุงหญิง ต้นฉบับ','เพลงลูกกรุงชาย ต้นฉบับ','เพลงสุนทราภรณ์ ต้นฉบับ','ลูกกรุงอมตะ ต้นฉบับ','เพลงลูกกรุง official audio'],
+    a:['สุเทพ วงศ์กำแหง official audio','สวลี ผกาพันธุ์ official audio','ชรินทร์ นันทนาคร official audio','ธานินทร์ อินทรเทพ official audio','สุนทราภรณ์ official audio','จินตนา สุขสถิตย์ official audio','ทนงศักดิ์ ภักดีเทวา official audio','ดาวใจ ไพจิตร official audio','ลินจง บุนนากรินทร์ official audio'] },
+  { id:'life', name:'🎸 เพื่อชีวิต', q:['เพลงเพื่อชีวิต official mv','เพื่อชีวิตใหม่ official mv','เพื่อชีวิตรุ่นใหม่ official mv','เพื่อชีวิต อินดี้ official mv','เพลงเพื่อชีวิต official audio','เพลงเพื่อชีวิตเก่า ต้นฉบับ'],
+    a:['คาราบาว official mv','พงษ์สิทธิ์ คำภีร์ official mv','พงษ์เทพ กระโดนชำนาญ official audio','มาลีฮวนน่า official audio','คาราวาน เพลงเพื่อชีวิต','ปู พงษ์สิทธิ์ official'] },
+  { id:'inter',name:'🌍 สากล', q:['pop songs official music video','r&b official music video','classic rock official music video','soul official music video','2000s hits official music video','disco official music video','soft rock official music video','country songs official music video','love songs official music video'],
+    a:['michael jackson official video','backstreet boys official video','ed sheeran official music video','abba official music video','bruno mars official music video','westlife official video','taylor swift official music video'] },
+  { id:'asia', name:'🌸 เกาหลี จีน ญี่ปุ่น', q:['kpop official mv','เพลงจีน official mv','jpop official music video','korean ballad official mv','korean drama ost mv','c-pop official mv','mandopop official mv','anime song official music video'],
+    a:['teresa teng official video','jay chou official mv','bts official mv','blackpink official mv'] }
 ];
-var AUTO_BAD = /รวมเพลง|รวมฮิต|รวมมิตร|ต่อเนื่อง|ชั่วโมง|เพลงเพราะๆ|non-?stop|medley|เมดเล่?ย์|playlist|full album|all songs|greatest hits|\b\d+\s*(hours?|hr|songs|เพลง)\b|\d+\s*เพลง|reaction|รีแอค|สอน(ร้อง|กีตาร์|เล่น)|tutorial|teaser|ทีเซอร์|trailer|#?shorts\b|เบื้องหลัง|interview|สัมภาษณ์/i;
+var AUTO_BAD = /concert|คอนเสิร์[ตท]|\blive\b|ไลฟ์|แสดงสด|ร้องสด|เล่นสด|ถ่ายทอดสด|บันทึกการแสดง|festival|เฟสติวัล|เวทีเพลง|ประกวด|24\s*(ชม|ชั่วโมง|hr|hours?|\/\s*7)|🔴|reaction|รีแอค|สอน(ร้อง|กีตาร์|เล่น)|tutorial|teaser|ทีเซอร์|trailer|#?shorts\b|เบื้องหลัง|interview|สัมภาษณ์/i;      // คอนเสิร์ต ไลฟ์ และคลิปที่ไม่ใช่เพลง
+// ออโต้เพลย์เล่นเฉพาะเพลงที่มีเสียงร้อง ไม่ว่าจะเปิดโหมดคาราโอเกะอยู่หรือไม่
+var AUTO_KAR = /karaoke|คาราโอเก|คาราโอะเก|backing track|instrumental|minus ?one|ตัดเสียงร้อง|ดนตรีล้วน/i;
+var AUTO_COVER = /\bcover(ed|s)?\b|คัฟเวอร์|โคฟเวอร์|คัพเวอร์/i;      // เอาแต่ต้นฉบับ (เว้นแต่ผู้ใช้พิมพ์คำว่า cover เอง)
+function autoOk(p) { return !AUTO_KAR.test(p.title + ' ' + p.ch); }
 var autoG = '', autoItems = [], autoQ = [], autoBusy = null, autoGen = 0, autoErr = false;
+var autoTag = {}, autoSrc = {}, autoN = 0;      // เพลง → มาจากคำค้นที่เท่าไร (คำค้นส่วนใหญ่คือชื่อศิลปิน ใช้สลับไม่ให้ศิลปินเดิมติดกัน)
 // id = แนวใน AUTO หรือ 'q:' + คำที่ผู้ใช้พิมพ์เอง (แนวเพลงหรือนักร้อง)
 function autoOf(id) { return id.slice(0,2) === 'q:' ? { id:id, name:'"' + id.slice(2) + '"', own:id.slice(2) } : AUTO.find(function(g){ return g.id === id; }); }
 function autoGenre(t) { return /^(เพลง|แนว)|^(แจ๊[สซ]|บอสซ่า.*|ร็อ[คก]|ป[๊็]อป|ฮิปฮอป|แร[็๊]?[พป]|อินดี้|หมอลำ|สตริง|โฟล์ค.*|เร้กเก้|ดิสโก้|บลูส์|คลาสสิก|บรรเลง|ลำวง|สามช่า|คันทรี่?|เมทัล|อะคูสติก|jazz|bossa.*|rock|pop|hip ?hop|rap|r&b|edm|indie|reggae|disco|blues|classical|country|metal|acoustic|soul|lofi|lo-fi)$/i.test(t); }
+var autoSpare = [];             // ชื่อศิลปินสำรอง ใช้เมื่อค้นครบแล้วยังได้เพลงน้อย
 function autoQueries(id) {      // คำค้นของวันนี้
   var day = Math.floor((Date.now() + 7*3600000) / 86400000);
-  function pick(g, n) { var o = []; for (var i = 0; i < n; i++) o.push(g.q[(day*AUTO_DAY + i) % g.q.length]); return o; }
+  function pick(l, n) { var o = []; for (var i = 0; i < n && i < l.length; i++) o.push(l[(day*n + i) % l.length]); return o; }
   var own = autoOf(id).own;
-  if (own && isKaraoke) return [own, own + ' ต้นฉบับ', own + ' เพลงดัง'];
   if (own && autoGenre(own)) {      // แนวเพลง → ต้องบอกว่าเป็น "แนว" ไม่งั้นได้นักร้องที่ชื่อเหมือนแนว เช่น แจ๊ส
     var g = own.replace(/^(แนวเพลง|เพลง|แนว)\s*/, '');
-    return /[ก-๙]/.test(own) ? ['แนวเพลง' + g + ' เพลงไทย', 'แนวเพลง' + g + ' cover', 'แนวเพลง' + g] : [g + ' songs official', g + ' music live', g + ' cover'];
+    return /[ก-๙]/.test(own) ? ['แนวเพลง' + g + ' เพลงไทย', 'แนวเพลง' + g + ' official mv', 'แนวเพลง' + g] : [g + ' songs official', g + ' music official video', g + ' official audio'];
   }
   if (own) return [own + ' official mv', own + ' เพลง', own + ' official audio'];
-  if (id !== 'mix') return shuf(pick(autoOf(id), AUTO_DAY));
-  return shuf(AUTO.filter(function(g){ return g.q; }).map(function(g){ return pick(g, 1)[0]; }));
+  if (id === 'mix') { autoSpare = []; return shuf(AUTO.filter(function(g){ return g.q; }).map(function(g){ return pick(g.q, 1)[0]; })); }
+  var a = autoOf(id), qs = pick(a.q, AUTO_DAY), names = pick(a.a, AUTO_DAY), need = AUTO_DAY - qs.length;
+  autoSpare = names.slice(need, need + 2);
+  return shuf(qs.concat(names.slice(0, need)));
 }
 function shuf(a) { for (var i = a.length-1; i > 0; i--) { var j = Math.floor(Math.random()*(i+1)), x = a[i]; a[i] = a[j]; a[j] = x; } return a; }
 // ระบุนักร้องมา → ถ้ามีคลิปที่ชื่อหรือช่องตรงคำพอสมควร ใช้เฉพาะที่ตรง (พิมพ์แนวเพลงมักไม่ตรงชื่อคลิป → ใช้ทั้งหมด)
@@ -140,19 +157,20 @@ function autoMatch(items, own) {
 // ดึงเพลงเพิ่มอีก 1 คำค้น คืน true ถ้าได้เพลงใหม่
 async function autoFetch(gen) {
   while (autoQ.length && gen === autoGen) {
-    var onlyK = isKaraoke, own = autoOf(autoG).own, r;
-    var q = searchText(onlyK ? autoQ[0].replace(/ (official.*|เพลง)$/, '') : autoQ[0]);      // คำว่า official ทำให้หาคลิปคาราโอเกะไม่เจอ
-    try { r = await fetch(apiUrl('api/search?q=') + encodeURIComponent(q)); if (!r.ok) throw 0; r = await r.json(); }
+    var own = autoOf(autoG).own, r;
+    try { r = await fetch(apiUrl('api/search?q=') + encodeURIComponent(autoQ[0])); if (!r.ok) throw 0; r = await r.json(); }
     catch(_) { if (gen === autoGen) autoErr = true; return false; }                       // เน็ตหลุดหรือโควตาหมด → เก็บคำนี้ไว้ลองใหม่
     if (gen !== autoGen) return false;
     autoErr = false; autoQ.shift();
     var got = shuf(cleanItems(r.items).filter(function(p) {
-      return !AUTO_BAD.test(p.title) && (!onlyK || /karaoke|คาราโอเก/i.test(p.title)) && !autoItems.some(function(x){ return x.id === p.id; });
+      return !AUTO_BAD.test(p.title) && autoOk(p) && (AUTO_COVER.test(own || '') || !AUTO_COVER.test(p.title + ' ' + p.ch)) && !autoItems.some(function(x){ return x.id === p.id; });
     }));
     if (own && !autoGenre(own)) got = autoMatch(got, own);
+    if (!autoQ.length && autoItems.length + got.length < AUTO_FEW) { autoQ = autoSpare; autoSpare = []; }
     if (!got.length) continue;
+    autoN++; got.forEach(function(p){ autoSrc[p.id] = autoN; autoTag[p.id] = autoWho(p); });
     autoItems = autoItems.concat(got);
-    if (autoG && filling) fillBag = shuf(fillBag.concat(got.map(function(p){ return p.id; })));
+    if (autoG && filling) fillBag = autoSpread(fillBag.concat(got.map(function(p){ return p.id; })));
     return true;
   }
   return false;
@@ -162,25 +180,60 @@ function autoMore() {      // เรียกซ้อนได้ ทำที�
   if (!autoBusy) { var b = autoBusy = autoFetch(gen).then(function(x){ if (autoBusy === b) autoBusy = null; return x; }); }
   return autoBusy;
 }
-function autoReset() { autoGen++; autoErr = false; autoBusy = null; autoItems = []; fillBag = []; autoQ = autoG ? autoQueries(autoG) : []; }
+// ผู้ใช้พิมพ์ชื่อนักร้องเอง → ตั้งใจฟังคนเดียว ไม่ต้องสลับ และค้นเพิ่มเมื่อเพลงใกล้หมดเท่านั้น
+function autoOne() { var own = autoOf(autoG).own; return !!own && !autoGenre(own); }
+// แบบอื่น → ดึงครบทุกคำค้นของวันตั้งแต่ต้น จะได้มีหลายศิลปินให้สลับ
+async function autoAll() {
+  var gen = autoGen;
+  while (await autoMore() && gen === autoGen && !autoOne());
+}
+// ศิลปินเดียวกันไหม: ช่องเดียวกัน หรือชื่อคลิปมีท่อนตรงกัน เช่น "เพลง - ศิลปิน [Official MV]"
+var AUTO_LABEL = /gmm|grammy|rs ?music|rsiam|genie|white ?music|nititad|records?\b|เรคคอร์ด|labels?\b|entertainment|1thek|stone music/i;      // ช่องค่ายเพลง มีหลายศิลปิน
+function autoWho(p) {
+  return (AUTO_LABEL.test(p.ch) ? [] : [p.ch.toLowerCase().trim()]).concat(p.title.toLowerCase().split(/\s[-–—:]\s|\s*[|:()\[\]【】「」『』"“”≠]\s*|\s(?:feat|ft)\.?\s/).map(function(x){ return x.trim(); })
+    .filter(function(x){ return x.length > 1 && !/official|\bmv\b|m\/v|audio|video|lyric|เนื้อเพลง|เพลง|ost|ละคร|live|\b4k\b|\bhd\b|remaster/.test(x); })).filter(Boolean);
+}
+function autoSame(a, b) { return !!(b && autoTag[a] && autoTag[b]) && autoTag[a].some(function(x){ return autoTag[b].indexOf(x) >= 0; }); }
+// สุ่มโดยเวียนให้ครบทุกคำค้นก่อนวนกลับมาคำเดิม
+function autoSpread(ids) {
+  var g = {}, out = [], last = nowItem && filling ? autoSrc[nowItem.id] : 0, prev = [nowItem && filling ? nowItem.id : '', ''];
+  shuf(ids.slice()).forEach(function(id){ var k = autoSrc[id] || 0; (g[k] = g[k] || []).push(id); });
+  for (;;) {
+    var ks = shuf(Object.keys(g).filter(function(k){ return g[k].length; }));
+    if (!ks.length) return out;
+    if (ks.length > 1 && ks[0] === String(last)) ks.push(ks.shift());
+    ks.forEach(function(k){            // ในคำค้นเดียวกัน เลือกเพลงที่คนละศิลปินกับ 2 เพลงก่อนหน้า
+      var l = g[k], n = l.findIndex(function(id){ return !autoSame(id, prev[0]) && !autoSame(id, prev[1]); });
+      if (n < 0) n = l.findIndex(function(id){ return !autoSame(id, prev[0]); });
+      var id = l.splice(Math.max(n, 0), 1)[0]; out.push(id); prev = [id, prev[0]];
+    });
+    last = ks[ks.length-1];
+  }
+}
+// เล่นไปเกินครึ่งแล้วเหลือแต่ศิลปินเดียวกับที่เพิ่งเล่น → เริ่มรอบใหม่ ไม่ปล่อยให้ยาวติดกัน
+function autoStale() {
+  if (!nowItem || autoOne() || autoQ.length || autoBusy || fillBag.length > autoItems.length / 2) return false;
+  var s = autoSrc[nowItem.id];
+  return fillBag.length > 0 && fillBag.every(function(id){ return autoSrc[id] === s; }) && autoItems.some(function(p){ return autoSrc[p.id] !== s; });
+}
+function autoReset() { autoSrc = {}; autoTag = {}; autoN = 0; autoGen++; autoErr = false; autoBusy = null; autoItems = []; fillBag = []; autoSpare = []; autoQ = autoG ? autoQueries(autoG) : []; }
 async function startAuto(id) {
   autoG = id; lsSet('yp5_auto', id); autoReset(); renderAuto(); renderHome();
   var gen = autoGen, name = autoOf(id).name;
   el('autoDlg').close();
   setSt('ok', 'ออโต้เพลย์ ' + name + ': กำลังหาเพลง...');
   await autoMore();
-  if (id === 'mix' && gen === autoGen) await autoMore();      // ให้ได้อย่างน้อย 2 แนวตั้งแต่แรก
   if (gen !== autoGen) return;
   var own = autoOf(id).own;
   if (!autoItems.length && own && !autoErr) {
     autoOff(); setSt('err', 'ออโต้เพลย์ไม่พบเพลงของ ' + name);
-    toast('ไม่พบเพลงของ ' + name + (isKaraoke ? ' ที่เป็นคาราโอเกะ' : '') + ' ลองใช้คำอื่น', 'err'); return;
+    toast('ไม่พบเพลงของ ' + name + ' ลองใช้คำอื่น', 'err'); return;
   }
   if (own && autoItems.length) autoSave(own);
   if (!autoItems.length) {                                    // ค้นไม่ได้ → ใช้เพลงที่มีอยู่แทน ดีกว่าเงียบ
     var seen = {};
     autoItems = cenL.concat(lists).reduce(function(a, l){ return a.concat(l.items); }, []).filter(function(p) {
-      return !seen[p.id] && (seen[p.id] = 1) && (!isKaraoke || /karaoke|คาราโอเก/i.test(p.title));
+      return !seen[p.id] && (seen[p.id] = 1) && autoOk(p);
     });
     if (own) autoItems = autoMatch(autoItems, own);
     if (!autoItems.length) { autoOff(); setSt('err', 'ออโต้เพลย์หาเพลงไม่ได้'); toast('ค้นเพลงจาก YouTube ไม่ได้ในตอนนี้ ลองใหม่อีกครั้งภายหลัง', 'err'); return; }
@@ -188,29 +241,25 @@ async function startAuto(id) {
   }
   if (nowEntry || queue.length || gap || fx) toast('จะสุ่มเพลงให้เองเมื่อร้องครบทุกคิว', 'ok');
   else startFill();
+  if (!autoOne()) autoAll();
 }
 function autoOff() { if (!autoG) return; autoG = ''; autoReset(); renderAuto(); renderHome(); }
-function autoMode() {      // สลับโหมดคาราโอเกะระหว่างออโต้ → เพลงที่เล่นอยู่เล่นต่อ เพลงถัดไปตรงโหมดใหม่
-  if (!autoG) return;
-  var old = autoItems; autoReset();
-  var gen = autoGen;
-  autoMore().then(function(){ if (gen === autoGen && !autoItems.length) autoItems = old; });
-}
 function autoDrop(id) { autoItems = autoItems.filter(function(p){ return p.id !== id; }); }
-function autoCheck() {     // รู้ความยาวหลังเริ่มเล่น → ข้ามคลิปรวมเพลงและคลิปสั้น
+function autoCheck() {     // รู้ความยาวหลังเริ่มเล่น → ข้ามถ่ายทอดสดและคลิปสั้น
   if (!autoG || !filling || !nowItem) return;
   var id = nowItem.id;
   setTimeout(function() {
     if (!autoG || !filling || !nowItem || nowItem.id !== id) return;
     var d = 0; try { d = isPopped ? popDur : inlinePlayer.getDuration(); } catch(_) {}
-    if (!(d > AUTO_MAX || (d > 0 && d < AUTO_MIN)) || autoItems.length < 2) return;
+    var live = false; try { live = !isPopped && !!inlinePlayer.getVideoData().isLive; } catch(_) {}
+    if (!(live || d > AUTO_MAX || (d > 0 && d < AUTO_MIN)) || autoItems.length < 2) return;
     autoDrop(id); startFill();
   }, 1500);
 }
 function autoRecent() { var a = lsGet('yp5_autoq', []); return Array.isArray(a) ? a.filter(function(x){ return typeof x === 'string'; }) : []; }
 function autoSave(t) { lsSet('yp5_autoq', [t].concat(autoRecent().filter(function(x){ return x.toLowerCase() !== t.toLowerCase(); })).slice(0, 6)); }
 function autoGo() {
-  var t = el('autoInp').value.replace(/\s+/g, ' ').trim();
+  var t = el('autoInp').value.replace(/karaoke|คาราโอเกะ/ig, ' ').replace(/\s+/g, ' ').trim();
   if (t) startAuto('q:' + t); else el('autoInp').focus();
 }
 function openAuto() {

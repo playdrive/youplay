@@ -671,7 +671,7 @@ input[type=range].vslider::-webkit-slider-thumb{-webkit-appearance:none;width:12
 
 <dialog class="dlg" id="autoDlg">
   <h3>ออโต้เพลย์</h3>
-  <p>สุ่มเพลงจาก YouTube เล่นต่อเนื่อง มีคนเข้าคิวร้องเมื่อไหร่ คิวได้เล่นก่อน</p>
+  <p>สุ่มเพลงจาก YouTube เล่นต่อเนื่อง ไม่รวมคลิปคาราโอเกะ มีคนเข้าคิวร้องเมื่อไหร่ คิวได้เล่นก่อน</p>
   <form onsubmit="event.preventDefault();autoGo()">
     <label for="autoInp">ระบุนักร้องหรือแนวเพลง</label>
     <div class="auto-own"><input id="autoInp" maxlength="60" autocomplete="off" placeholder="เช่น คาราบาว หรือ เพลงแจ๊ส"><button class="btn">▶ เล่น</button></div>
@@ -740,7 +740,7 @@ input[type=range].vslider::-webkit-slider-thumb{-webkit-appearance:none;width:12
 <script src="config.js"></script>
 <script src="qrcode.js"></script>
 <script src="fx.js?v=5"></script>
-<script src="extras.js?v=16"></script>
+<script src="extras.js?v=17"></script>
 <script>
 // ═══════════════════════════════════════════
 // STATE
@@ -879,7 +879,7 @@ window.addEventListener('message', onPopMsg);
 function toggleMode() {
   isKaraoke = !isKaraoke;
   try { localStorage.setItem('yp5_karaoke', isKaraoke ? '1' : '0'); } catch(_) {}
-  renderMode(); autoMode();
+  renderMode();
   toast(isKaraoke ? 'โหมดคาราโอเกะ 🎤' : 'โหมดทั่วไป');
   // กำลังดูผลค้นหาอยู่ → ค้นคำเดิมใหม่ตามโหมดทันที
   if (!document.getElementById('searchArea').hidden && searchRaw) searchSongs(searchRaw);
