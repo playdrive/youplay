@@ -485,7 +485,8 @@ function slpTick() {
     slp.long = left > SLP_LONG && left < Infinity ? (slp.long||0) + 1 : 0;      // นับ 3 ครั้งติด กันค่าความยาวของเพลงก่อนหน้า
     if (!slp.song && slp.long >= 3) { slp.wait = false; slp.fade = 1; }
   } else if (Date.now() >= slp.end) {
-    if (!nowItem || finished || (!playing && !gap && !fx)) { slpClear(); toast('ครบเวลาที่ตั้งไว้แล้ว'); return; }
+    // พักเพลงไว้หรือติดโฆษณาอยู่ก็ยังต้องหยุด ไม่งั้นเพลงจะเล่นต่อหลังครบเวลา
+    if (!nowItem || finished) { slpClear(); toast('ครบเวลาที่ตั้งไว้แล้ว'); return; }
     if (slp.after) { slp.wait = true; toast('ครบเวลาแล้ว จะหยุดเมื่อจบเพลงนี้'); } else slp.fade = 1;
   } else if (!slp.warn && slp.end - Date.now() < 60000) { slp.warn = true; toast('อีก 1 นาทีจะครบเวลาปิดเพลง'); }
   slpShow();
