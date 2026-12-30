@@ -849,7 +849,7 @@ input[type=range].vslider::-webkit-slider-thumb{-webkit-appearance:none;width:12
 <script src="qrcode.js"></script>
 <script src="fx.js?v=5"></script>
 <script src="seg.js?v=2"></script>
-<script src="extras.js?v=32"></script>
+<script src="extras.js?v=33"></script>
 <script>
 // ═══════════════════════════════════════════
 // STATE
@@ -1115,7 +1115,7 @@ async function searchSongs(raw, kar) {
   // โหมดคาราโอเกะ → เหลือเฉพาะคลิปที่ชื่อมีคำว่า คาราโอเกะ / karaoke
   var found = searchItems.length;
   if (onlyK) searchItems = searchItems.filter(function(v){ return /karaoke|คาราโอเก/i.test(v.title); });
-  title.textContent = 'ผลค้นหา "' + q + '" (' + searchItems.length + ')';
+  title.textContent = 'ผลค้นหา "' + q + '" (' + searchItems.length.toLocaleString() + ')';
   if (onlyK && found && !searchItems.length) {
     list.innerHTML = '<div class="search-msg">ไม่พบคลิปคาราโอเกะของเพลงนี้<br><button class="btn" onclick="isKaraoke?toggleMode():searchSongs(searchRaw)">ดูผลค้นหาทั่วไป</button></div>';
     return;
@@ -1158,7 +1158,7 @@ function findInLists(raw) {
 function renderFound() {
   var box = document.getElementById('plFound'), hits = findInLists(findText), cen = findCentral(findText);
   box.hidden = !hits.length && !cen.length; box.innerHTML = '';
-  if (hits.length) box.innerHTML = '<h4>ใน playlist ของคุณ (' + hits.length + ')</h4>';
+  if (hits.length) box.innerHTML = '<h4>ใน playlist ของคุณ (' + hits.length.toLocaleString() + ')</h4>';
   hits.slice(0,100).forEach(function(h) {
     var d = document.createElement('div'); d.className = 'pf-row';
     d.innerHTML = '<img src="' + h.item.thumb + '" alt="" loading="lazy"><div><div class="q-singer" title="' + esc(h.item.title) + '">' + esc(h.item.title) + '</div><div class="q-song">📋 ' + esc(h.names.join(', ')) + '</div></div>'
@@ -1173,7 +1173,7 @@ function renderFound() {
     if (canSync()) d.appendChild(cenBtn(h.item));
     box.appendChild(d);
   });
-  if (cen.length) box.insertAdjacentHTML('beforeend', '<h4>ใน playlist กลาง (' + cen.length + ')</h4>');
+  if (cen.length) box.insertAdjacentHTML('beforeend', '<h4>ใน playlist กลาง (' + cen.length.toLocaleString() + ')</h4>');
   cen.slice(0,100).forEach(function(item) { box.appendChild(cenRow(item)); });
   return hits.length + cen.length;
 }
@@ -1210,7 +1210,7 @@ function fetchMeta(id) {
 }
 
 function fetchMany(ids) {
-  showSpinner(true, 'กำลังดึงข้อมูล ' + ids.length + ' วิดีโอ...');
+  showSpinner(true, 'กำลังดึงข้อมูล ' + ids.length.toLocaleString() + ' วิดีโอ...');
   setSt('loading', 'กำลังดึงข้อมูล...');
   var ok = 0;
   var target = activeId;   // ถ้าสลับชุดระหว่างดึงข้อมูล เพลงต้องเข้าชุดเดิม
@@ -1297,7 +1297,7 @@ function addToPl(item, notify) {
 
 function renderPl() {
   var list = document.getElementById('plList');
-  document.getElementById('plCnt').textContent = playlist.length + ' วิดีโอ';
+  document.getElementById('plCnt').textContent = playlist.length.toLocaleString() + ' วิดีโอ';
   renderListPicker();
   renderQueue();
   updateResultBtns(); renderHome();
@@ -1456,7 +1456,7 @@ function renderListPicker(){
   lists.forEach(function(l){
     var o=document.createElement('option');
     o.value=l.id;
-    o.textContent=l.name+' ('+(l.id===activeId?playlist:l.items).length+')';
+    o.textContent=l.name+' ('+(l.id===activeId?playlist:l.items).length.toLocaleString()+')';
     sel.appendChild(o);
   });
   sel.value=activeId;
@@ -1488,7 +1488,7 @@ function addList(name, items){
 }
 function newList(){ addList('Playlist ใหม่', []); editPlName(); }
 function deleteList(){
-  if (!confirm('ลบ playlist "'+plName+'" ('+playlist.length+' วิดีโอ)?')) return;
+  if (!confirm('ลบ playlist "'+plName+'" ('+playlist.length.toLocaleString()+' วิดีโอ)?')) return;
   var i=lists.findIndex(function(l){ return l.id===activeId; }), name=plName;
   lists.splice(i,1);
   if (!lists.length) lists.push({ id:newId(), name:'Playlist', items:[] });
@@ -1628,7 +1628,7 @@ function removeEntry(e){
   toast('เอา "'+e.singer+'" ออกจากคิวแล้ว');
 }
 function clearQueue(){
-  if (!queue.length || !confirm('ล้างคิวร้องทั้งหมด '+queue.length+' คิว?')) return;
+  if (!queue.length || !confirm('ล้างคิวร้องทั้งหมด '+queue.length.toLocaleString()+' คิว?')) return;
   queue=[]; renderQueue();
 }
 function singNext(){ if (gap) playNow(0); else if (queue.length) playEntry(queue[0]); }
