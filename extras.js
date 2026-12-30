@@ -872,9 +872,9 @@ function impBuild(one) {      // one = เฉพาะคลิปที่ว�
   [['impTabAll', !one], ['impTabOne', one]].forEach(function(b){ el(b[0]).classList.toggle('on', b[1]); el(b[0]).setAttribute('aria-pressed', b[1]); });
   el('impBody').hidden = el('impOk').hidden = el('impWhole').hidden = true; el('impQ').value = ''; imp = null;
   var ok = d.items.filter(function(v){ return v.embed && v.id && /^[A-Za-z0-9_-]{11}$/.test(v.id); });
-  var kar = ok.filter(isKarV).length > ok.length/2, split = 0, n = 0, odd = 0;
+  var say = karSay(ok), kar = ok.filter(function(v){ return isKarV(v, say); }).length > ok.length/2, split = 0, n = 0, odd = 0;
   imp = { title:String(d.title || (ok[0] ? ok[0].title : '')).slice(0,40), vids:ok.map(function(v) {
-    var t = songTimes(v.times, v.sec), k = isKarV(v); if (t.length) split++;
+    var t = songTimes(v.times, v.sec), k = isKarV(v, say); if (t.length) split++;
     var songs = t.length ? t.map(function(x) {
       var who = / [-–—] ([^-–—]{2,60})$/.exec(x.title);      // "ชื่อเพลง - นักร้อง" → แสดงนักร้องแทนชื่อช่อง
       if (x.odd) odd++;
@@ -884,9 +884,9 @@ function impBuild(one) {      // one = เฉพาะคลิปที่ว�
     return { v:v, cut:!!t.length, songs:songs, odd:kar && !k };
   }) };
   // ชุดคาราโอเกะที่มีคลิปอื่นปน และคลิปยาวที่แยกไม่ได้ในชุดที่แยกได้ → ไม่ติ๊กไว้ให้
-  imp.vids.forEach(function(x){ x.long = !x.cut && split > 0 && x.v.sec > 15*60; x.on = x.songs.map(function(){ return !x.odd && !x.long; }); x.def = x.on.slice(); x.kar = isKarClip(x); x.mv = isMv(x); });
+  imp.vids.forEach(function(x){ x.long = !x.cut && split > 0 && x.v.sec > 15*60; x.on = x.songs.map(function(){ return !x.odd && !x.long; }); x.def = x.on.slice(); x.kar = isKarClip(x, say); x.mv = isMv(x); x.aud = isAud(x); });
   imp.kind = ''; el('impKinds').hidden = one || ok.length < 2;
-  [['Kall', '', 'ทั้งหมด'], ['Kkar', 'kar', '🎤 คาราโอเกะ'], ['Kmv', 'mv', '🎬 MV']].forEach(function(b) {
+  [['Kall', '', 'ทั้งหมด'], ['Kkar', 'kar', '🎤 คาราโอเกะ'], ['Kmv', 'mv', '🎬 MV'], ['Kaud', 'aud', '🎵 เสียงต้นฉบับ']].forEach(function(b) {
     var c = b[1] ? imp.vids.filter(function(x){ return x[b[1]]; }).length : imp.vids.length;
     el('imp' + b[0]).textContent = b[2] + ' (' + c.toLocaleString() + ')'; el('imp' + b[0]).disabled = !c;
   });
@@ -908,10 +908,20 @@ function impBuild(one) {      // one = เฉพาะคลิปที่ว�
 // มิวสิกวิดีโอ: ดูจากชื่อคลิป · สั้นกว่า 1:30 = ตัวอย่าง/Shorts · ยาวกว่า 15 นาที = รวมเพลง
 var MV_YES = /(^|[^a-z])(m\/?v|music\s*video|official\s*video)(?![a-z])|มิวสิ[คก]\s*วิดีโอ|เอ็มวี/i, MV_NO = /รวมเพลง|long\s*play|playlist|highlight|(ดู|เนื้อหา)\s*mv|pre-?launch|พร้อมกัน\s*\d|lyric|เนื้อเพลง|behind|making of|preview|ตัวอย่าง|ฝึกร้อง|backing track/i;
 function isMv(x) { var v = x.v, t = v.title; return MV_YES.test(t) && !MV_NO.test(t) && !AUTO_BAD.test(t) && !KAR_T.test(t) && v.sec >= 90 && v.sec <= 15*60; }      // Non-Stop MV ที่แยกเป็นรายเพลงได้ก็ไม่เอา เพลงมักซ้ำกับ MV เดี่ยว
+// เพลงที่ค่ายลงแต่เสียงต้นฉบับ ไม่มีมิวสิกวิดีโอ
+var AUD_YES = /official\s*(audio|master)|original\s*master|ต้นฉบับ/i, AUD_NO = /รวมเพลง|รวมฮิต|long\s*play|playlist|medley|เมดเล่ย์|highlight|instrumental|บรรเลง|backing track|preview|ตัวอย่าง|\bcover\b/i;
+function isAud(x) { var v = x.v, t = v.title; return AUD_YES.test(t) && !AUD_NO.test(t) && !AUTO_BAD.test(t) && !KAR_T.test(t) && !isMv(x) && v.sec >= 90 && v.sec <= 15*60; }
 // คาราโอเกะ: ชื่อคลิป (รวมที่พิมพ์ผิดบ่อย) หรือเป็นช่องคาราโอเกะที่ไม่ได้เขียนไว้ในชื่อคลิป
 var KAR_T = /k+a+r?a*o+k+e|คารา?โอ?เก|ฝึกร้อง|sing[\s-]?along/i, KAR_NO = /teaser|ทีเซอร์|trailer|ตัวอย่างเพลง|เบื้องหลัง|behind the|#?shorts\b|reaction|รีแอค|interview|สัมภาษณ์/i;
-function isKarV(v) { return KAR_T.test(v.title) || KAR_T.test(v.ch || '') && !MV_YES.test(v.title) && !KAR_NO.test(v.title); }
-function isKarClip(x) { return isKarV(x.v) && !KAR_NO.test(x.v.title) && x.v.sec >= 60 && (x.cut || x.v.sec <= 15*60); }
+function isKarV(v, say) { return KAR_T.test(v.title) || KAR_T.test(v.ch || '') && !(say && say[v.ch]) && !MV_YES.test(v.title) && !AUD_YES.test(v.title) && !/lyric|เนื้อเพลง|\bcover\b/i.test(v.title) && !KAR_NO.test(v.title); }
+// ช่องชื่อคาราโอเกะที่เขียนคำว่าคาราโอเกะไว้ในบางคลิป → คลิปที่ไม่ได้เขียนคือเพลงร้องปกติ
+function karSay(a) {
+  var n = {}, y = {}, out = {};
+  a.forEach(function(v){ n[v.ch] = (n[v.ch] || 0) + 1; if (KAR_T.test(v.title)) y[v.ch] = (y[v.ch] || 0) + 1; });
+  Object.keys(y).forEach(function(c){ if (y[c] >= 3 && y[c] >= n[c] * .03) out[c] = true; });
+  return out;
+}
+function isKarClip(x, say) { return isKarV(x.v, say) && !KAR_NO.test(x.v.title) && x.v.sec >= 60 && (x.cut || x.v.sec <= 15*60); }
 function impKind(k) {      // เลือกชนิด → เหลือและติ๊กเฉพาะชนิดนั้น · ทั้งหมด → กลับไปติ๊กแบบเดิม
   imp.kind = k; imp.vids.forEach(function(x){ x.on = k ? x.on.map(function(){ return x[k]; }) : x.def.slice(); });
   el('impList').scrollTop = 0; impShow();
@@ -937,7 +947,7 @@ function impDraw() {
 function impShow() {
   if (!imp) return;
   var w = el('impQ').value.toLowerCase().split(/\s+/).filter(Boolean);
-  [['impKall', ''], ['impKkar', 'kar'], ['impKmv', 'mv']].forEach(function(b){ el(b[0]).classList.toggle('on', imp.kind === b[1]); el(b[0]).setAttribute('aria-pressed', imp.kind === b[1]); });
+  [['impKall', ''], ['impKkar', 'kar'], ['impKmv', 'mv'], ['impKaud', 'aud']].forEach(function(b){ el(b[0]).classList.toggle('on', imp.kind === b[1]); el(b[0]).setAttribute('aria-pressed', imp.kind === b[1]); });
   imp.vids.forEach(function(x) {
     x.vis = x.text.map(function(t){ return (!imp.kind || x[imp.kind]) && w.every(function(k){ return t.indexOf(k) >= 0; }); });
     x.rows.forEach(function(r, i){ r.style.display = x.vis[i] ? '' : 'none'; });
