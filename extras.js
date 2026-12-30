@@ -1135,17 +1135,17 @@ function download(name, obj) {
 function saveAll() {
   var d = new Date(), day = d.getFullYear() + '-' + ('0'+(d.getMonth()+1)).slice(-2) + '-' + ('0'+d.getDate()).slice(-2);
   download('YouPlay-สำรอง-' + day + '.json', { youplay:'backup', v:1, at:Date.now(),
-    lists:lists.map(function(l){ return { name:l.name, items:l.items }; }), singers:singerNames(), log:songLog });
+    lists:lists.map(function(l){ return { name:l.name, s:l.s, items:l.items }; }), singers:singerNames(), log:songLog });
   toast('สำรองรายการเพลง ' + lists.length + ' ชุดแล้ว', 'ok');
 }
-function sameItems(a, b) { return a.length === b.length && a.every(function(p,i){ return p.id === b[i].id; }); }
+function sameItems(a, b) { var at = new Set(b.map(function(p){ return p.id; })); return a.length === b.length && a.every(function(p){ return at.has(p.id); }); }      // ไม่ดูลำดับ เพราะเรียงให้อัตโนมัติ
 function restoreAll(d) {
   var added = [], skipped = 0;
   (Array.isArray(d.lists) ? d.lists : []).slice(0,300).forEach(function(l) {
     if (!l) return;
     var name = String(l.name||'รายการเพลง').slice(0,40), items = cleanItems(l.items);
     if (lists.some(function(x){ return x.name === name && sameItems(x.items, items); })) { skipped++; return; }
-    var n = { id:newId(), name:uniqueName(name), items:items }; lists.push(n); added.push(n);
+    var n = { id:newId(), name:uniqueName(name), s:sortMode(l.s), items:items }; lists.push(n); added.push(n);
   });
   var names = singerNames();
   (Array.isArray(d.singers) ? d.singers : []).forEach(function(n){ if (typeof n === 'string' && n && names.indexOf(n) < 0) names.push(n.slice(0,40)); });
@@ -1156,35 +1156,198 @@ function restoreAll(d) {
   toast(added.length ? 'เพิ่มรายการเพลง ' + added.length + ' ชุดแล้ว' + (skipped ? ' (มีอยู่แล้ว ' + skipped + ')' : '') : 'ทุกรายการเพลงในไฟล์นี้มีอยู่แล้ว', 'ok');
 }
 
+// ── เรียงเพลงและชื่อรายการเพลงอัตโนมัติ ──
+// l.s = 'art' (ศิลปิน) · 'man' (จัดเอง) · ไม่มี = ชื่อเพลง · ลำดับก่อนเรียงจำไว้ใน yp5_ord เลือก "จัดลำดับเอง" แล้วได้คืน
+var thCmp = new Intl.Collator('th', { numeric:true }).compare, songK = new WeakMap(), ords = lsGet('yp5_ord', {});
+var cenOrd = lsGet('yp5_censort', 'name'), cenSo = new WeakMap();
+if (['name','art','add'].indexOf(cenOrd) < 0) cenOrd = 'name';
+function sortMode(s) { return s === 'art' || s === 'man' ? s : undefined; }
+function sortNames(a) { return a.sort(function(p, q){ return thCmp(p.name, q.name) || (p.id < q.id ? -1 : p.id > q.id ? 1 : 0); }); }
+// [ชื่อเพลง, ศิลปิน] โดยไม่เอาคำว่าคาราโอเกะที่ช่องต่างๆ ใส่ไว้หน้าหรือท้ายชื่อ
+function songKey(p) {
+  var k = songK.get(p); if (k) return k;
+  var a = songParts({ title:p.title.replace(/\s+l\s+/g, ' | ').replace(/(official|original)?\s*(คาราโอเกะ|karaoke)(\s*\(?ซาวด์(ดนตรี|มาสเตอร์)\)?)?/gi, ' '), ch:p.ch || '' });
+  songK.set(p, k = [(a[0] || p.title).replace(/^[^A-Za-z0-9\u0E00-\u0E7F\u3040-\uD7AF]+/, '') || p.title, a[1] || '']); return k;
+}
+function songSort(items, mode) {      // คืนชุดใหม่ที่เรียงแล้ว · ไม่รู้ศิลปิน → ไปท้าย
+  return items.map(function(p){ return { p:p, k:songKey(p) }; }).sort(function(a, b) {
+    return (mode === 'art' ? !a.k[1] - !b.k[1] || thCmp(a.k[1], b.k[1]) : 0) || thCmp(a.k[0], b.k[0]) || thCmp(a.k[1], b.k[1]) || (a.p.id < b.p.id ? -1 : a.p.id > b.p.id ? 1 : 0);
+  }).map(function(x){ return x.p; });
+}
+function sortList(l) {      // เรียงในชุดเดิม คืน true ถ้าลำดับเปลี่ยน · เพลงที่เล่นอยู่ยังชี้ถูกเพลง
+  if (l.s === 'man') return false;
+  var to = songSort(l.items, l.s), diff = to.some(function(p, i){ return p !== l.items[i]; }), o = ords[l.id];
+  if (o) {
+    var had = new Set(o), at = new Set(l.items.map(function(p){ return p.id; }));
+    var n = o.filter(function(id){ return at.has(id); }).concat(l.items.filter(function(p){ return !had.has(p.id); }).map(function(p){ return p.id; }));
+    if (n.length !== o.length || n[n.length-1] !== o[o.length-1]) { ords[l.id] = n; lsSet('yp5_ord', ords); }
+  } else if (diff) { ords[l.id] = l.items.map(function(p){ return p.id; }); lsSet('yp5_ord', ords); }
+  if (!diff) return false;
+  var on = window.playlist === l.items, id = on ? curId() : null;
+  to.forEach(function(p, i){ l.items[i] = p; });
+  if (on && typeof curIdx === 'number') reindexCur(id);
+  return true;
+}
+function ordDrop(id) { if (ords[id]) { delete ords[id]; lsSet('yp5_ord', ords); } }
+function setSort(m) {
+  var l = activeList(), o = ords[l.id];
+  if (m === 'man' && l.s !== 'man' && o) {
+    var id = curId(), pos = new Map(o.map(function(x, i){ return [x, i]; })), at = function(p){ return pos.has(p.id) ? pos.get(p.id) : 1e9; };
+    playlist.sort(function(a, b){ return at(a) - at(b); }); reindexCur(id);
+  }
+  if (m === 'man') ordDrop(l.id);
+  l.s = sortMode(m); openList(l.id); el('plList').scrollTop = 0;
+}
+// ลากหรือกดเลื่อนเพลง → ชุดนี้เลิกเรียงอัตโนมัติ ไม่งั้นเพลงจะเด้งกลับที่เดิม
+function handSort(quiet) {
+  var l = activeList(); if (l.s === 'man') return;
+  l.s = 'man'; ordDrop(l.id); if (!quiet) toast('เปลี่ยนเป็นจัดลำดับเองแล้ว');
+}
+function cenSorted(a) {
+  if (cenOrd === 'add' || a.length < 2) return a;
+  var c = cenSo.get(a); if (!c || c.m !== cenOrd || c.n !== a.length) cenSo.set(a, c = { m:cenOrd, n:a.length, a:songSort(a, cenOrd) });
+  return c.a;
+}
+function cenSetSort(m) { cenOrd = m; lsSet('yp5_censort', m); renderCen(); el('cenList').scrollTop = 0; }
+
+// ── ลบเพลงซ้ำ ── ซ้ำแน่ = ชื่อเพลงและศิลปินตรงกัน แบบเดียวกัน · อาจซ้ำ = ชื่อเพลงตรงกันแต่ไม่ได้เขียนศิลปินไว้
+// คาราโอเกะกับเสียงร้อง และเวอร์ชันพิเศษ (สด อะคูสติก รีมิกซ์ ฯลฯ) ถือเป็นคนละเพลง
+var DUP_VER = /\blive\b|แสดงสด|บันทึกสด|concert|คอนเสิร์ต|acousti\w*|joox|\bbeh\b|unseen|สามช่า|มีเสียงร้อง|อะคูสติก|unplugged|remix|รีมิกซ์|\bmix\b|\bver(sion|\.)?(?![a-z])|เวอร์ชั่?น|บรรเลง|instrumental|\bcover\b|piano|orchestra|ซาวด์ดนตรี|ซาวด์มาสเตอร์|\b\d\s*รอบ|reimagined|medley|เมดเล่ย์|lo-?fi|\bdemo\b|\bdance\b|เบื้องหลัง|behind|teaser|\bep\.?\s*\d+|\bpart\s*\d+|ภาค\s*\d+/gi;
+// วงเล็บภาษาไทยหรือเลขกำกับ เช่น (ดนตรีเดิม) (2) ก็แยกเป็นคนละแบบ
+function dupVer(t) {
+  var b = (t.match(/[(\[【][^)\]】]*/g) || []).map(function(s){ return s.replace(/คาราโอเกะ|ลิขสิทธิ์/g, ''); }).filter(function(s){ return !/ost/i.test(s) && (/[ก-ฮ]/.test(s) || /^.\s*\d+\s*$/.test(s)); });
+  return (t.replace(/[(\[【][^)\]】]*[ก-ฮ][^)\]】]*/g, function(s){ return b.indexOf(s) >= 0 ? ' ' : s; }).match(DUP_VER) || []).concat(b).map(dupNorm).filter(Boolean).sort().join('+');
+}
+var dup = null;      // { cen, id, tab, sure:[{keep:[เพลง], x:[{p, on}]}], may:[...] }
+function dupNorm(s) { return s.toLowerCase().replace(/[^a-z0-9\u0E01-\u0E4E\u3040-\uD7AF]/g, ''); }
+function dupFind(items, now) {
+  var g = new Map(), sure = [], may = [];
+  items.forEach(function(p) {
+    var k = songKey(p), s = dupNorm(k[0]); if (s.length < 2) return;
+    var ver = dupVer(p.title), key = (isKarV(p) ? 'k' : '') + '|' + s + '|' + ver;
+    // เก็บคลิปเต็มไว้ก่อนเพลงที่ตัดจากคลิปรวม แล้วจึงดูที่มีชื่อศิลปินและเป็นทางการ
+    var e = { p:p, a:dupNorm(k[1]), w:(p.id === now ? 8 : 0) + (p.id.length === 11 ? 4 : 0) + (k[1] ? 2 : 0) + (/official|original/i.test(p.title) ? 1 : 0) };
+    if (g.has(key)) g.get(key).push(e); else g.set(key, [e]);
+  });
+  function same(a, b) { return a === b || (Math.min(a.length, b.length) > 3 && (a.indexOf(b) >= 0 || b.indexOf(a) >= 0)); }
+  function rest(a, on) { return a.map(function(e){ return { p:e.p, on:on }; }); }
+  g.forEach(function(q) {
+    if (q.length < 2) return;
+    q.sort(function(a, b){ return b.w - a.w; });
+    var who = [], un = [];
+    q.forEach(function(e) {
+      if (!e.a) { un.push(e); return; }
+      var c = who.find(function(w){ return same(w[0].a, e.a); }); if (c) c.push(e); else who.push([e]);
+    });
+    who.forEach(function(w){ if (w.length > 1) sure.push({ keep:[w[0].p], x:rest(w.slice(1), true) }); });
+    if (un.length && !who.length) who.push([un.shift()]);
+    un = un.filter(function(e){ return e.p.id !== now; });
+    if (un.length) may.push({ keep:who.map(function(w){ return w[0].p; }), x:rest(un, false) });
+  });
+  var by = function(a, b){ return thCmp(songKey(a.keep[0])[0], songKey(b.keep[0])[0]); };
+  return { sure:sure.sort(by), may:may.sort(by) };
+}
+function openDup(cen) {
+  var l = cen ? cenCur() : activeList(); if (!l) return;
+  var del = new Set(l.del || []), items = cen ? l.items.filter(function(p){ return !del.has(p.id); }).concat(l.add) : playlist;
+  dup = dupFind(items, cen ? '' : curId());
+  if (!dup.sure.length && !dup.may.length) { dup = null; toast('ไม่พบเพลงซ้ำใน "' + l.name + '"', 'ok'); return; }
+  dup.cen = cen; dup.id = l.id;
+  el('dupTitle').textContent = 'ลบเพลงซ้ำใน "' + l.name + '"'; el('dupQ').value = '';
+  [['dupSure', 'sure', 'ซ้ำแน่'], ['dupMay', 'may', 'อาจซ้ำ']].forEach(function(b) {
+    var n = dupN(b[1]); el(b[0]).textContent = b[2] + ' (' + n.toLocaleString() + ')'; el(b[0]).disabled = !n;
+  });
+  el('dupDlg').showModal(); dupTab(dup.sure.length ? 'sure' : 'may');
+}
+function dupN(t, on) { return dup[t].reduce(function(n, g){ return n + g.x.filter(function(x){ return !on || x.on; }).length; }, 0); }
+function dupTab(t) {
+  dup.tab = t;
+  ['sure','may'].forEach(function(k){ var b = el(k === 'sure' ? 'dupSure' : 'dupMay'); b.classList.toggle('on', k === t); b.setAttribute('aria-pressed', k === t); });
+  el('dupNote').textContent = t === 'sure' ? 'ชื่อเพลงและศิลปินตรงกัน เพลงที่ติ๊กไว้จะถูกลบ' : 'ชื่อเพลงตรงกันแต่ไม่ได้เขียนศิลปินไว้ อาจเป็นคนละคนร้อง ติ๊กเฉพาะที่ต้องการลบ';
+  function name(p) { return '<span>' + esc(p.title) + '<small style="display:block">' + esc(p.ch || '') + (p.id.length > 11 ? ' · ตัดจากคลิปรวม' : '') + '</small></span>'; }
+  el('dupList').innerHTML = dup[t].map(function(g, i) {
+    return '<div class="dup-g" data-g="' + i + '">' + g.keep.map(function(p){ return '<div class="dup-k">' + name(p) + '<small>เก็บไว้</small></div>'; }).join('')
+      + g.x.map(function(x){ return '<label><input type="checkbox"' + (x.on ? ' checked' : '') + '>' + name(x.p) + '</label>'; }).join('') + '</div>';
+  }).join('');
+  el('dupList').scrollTop = 0; dupShow();
+}
+function dupShow() {
+  var w = el('dupQ').value.toLowerCase().split(/\s+/).filter(Boolean), box = el('dupList').children;
+  dup[dup.tab].forEach(function(g, i) {
+    var t = g.keep.concat(g.x.map(function(x){ return x.p; })).map(function(p){ return p.title + ' ' + p.ch; }).join(' ').toLowerCase();
+    g.vis = w.every(function(k){ return t.indexOf(k) >= 0; }); box[i].hidden = !g.vis;
+  });
+  dupCount();
+}
+function dupSeen() { return [].concat.apply([], dup[dup.tab].filter(function(g){ return g.vis; }).map(function(g){ return g.x; })); }
+function dupCount() {
+  var a = dupSeen(), n = dupN('sure', true) + dupN('may', true);
+  el('dupAll').textContent = a.length && a.every(function(x){ return x.on; }) ? 'ไม่เลือกทั้งหมด' : 'เลือกทั้งหมด'; el('dupAll').disabled = !a.length;
+  el('dupGo').textContent = n ? 'ลบ ' + n.toLocaleString() + ' เพลง' : 'ยังไม่ได้เลือกเพลง'; el('dupGo').disabled = !n;
+}
+function dupPick() {
+  var a = dupSeen(), on = !a.every(function(x){ return x.on; }); a.forEach(function(x){ x.on = on; });
+  dup[dup.tab].forEach(function(g, i){ el('dupList').children[i].querySelectorAll('input').forEach(function(c, j){ c.checked = g.x[j].on; }); });
+  dupCount();
+}
+function dupTick(e) {
+  var b = e.target.closest('.dup-g'), g = b && dup[dup.tab][b.dataset.g]; if (!g) return;
+  g.x[[].indexOf.call(b.querySelectorAll('input'), e.target)].on = e.target.checked; dupCount();
+}
+function dupDel() {
+  var ids = new Set(); dup.sure.concat(dup.may).forEach(function(g){ g.x.forEach(function(x){ if (x.on) ids.add(x.p.id); }); });
+  var n = ids.size.toLocaleString(), from = dup.id, cen = dup.cen; el('dupDlg').close(); dup = null;
+  if (cen) {
+    var c = cenAll().find(function(l){ return l.id === from; }); if (!c || c.drop) return;
+    var e = cenEd(from), was = new Set(e.del), add = e.add.filter(function(p){ return ids.has(p.id); });
+    e.add = e.add.filter(function(p){ return !ids.has(p.id); });
+    var fresh = c.items.filter(function(p){ return ids.has(p.id) && !was.has(p.id); }).map(function(p){ return p.id; }); e.del = e.del.concat(fresh); cenDraft();
+    toast('เลือกลบเพลงซ้ำ ' + n + ' เพลงแล้ว กดบันทึกเพื่อลบจริง', 'ok', function() {
+      if (!cenBase(from) && !cenDr[from]) return;
+      var u = cenEd(from), f = new Set(fresh); u.del = u.del.filter(function(x){ return !f.has(x); }); u.add = u.add.concat(add.filter(function(p){ return !cenHas(u.add, p.id); })); cenDraft();
+    });
+    return;
+  }
+  var l = lists.find(function(x){ return x.id === from; }); if (!l) return;
+  var cur = l.id === activeId ? curId() : null, gone = l.items.filter(function(p){ return ids.has(p.id) && p.id !== cur; }), old = l.items.map(function(p){ return p.id; });
+  var put = function(a){ l.items = a; if (l.id === activeId) { playlist = a; openList(l.id); } else { saveState(); renderPl(); } };
+  put(l.items.filter(function(p){ return !ids.has(p.id) || p.id === cur; }));
+  toast('ลบเพลงซ้ำ ' + gone.length.toLocaleString() + ' เพลงแล้ว', 'ok', function() {
+    l = lists.find(function(x){ return x.id === from; }); if (!l) return;
+    var at = new Set(l.items.map(function(p){ return p.id; })), pos = new Map(old.map(function(id, i){ return [id, i]; })), k = function(p){ return pos.has(p.id) ? pos.get(p.id) : 1e9; };
+    put(l.items.concat(gone.filter(function(p){ return !at.has(p.id); })).sort(function(a, b){ return k(a) - k(b); }));
+  });
+}
+
 // ── ซิงก์ playlist ข้ามเครื่อง ──
 // แต่ละชุดมีเวลาแก้ล่าสุด (u) · ชุดเดียวกันถูกแก้สองเครื่อง → ใช้ที่แก้ทีหลัง · ชุดที่ลบจำไว้ใน gone
 var SYNC_RE = /^[a-hjkmnp-z2-9]{20}$/, syncS = lsGet('yp5_sync', null), gone = lsGet('yp5_gone', {}), listSigs = {};
 if (!syncS || !SYNC_RE.test(syncS.code)) syncS = null;
 var syncBusy = false, syncAgain = false, syncTimer = null, syncEdits = 0, syncAt = 0, syncErr = '';
 function canSync() { return !!window.YP_API; }
-function listSig(l) { return l.name + '\n' + l.items.map(function(p){ return p.id; }).join(); }
-function resetSigs() { listSigs = {}; lists.forEach(function(l){ listSigs[l.id] = listSig(l); }); }
+function listSig(l) { return l.name + '\n' + (l.s || '') + '\n' + l.items.map(function(p){ return p.id; }).join(); }
+function resetSigs() { lists.forEach(sortList); sortNames(lists); listSigs = {}; lists.forEach(function(l){ listSigs[l.id] = listSig(l); }); }
 function stampLists() {      // เรียกจาก saveState — หาว่าชุดไหนเปลี่ยนหรือถูกลบ
   var changed = false, ids = {};
   lists.forEach(function(l) {
     var s = listSig(l); ids[l.id] = 1;
-    if (listSigs[l.id] !== s) { l.u = Date.now(); listSigs[l.id] = s; changed = true; }
+    if (listSigs[l.id] !== s) { if (sortList(l)) s = listSig(l); l.u = Date.now(); listSigs[l.id] = s; changed = true; }
   });
   Object.keys(listSigs).forEach(function(id){ if (!ids[id]) { gone[id] = Date.now(); delete listSigs[id]; changed = true; } });
   if (!changed) return;
-  lsSet('yp5_gone', gone); renderListSelects();
+  sortNames(lists); lsSet('yp5_gone', gone); renderListSelects();
   if (shareId && (reqOn || remKey)) syncReq();
   if (syncS) { syncEdits++; syncS.dirty = true; lsSet('yp5_sync', syncS); syncSoon(1500); }
 }
 function syncSoon(ms) { clearTimeout(syncTimer); syncTimer = setTimeout(syncNow, ms); }
 function packLists() {
-  return { gone:gone, lists:lists.map(function(l){ return { id:l.id, name:l.name, u:l.u||1, items:l.items.map(function(p){ return { id:p.id, title:p.title, ch:p.ch }; }) }; }) };
+  return { gone:gone, lists:lists.map(function(l){ return { id:l.id, name:l.name, s:l.s, u:l.u||1, items:l.items.map(function(p){ return { id:p.id, title:p.title, ch:p.ch }; }) }; }) };
 }
 function mergeLists(data) {      // คืน true ถ้าเครื่องนี้มีอะไรที่บนคลาวด์ยังไม่มี
   var theirs = {}, mine = {}, out = [], ahead = false, g = {}, old = Date.now() - 180*86400000;
   [data.gone||{}, gone].forEach(function(s, k) { Object.keys(s).forEach(function(id){ var t = Number(s[id]); if (t > old) { if (k && !(t <= g[id])) ahead = true; g[id] = Math.max(g[id]||0, t); } }); });
   (Array.isArray(data.lists) ? data.lists : []).forEach(function(l) {
-    if (l && typeof l.id === 'string' && l.id) theirs[l.id] = { id:l.id.slice(0,40), name:String(l.name||'รายการเพลง').slice(0,60), items:cleanItems(l.items), u:Number(l.u)||1 };
+    if (l && typeof l.id === 'string' && l.id) theirs[l.id] = { id:l.id.slice(0,40), name:String(l.name||'รายการเพลง').slice(0,60), s:sortMode(l.s), items:cleanItems(l.items), u:Number(l.u)||1 };
   });
   lists.forEach(function(l) {
     mine[l.id] = 1; var t = theirs[l.id], u = l.u||1;
@@ -1296,7 +1459,7 @@ function cenEd(id) { return cenDr[id] || (cenDr[id] = { add:[], del:[] }); }
 function cenAll() {
   var a = cenL.map(function(l){ var d = cenDr[l.id] || {}; return { id:l.id, name:d.name || l.name, items:l.items, add:d.add || [], del:d.del || [], drop:!!d.drop }; });
   Object.keys(cenDr).forEach(function(id){ if (!cenBase(id)) a.push({ id:id, name:cenDr[id].name, items:[], add:cenDr[id].add, del:[], drop:false }); });
-  return a;
+  return sortNames(a);
 }
 function cenCur() { var a = cenAll(); return a.find(function(l){ return l.id === cenSel; }) || a[0] || null; }
 // เพลงกลางมีได้ถึง 100,000 เพลง → จำชุดรหัสและชื่อตัวพิมพ์เล็กของแต่ละรายการไว้ ไม่ไล่หาใหม่ทุกครั้ง
@@ -1375,7 +1538,7 @@ async function cenInit() {
       if (!cenBuild(k[0])) k[0] = null;
     }
   } catch(_) {}
-  if (!k[0] && c) { cenV = -1; cenL = cenClean(c.lists); }      // ใช้ของเดิมไปก่อนจนกว่าจะโหลดแบบใหม่
+  if (!k[0] && c) { cenV = -1; cenL = sortNames(cenClean(c.lists)); }      // ใช้ของเดิมไปก่อนจนกว่าจะโหลดแบบใหม่
   d = d || k[1] || {}; var s = d.lists || {};
   if (Array.isArray(d.add) && d.add.length) s = { main:{ name:'ชุดใหม่', made:true, add:d.add } };      // รายการรอบันทึกจากรุ่นที่มีชุดเดียว
   Object.keys(s).forEach(function(id) {
@@ -1397,7 +1560,7 @@ function cenBuild(d) {
     var k = JSON.stringify(l.c), o = old[l.id];
     return { id:l.id, name:l.name, k:k, items:o && o.k === k ? o.items : [].concat.apply([], l.c.map(function(p){ return cenC.get(p[0]).items; })) };
   });
-  cenV = d.v; return true;
+  sortNames(cenL); cenV = d.v; return true;
 }
 async function cenGet(q) { var r = await fetch(apiUrl('api/central?' + q)); if (!r.ok) throw new Error(r.status); return r.json(); }
 // โหลดเฉพาะส่วนที่เปลี่ยน · มีคนบันทึกแทรกระหว่างโหลด → อ่านรายการส่วนใหม่แล้วโหลดเฉพาะที่ขาด
@@ -1530,13 +1693,14 @@ function renderCen() {
   if (el('paneC').hidden) return;
   el('cenSelect').innerHTML = cenAll().map(function(x){ return '<option value="' + esc(x.id) + '">' + esc(x.name) + ' (' + (x.items.length + x.add.length - x.del.length).toLocaleString() + ')' + (x.drop ? ' — จะลบ' : cenBase(x.id) ? '' : ' — ใหม่') + '</option>'; }).join('') || '<option value="">ยังไม่มีชุดเพลง</option>';
   if (l) el('cenSelect').value = l.id;
+  el('cenSort').value = cenOrd; el('cenDup').disabled = !l || l.drop;
   el('cenRen').disabled = !l || l.drop; el('cenCopy').disabled = el('cenDel').disabled = !l;
   el('cenDel').textContent = l && l.drop ? '↩' : '🗑'; el('cenDel').title = l && l.drop ? 'ไม่ลบชุดนี้แล้ว' : 'ลบชุดเพลงนี้'; el('cenDel').setAttribute('aria-label', el('cenDel').title);
   el('cenBar').hidden = !c.n;
   el('cenWait').textContent = 'ยังไม่บันทึก: ' + [['ชุดใหม่ ', c.made, ' ชุด'], ['เพิ่ม ', c.add.toLocaleString(), ' เพลง', c.add], ['ลบ ', c.del.toLocaleString(), ' เพลง', c.del], ['เปลี่ยนชื่อ ', c.name, ' ชุด'], ['ลบ ', c.drop, ' ชุด']].filter(function(x){ return x.length > 3 ? x[3] : x[1]; }).map(function(x){ return x.slice(0,3).join(''); }).join(' · ');
   el('cenAll').textContent = '+ เพิ่มทั้งชุด "' + plName + '" (' + playlist.length.toLocaleString() + ')'; el('cenAll').disabled = !!l && l.drop;
   el('cenForget').hidden = !cenKey;
-  var box = el('cenList'), top = box.scrollTop, all = l ? l.add.concat(l.items) : [], q = el('cenQ').value.trim(), hit = q ? all.filter(cenMatch(q)) : all;
+  var box = el('cenList'), top = box.scrollTop, all = l ? cenSorted(l.add).concat(cenSorted(l.items)) : [], q = el('cenQ').value.trim(), hit = q ? all.filter(cenMatch(q)) : all;
   box.innerHTML = hit.length ? '' : '<div class="pl-empty"><span style="font-size:36px">🎶</span><span>'
     + (all.length ? 'ไม่พบเพลงนี้ในชุดนี้' : 'เพลงในแท็บนี้ทุกคนเห็นร่วมกัน<br>ไปที่แท็บรายการเพลงแล้วกด 🎶 ที่เพลง<br>หรือกดเพิ่มทั้งชุดด้านบน') + '</span></div>';
   hit.slice(0,200).forEach(function(p) {

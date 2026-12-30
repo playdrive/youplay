@@ -89,6 +89,7 @@ body{font-family:'Sarabun',sans-serif;background:var(--bg);color:var(--txt);heig
 .pl-select:focus-visible,.pl-acts .btn-sm:focus-visible{outline:2px solid var(--g);outline-offset:1px;}
 .pl-select option{font-weight:400;}
 .pl-acts .btn-sm{padding:7px 9px;}
+.sort-row{display:flex;gap:6px;margin-top:6px;} .c-head .sort-row{margin-top:0;} .sort-row select{flex:1;min-width:0;width:auto;font-size:16px;} .sort-row .btn-sm{flex-shrink:0;color:var(--txt);}
 .pl-acts .btn-sm:first-child{flex:1;color:var(--txt);}
 
 /* แท็บ Playlist / คิวร้อง */
@@ -127,13 +128,14 @@ body{font-family:'Sarabun',sans-serif;background:var(--bg);color:var(--txt);heig
 .log-tabs{display:flex;gap:8px;margin-top:12px;} .log-tabs .btn-sm{flex:1;color:var(--txt);} .log-tabs .on,.fav-who .on{border-color:var(--p);background:var(--s3);}
 .fav-who{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px;max-height:132px;overflow-y:auto;} .fav-who .btn-sm{color:var(--txt);max-width:100%;overflow:hidden;text-overflow:ellipsis;}
 .fav-merge{display:flex;align-items:center;gap:8px;margin-top:12px;} .fav-merge label{margin:0;font-size:15px;color:var(--txt2);max-width:45%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;} .fav-merge select{flex:1;width:auto;min-width:0;background:var(--s2);border:1px solid var(--bdr2);border-radius:var(--rad2);font-family:inherit;font-size:16px;padding:8px 10px;} .fav-merge .btn-sm{color:var(--txt);flex-shrink:0;}
-#impDlg{width:min(680px,94vw);} .imp-top{display:flex;flex-wrap:wrap;gap:8px;} #impKinds .btn-sm:disabled{opacity:.45;cursor:default;} .imp-top input{flex:1 1 200px;min-width:0;font-size:16px;} .imp-top .btn-sm{flex-shrink:0;color:var(--txt);}
+#impDlg,#dupDlg{width:min(680px,94vw);} .imp-top{display:flex;flex-wrap:wrap;gap:8px;} #impKinds .btn-sm:disabled{opacity:.45;cursor:default;} .imp-top input{flex:1 1 200px;min-width:0;font-size:16px;} .imp-top .btn-sm{flex-shrink:0;color:var(--txt);}
 .imp-list{height:max(140px,min(46vh,480px,calc(92vh - 415px)));overflow-y:auto;margin-top:10px;border:1px solid var(--bdr);border-radius:var(--rad2);}
 .imp-v{content-visibility:auto;contain-intrinsic-size:auto 700px;} .imp-v.one{contain-intrinsic-size:auto 42px;}
-#impDlg .imp-list label{display:flex;align-items:flex-start;gap:10px;margin:0;padding:7px 12px;font-size:16px;cursor:pointer;} #impDlg .imp-list label:hover{background:var(--s2);}
-#impDlg .imp-list input{width:18px;height:18px;flex-shrink:0;margin:3px 0 0;padding:0;accent-color:var(--p);} .imp-list span{flex:1;min-width:0;overflow-wrap:anywhere;} .imp-list small{font-size:14px;color:var(--txt2);flex-shrink:0;}
-#impDlg .imp-list .imp-h{background:var(--s2);font-weight:600;} .imp-list .imp-h small{font-weight:400;display:block;} #impDlg .imp-list label:not(.imp-h){padding-left:34px;}
+:is(#impDlg,#dupDlg) .imp-list label{display:flex;align-items:flex-start;gap:10px;margin:0;padding:7px 12px;font-size:16px;cursor:pointer;} :is(#impDlg,#dupDlg) .imp-list label:hover{background:var(--s2);}
+:is(#impDlg,#dupDlg) .imp-list input{width:18px;height:18px;flex-shrink:0;margin:3px 0 0;padding:0;accent-color:var(--p);} .imp-list span{flex:1;min-width:0;overflow-wrap:anywhere;} .imp-list small{font-size:14px;color:var(--txt2);flex-shrink:0;}
+:is(#impDlg,#dupDlg) .imp-list .imp-h{background:var(--s2);font-weight:600;} .imp-list .imp-h small{font-weight:400;display:block;} :is(#impDlg,#dupDlg) .imp-list label:not(.imp-h){padding-left:34px;}
 #impDlg #impTo{background:var(--s2);border:1px solid var(--bdr2);border-radius:var(--rad2);font-family:inherit;font-size:16px;padding:10px 12px;} #impTo option,#impTo optgroup{background:var(--s2);color:var(--txt);}
+.dup-g{border-bottom:1px solid var(--bdr);padding:4px 0;content-visibility:auto;contain-intrinsic-size:auto 84px;} .dup-k{display:flex;gap:10px;padding:7px 12px;font-size:16px;} .dup-k>small{color:var(--g);} #dupDlg .dup-g label{padding-left:34px;}
 .imp-list .imp-odd{display:block;color:var(--y);}
 #cutDlg{width:min(540px,94vw);} .cut-row{display:flex;align-items:center;gap:8px;margin-top:12px;font-size:16px;} .cut-row span{width:36px;} #cutDlg .cut-row{flex-wrap:wrap;} .cut-row b{min-width:58px;text-align:center;font-variant-numeric:tabular-nums;} .cut-row .btn-sm{color:var(--txt);white-space:nowrap;} .cut-row .btn-sm:last-child{margin-left:auto;}
 .log-list{max-height:50vh;overflow-y:auto;margin-top:8px;}
@@ -564,6 +566,10 @@ input[type=range].vslider::-webkit-slider-thumb{-webkit-appearance:none;width:12
           <button class="btn-sm" id="cenCopy" onclick="cenCopy()" title="คัดลอกทั้งชุดมาเป็นรายการเพลงของฉัน" aria-label="คัดลอกทั้งชุดมาเป็นรายการเพลงของฉัน">📥</button>
           <button class="btn-sm" id="cenDel" onclick="cenDropList()"></button>
         </div>
+        <div class="sort-row">
+          <select class="pl-select" id="cenSort" onchange="this.blur();cenSetSort(this.value)" aria-label="เรียงเพลง" title="เรียงเพลง"><option value="name">เรียงตามชื่อเพลง</option><option value="art">เรียงตามศิลปิน</option><option value="add">เรียงตามที่เพิ่ม</option></select>
+          <button class="btn-sm" id="cenDup" onclick="openDup(true)" title="หาเพลงซ้ำในชุดเพลงนี้">ลบเพลงซ้ำ</button>
+        </div>
         <input id="cenQ" type="search" autocomplete="off" placeholder="หาในชุดนี้" aria-label="หาในชุดเพลงนี้" oninput="renderCen()">
         <button class="btn-sm" id="cenAll" onclick="cenAddAll()"></button>
         <button class="c-key" id="cenForget" onclick="cenLock()" hidden>เอารหัสออกจากเครื่องนี้</button>
@@ -589,6 +595,10 @@ input[type=range].vslider::-webkit-slider-thumb{-webkit-appearance:none;width:12
         <button class="btn-sm" onclick="shufflePl()" title="สุ่มลำดับ" aria-label="สุ่มลำดับ">🔀</button>
         <button class="btn-sm" onclick="clearPl()" title="ล้างเพลงในรายการเพลงนี้" aria-label="ล้างเพลงในรายการเพลงนี้">🧹</button>
         <button class="btn-sm" onclick="deleteList()" title="ลบรายการเพลงนี้" aria-label="ลบรายการเพลงนี้">🗑</button>
+      </div>
+      <div class="sort-row">
+        <select class="pl-select" id="plSort" onchange="this.blur();setSort(this.value)" aria-label="เรียงเพลง" title="เรียงเพลง"><option value="name">เรียงตามชื่อเพลง</option><option value="art">เรียงตามศิลปิน</option><option value="man">จัดลำดับเอง</option></select>
+        <button class="btn-sm" onclick="openDup(false)" title="หาเพลงซ้ำในรายการเพลงนี้">ลบเพลงซ้ำ</button>
       </div>
     </div>
     <div class="pl-list" id="plList">
@@ -758,6 +768,23 @@ input[type=range].vslider::-webkit-slider-thumb{-webkit-appearance:none;width:12
   </div>
 </dialog>
 
+<dialog class="dlg" id="dupDlg">
+  <h3 id="dupTitle" tabindex="-1" autofocus style="outline:none">ลบเพลงซ้ำ</h3>
+  <div class="log-tabs" style="margin:0 0 10px">
+    <button type="button" class="btn-sm" id="dupSure" onclick="dupTab('sure')"></button>
+    <button type="button" class="btn-sm" id="dupMay" onclick="dupTab('may')"></button>
+  </div>
+  <p id="dupNote" role="status"></p>
+  <div class="imp-top">
+    <input id="dupQ" type="search" placeholder="กรองชื่อเพลงหรือนักร้อง" aria-label="กรองชื่อเพลงหรือนักร้อง" autocomplete="off" oninput="dupShow()">
+    <button type="button" class="btn-sm" id="dupAll" onclick="dupPick()"></button>
+  </div>
+  <div class="imp-list" id="dupList" onchange="dupTick(event)"></div>
+  <div class="dlg-acts">
+    <button type="button" class="btn-sm" onclick="document.getElementById('dupDlg').close()">ยกเลิก</button>
+    <button type="button" class="btn" id="dupGo" onclick="dupDel()"></button>
+  </div>
+</dialog>
 <dialog class="dlg" id="impDlg">
   <h3 id="impTitle" tabindex="-1" autofocus style="outline:none">นำเข้าจาก YouTube</h3>
   <p id="impSum" role="status"></p>
@@ -871,7 +898,7 @@ input[type=range].vslider::-webkit-slider-thumb{-webkit-appearance:none;width:12
 <script src="qrcode.js"></script>
 <script src="fx.js?v=5"></script>
 <script src="seg.js?v=2"></script>
-<script src="extras.js?v=39"></script>
+<script src="extras.js?v=40"></script>
 <script>
 // ═══════════════════════════════════════════
 // STATE
@@ -1321,6 +1348,7 @@ function addToPl(item, notify) {
 function renderPl() {
   var list = document.getElementById('plList');
   document.getElementById('plCnt').textContent = playlist.length.toLocaleString() + ' วิดีโอ';
+  document.getElementById('plSort').value = activeList().s || 'name';
   renderListPicker();
   renderQueue();
   updateResultBtns(); renderHome();
@@ -1360,6 +1388,7 @@ function curId(){ return (curIdx>=0 && curIdx<playlist.length) ? playlist[curIdx
 function reindexCur(id){ curIdx = id ? playlist.findIndex(function(p){ return p.id===id; }) : -1; }
 function dropItem(t) {
   if (dragSrc<0||dragSrc===t) { dragSrc=-1; return; }
+  handSort();
   var id = curId();
   var item = playlist.splice(dragSrc,1)[0];
   // array shrank by 1 when source was before target → adjust insert position
@@ -1370,6 +1399,7 @@ function dropItem(t) {
 }
 function moveItem(i,d){
   var j=i+d; if(j<0||j>=playlist.length) return;
+  handSort();
   var id = curId();
   var tmp=playlist[i]; playlist[i]=playlist[j]; playlist[j]=tmp;
   reindexCur(id);
@@ -1423,6 +1453,7 @@ function syncQueueCards() {
   });
 }
 function shufflePl(){
+  handSort(true);
   var id = curId();
   for(var i=playlist.length-1;i>0;i--){ var j=Math.floor(Math.random()*(i+1)); var t=playlist[i]; playlist[i]=playlist[j]; playlist[j]=t; }
   reindexCur(id); saveState(); renderPl(); syncPopOut(); toast('สุ่มลำดับแล้ว 🔀','ok');
@@ -1457,7 +1488,7 @@ function loadLists(){
   var out=[];
   try{
     out=(JSON.parse(localStorage.getItem('yp5_lists'))||[]).filter(function(l){ return l&&l.id; }).map(function(l){
-      return { id:String(l.id), name:String(l.name||'รายการเพลง'), items:cleanItems(l.items), u:Number(l.u)||0 };
+      return { id:String(l.id), name:String(l.name||'รายการเพลง'), s:sortMode(l.s), items:cleanItems(l.items), u:Number(l.u)||0 };
     });
   }catch(_){}
   if (!out.length) {   // ใช้ครั้งแรก → ย้าย playlist เดิม (รุ่นชุดเดียว) เข้ามา
@@ -1507,6 +1538,7 @@ function openList(id){
 }
 function addList(name, items){
   var l={ id:newId(), name:uniqueName(name), items:items };
+  sortList(l);
   lists.push(l); openList(l.id);
 }
 function newList(){ addList('รายการเพลงใหม่', []); editPlName(); }
@@ -1726,7 +1758,7 @@ function saveState(){
   var l=activeList(); l.items=playlist; l.name=plName;
   stampLists();
   try{
-    localStorage.setItem('yp5_lists',JSON.stringify(lists.map(function(l){ return { id:l.id, name:l.name, u:l.u, items:cenSlim(l.items) }; })));   // ไม่เก็บรูปปก สร้างใหม่จากรหัสได้
+    localStorage.setItem('yp5_lists',JSON.stringify(lists.map(function(l){ return { id:l.id, name:l.name, s:l.s, u:l.u, items:cenSlim(l.items) }; })));   // ไม่เก็บรูปปก สร้างใหม่จากรหัสได้
     localStorage.setItem('yp5_active',activeId);
   }catch(e){ toast('บันทึกในเบราว์เซอร์ไม่ได้ — กด 💾 เพื่อเก็บเป็นไฟล์','err'); }
 }
