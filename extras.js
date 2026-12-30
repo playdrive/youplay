@@ -716,6 +716,37 @@ function renderListSelects() {
   });
 }
 
+// ── ปุ่ม ✕ บนการ์ดในหน้าหลัก ── เอาการ์ดออก และถ้าอยู่ใน playlist ก็เอาออกจาก playlist ด้วย (ไม่งั้นเปิดใหม่จะกลับมาอีก)
+function cardOff(e, id) {
+  e.stopPropagation();
+  var card = el('qc_' + id), item = queueItems.find(function(p){ return p.id === id; });
+  if (!card || !item) return;
+  var next = card.nextElementSibling, near = next || card.previousElementSibling;
+  var list = activeId, at = playlist.findIndex(function(p){ return p.id === id; }), wasCur = at >= 0 && at === curIdx;
+  card.remove(); queueItems = queueItems.filter(function(p){ return p.id !== id; });
+  if (at >= 0) removeItem(at, true); else renderHome();
+  if (!e.detail && near && near.querySelector) { var b = near.querySelector('.vcard-off'); if (b) b.focus(); }   // ใช้คีย์บอร์ด → ไปการ์ดถัดไป
+  toast((at >= 0 ? 'นำออกจาก playlist แล้ว: ' : 'นำออกแล้ว: ') + item.title.substring(0,24), 'ok', function() {
+    var l = lists.find(function(x){ return x.id === list; });
+    if (!l) return;                                  // playlist นั้นถูกลบไปแล้ว
+    if (list !== activeId) {                         // เปลี่ยนไปดูชุดอื่นแล้ว → คืนเข้าชุดเดิม
+      if (at >= 0 && !l.items.some(function(p){ return p.id === id; })) { l.items.splice(at, 0, item); saveState(); renderPl(); }
+      return;
+    }
+    if (at >= 0 && !playlist.some(function(p){ return p.id === id; })) {
+      var cid = curId();
+      playlist.splice(at, 0, item);
+      if (wasCur && curIdx < 0 && nowItem && nowItem.id === id && !nowEntry && !filling && !finished) { cid = id; curRemoved = false; removedNextId = null; }
+      reindexCur(cid);
+      saveState(); renderPl(); syncPopOut();
+    }
+    addQueueCard(item);
+    var c = el('qc_' + id);
+    if (c && next && next.isConnected) next.parentNode.insertBefore(c, next);
+    syncQueueCards();
+  });
+}
+
 // ── หน้าเริ่มต้น ── playlist ที่เปิดอยู่ยังว่าง → เสนอเพลงจากชุดอื่นและชุดกลาง (ไม่ใช้โควตา YouTube)
 var homePick = [], homeKey = '';
 function renderHome(again) {
