@@ -1,7 +1,7 @@
 // ═══════════════════════════════════════════════════════════
 // YouPlay API สำหรับ Cloudflare Workers — ทำงานเหมือน /api/ ใน server.js
 //   GET  /api/search?q=[&new=1][&keep=1[&page=2|3]]   POST /api/room   GET|POST /api/request   POST /api/remote
-//   GET  /api/list?list=<playlist>|v=<วิดีโอ>  (รายการคลิป + บรรทัดเวลาในคำอธิบาย ใช้แยกคลิปรวมเพลงเป็นรายเพลง)
+//   GET  /api/list?list=<playlist>|v=<วิดีโอ>|ch=<ช่อง>  (รายการคลิป + บรรทัดเวลาในคำอธิบาย ใช้แยกคลิปรวมเพลงเป็นรายเพลง)
 //   GET|POST /api/central  (playlist กลาง — อ่านได้ทุกคน แก้ได้เมื่อมีรหัส CENTRAL_KEY · มีเฉพาะที่นี่)
 //   POST /api/sync  (ซิงก์ playlist ข้ามเครื่อง — มีเฉพาะที่นี่)
 // แก้กติกาที่นี่แล้วต้องแก้ใน server.js ด้วย (และกลับกัน)
@@ -55,47 +55,58 @@ const isNew = (t) => { const m = /(\d+)\s*(ปี|year)/i.exec(t); return !!t &&
 
 // ── รายการใน playlist ของ YouTube ── ใช้โควตา 1 หน่วยต่อ 50 คลิป (คนละก้อนกับการค้นหา)
 const LIST_MAX = 500, RE_PL = /^[A-Za-z0-9_-]{10,64}$/, RE_ONE = /^[A-Za-z0-9_-]{11}$/;
+// ลิงก์ช่อง: ch=@ชื่อ หรือรหัส UC… → รายการวิดีโอทั้งช่องคือรหัสเดียวกันที่ขึ้นต้นด้วย UU · at=ต่อจากหน้าก่อน "<โทเคน>.<เวลาที่อ่านหน้าแรก>"
+const RE_CH = /^(UC[A-Za-z0-9_-]{22}|@[^\s/?#&]{2,60})$/, RE_AT = /^([A-Za-z0-9_=%-]{2,3000})\.(\d{10,15})$/;
+const upName = (t) => String(t || '').replace(/^Uploads from /, '').trim();
 const timeLines = (t) => String(t || '').split('\n').filter((x) => /\d:[0-5]\d/.test(x)).slice(0, 200).map((x) => x.trim().slice(0, 200));
 const isoSec = (t) => { const m = /^P(?:(\d+)D)?T?(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?$/.exec(t || ''); return m ? (+m[1] || 0) * 86400 + (+m[2] || 0) * 3600 + (+m[3] || 0) * 60 + (+m[4] || 0) : 0; };
 
 export class Search extends DurableObject {
   hits = [];
 
-  async list(list, v) {
-    if (!(list ? RE_PL : RE_ONE).test(list || v || '')) return { status: 400, error: 'bad' };
+  async list(list, v, ch, at) {
+    const page = at ? RE_AT.exec(at) : null;
+    if (ch ? !RE_CH.test(ch) : !(list ? RE_PL : RE_ONE).test(list || v || '')) return { status: 400, error: 'bad' };
+    if (at && (!page || !list)) return { status: 400, error: 'bad' };
     if (!this.env.YOUTUBE_API_KEY) return { status: 502, error: 'upstream' };
-    const store = this.ctx.storage, now = Date.now(), key = 'l:' + (list || v), hit = await store.get(key);
-    if (hit && now - hit.at < KEY_CACHE_MS) return { status: 200, ...hit.d };
+    const store = this.ctx.storage, now = Date.now(), key = 'l2:' + (ch ? ch.toLowerCase() : list || v) + (page ? ':' + page[2] + ':' + page[1].slice(-300) : ''), hit = await store.get(key);
+    const out = (d, t) => ({ status: 200, ...d, next: d.next ? d.next + '.' + (page ? page[2] : t) : '' });
+    if (hit && now - hit.at < KEY_CACHE_MS) return out(hit.d, hit.at);
     this.hits = this.hits.filter((t) => now - t < 60000);
     if (this.hits.length >= RATE_MAX) return { status: 429, error: 'busy' };
     this.hits.push(now);
     try {
-      const d = await this.videos(list, v);
-      if (!d.items.length) return { status: 404, error: 'none' };
+      const d = await this.videos(list, v, ch, page ? page[1] : '');
+      if (!d.items.length && !page) return { status: 404, error: 'none' };
       try { await store.put(key, { at: now, d }); if (!(await store.getAlarm())) await store.setAlarm(now + KEY_CACHE_MS); } catch (_) {}   // ใหญ่เกินเก็บ → ไม่จำ
-      return { status: 200, ...d };
+      return out(d, now);
     } catch (e) {
       console.error('list failed:', e.message);
       return /HTTP (400|404)|playlistNotFound|playlistItemsNotAccessible/.test(e.message) ? { status: 404, error: 'none' } : { status: 502, error: 'upstream' };
     }
   }
 
-  async videos(list, v) {
+  async videos(list, v, ch, from) {
     const api = (path, q) => retry(() => fetchJson('https://www.googleapis.com/youtube/v3/' + path + '?' + new URLSearchParams({ ...q, key: this.env.YOUTUBE_API_KEY })));
-    let ids = v && !list ? [v] : [], title = '', more = false, token = '';
+    if (ch) {
+      const id = ch[0] === '@' ? (((await api('channels', { part: 'id', forHandle: ch })).items || [])[0] || {}).id : ch;
+      if (!id) return { items: [] };
+      list = 'UU' + id.slice(2);
+    }
+    let ids = v && !list ? [v] : [], title = '', more = false, token = from || '';
     if (list) {
       do {
         const d = await api('playlistItems', { part: 'contentDetails', maxResults: '50', playlistId: list, ...(token ? { pageToken: token } : {}) });
         ids.push(...(d.items || []).map((x) => x.contentDetails.videoId)); token = d.nextPageToken || '';
       } while (token && ids.length < LIST_MAX);
-      const h = await api('playlists', { part: 'snippet', id: list });
-      more = !!token; title = ((h.items || [])[0] || { snippet: {} }).snippet.title || '';
+      more = !!token;
+      if (!from) title = upName((((await api('playlists', { part: 'snippet', id: list })).items || [])[0] || { snippet: {} }).snippet.title);
     }
     ids = [...new Set(ids)];
     const parts = []; for (let i = 0; i < ids.length; i += 50) parts.push(ids.slice(i, i + 50));
     const got = await Promise.all(parts.map((p) => api('videos', { part: 'snippet,contentDetails,status', id: p.join(','), maxResults: '50' })));
     const by = new Map(got.flatMap((d) => d.items || []).map((x) => [x.id, x]));
-    return { title, more, miss: ids.length - by.size, items: ids.filter((id) => by.has(id)).map((id) => { const x = by.get(id);      // คลิปที่ถูกลบหรือเป็นส่วนตัวจะไม่มีในนี้
+    return { title, list, more, next: token, miss: ids.length - by.size, items: ids.filter((id) => by.has(id)).map((id) => { const x = by.get(id);      // คลิปที่ถูกลบหรือเป็นส่วนตัวจะไม่มีในนี้
       return { id, title: x.snippet.title, ch: x.snippet.channelTitle, sec: isoSec(x.contentDetails.duration), embed: x.status.embeddable !== false, times: timeLines(x.snippet.description) }; }) };
   }
 
@@ -432,7 +443,7 @@ async function route(req, env, url) {
   if (req.method === 'GET') {
     if (p === '/api/health') return json({ status: 'ok', app: 'play', ts: Date.now() });
     if (p === '/api/search') return reply(await one(env.SEARCH, 'all').query(url.searchParams.get('q'), url.searchParams.get('new') === '1', url.searchParams.get('keep') === '1', +url.searchParams.get('page')));
-    if (p === '/api/list') return reply(await one(env.SEARCH, 'all').list(url.searchParams.get('list'), url.searchParams.get('v')));
+    if (p === '/api/list') return reply(await one(env.SEARCH, 'all').list(url.searchParams.get('list'), url.searchParams.get('v'), url.searchParams.get('ch'), url.searchParams.get('at')));
     if (p === '/api/central') return central(req);
     if (p === '/api/request') {
       const room = url.searchParams.get('room') || '';

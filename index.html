@@ -129,7 +129,7 @@ body{font-family:'Sarabun',sans-serif;background:var(--bg);color:var(--txt);heig
 .fav-merge{display:flex;align-items:center;gap:8px;margin-top:12px;} .fav-merge label{margin:0;font-size:15px;color:var(--txt2);max-width:45%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;} .fav-merge select{flex:1;width:auto;min-width:0;background:var(--s2);border:1px solid var(--bdr2);border-radius:var(--rad2);font-family:inherit;font-size:16px;padding:8px 10px;} .fav-merge .btn-sm{color:var(--txt);flex-shrink:0;}
 #impDlg{width:min(680px,94vw);} .imp-top{display:flex;gap:8px;} .imp-top input{flex:1;min-width:0;font-size:16px;} .imp-top .btn-sm{flex-shrink:0;color:var(--txt);}
 .imp-list{height:min(46vh,480px);overflow-y:auto;margin-top:10px;border:1px solid var(--bdr);border-radius:var(--rad2);}
-.imp-v{content-visibility:auto;contain-intrinsic-size:auto 700px;}
+.imp-v{content-visibility:auto;contain-intrinsic-size:auto 700px;} .imp-v.one{contain-intrinsic-size:auto 42px;}
 #impDlg .imp-list label{display:flex;align-items:flex-start;gap:10px;margin:0;padding:7px 12px;font-size:16px;cursor:pointer;} #impDlg .imp-list label:hover{background:var(--s2);}
 #impDlg .imp-list input{width:18px;height:18px;flex-shrink:0;margin:3px 0 0;padding:0;accent-color:var(--p);} .imp-list span{flex:1;min-width:0;overflow-wrap:anywhere;} .imp-list small{font-size:14px;color:var(--txt2);flex-shrink:0;}
 #impDlg .imp-list .imp-h{background:var(--s2);font-weight:600;} .imp-list .imp-h small{font-weight:400;display:block;} #impDlg .imp-list label:not(.imp-h){padding-left:34px;}
@@ -853,7 +853,7 @@ input[type=range].vslider::-webkit-slider-thumb{-webkit-appearance:none;width:12
 <script src="qrcode.js"></script>
 <script src="fx.js?v=5"></script>
 <script src="seg.js?v=2"></script>
-<script src="extras.js?v=34"></script>
+<script src="extras.js?v=35"></script>
 <script>
 // ═══════════════════════════════════════════
 // STATE
@@ -1047,9 +1047,10 @@ function handleInput() {
     findFirst(raw);
     return;
   }
-  var ids = extractIds(raw), pl = listOf(raw);
-  if (!ids.length && !pl) { toast('ไม่พบวิดีโอหรือ playlist ในลิงก์นี้', 'err'); return; }
+  var ids = extractIds(raw), pl = listOf(raw), ch = ids.length || pl ? '' : chOf(raw);
+  if (!ids.length && !pl && !ch) { toast(/\/(c|user)\//.test(raw) ? 'ลิงก์ช่องแบบนี้อ่านไม่ได้ ใช้ลิงก์ที่มี @ชื่อช่อง' : 'ไม่พบวิดีโอ playlist หรือช่องในลิงก์นี้', 'err'); return; }
   document.getElementById('urlInput').value = '';
+  if (ch) { openImp({ ch:ch }); return; }      // ลิงก์ช่อง → วิดีโอทั้งหมดในช่อง
   if (!ids.length) { openImp({ list:pl }); return; }
   if (ids.length === 1 && pl) { openImp({ list:pl, v:ids[0] }); return; }      // ลิงก์คลิปที่เปิดจาก playlist → ให้เลือกทั้งชุดหรือเฉพาะคลิป
   closeSearch();
