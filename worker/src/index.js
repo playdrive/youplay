@@ -275,7 +275,7 @@ export class Sync extends DurableObject {
 
 // ── playlist กลาง (มีตัวเดียวทั้งระบบ) ──
 // รหัสแก้ไข:  npx wrangler secret put CENTRAL_KEY · มีได้หลายชุด ส่งมาเป็นรายการแก้ทีละอย่าง (ops) จึงช่วยกันแก้หลายคนได้โดยไม่ทับกัน
-const CENTRAL_MAX = 10000, CENTRAL_LISTS = 50, RE_LIST = /^[a-z0-9]{1,24}$/;
+const CENTRAL_MAX = 100000, CENTRAL_LISTS = 50, CENTRAL_PART = 1000, CENTRAL_BODY = 2000000, RE_LIST = /^[a-z0-9]{1,24}$/;
 const sameKey = async (a, b) => {
   const h = async (s) => new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s)));
   const [x, y] = await Promise.all([h(a), h(b)]);
@@ -283,30 +283,88 @@ const sameKey = async (a, b) => {
 };
 export class Central extends DurableObject {
   wrong = [];
-  // เก็บแยกตามชุด: 'i' = { v, lists:[{id,name,n}] } · 'l:<id>' = JSON ของเพลงในชุด
-  // อ่าน = ต่อข้อความที่เก็บไว้เลย ไม่แกะ JSON · แก้ = แกะเฉพาะชุดที่แก้ (แผนฟรีมีเวลา CPU น้อย)
+  // เก็บเป็นส่วนย่อย ส่วนละไม่เกิน 1,000 เพลง: 'x' = { v, next, lists:[{id,name,n,c:[[เลขส่วน, รุ่น, จำนวนเพลง]]}] } · 'c:<เลขส่วน>' = JSON ของเพลง
+  // แก้ = เขียนเฉพาะส่วนที่เปลี่ยน · หน้าเว็บโหลดเฉพาะส่วนที่รุ่นเปลี่ยน
   async index() {
-    const st = this.ctx.storage, i = await st.get('i');
-    if (i) return i;
-    const s = await st.get('s');                                              // ข้อมูลรุ่นก่อน เก็บทุกชุดในก้อนเดียว ('s' ยังอยู่เป็นสำรอง)
+    const st = this.ctx.storage, x = await st.get('x');
+    if (x) return x;
+    // ข้อมูลรุ่นก่อน ('i' + 'l:<id>' = ชุดละก้อน · 's' = ทุกชุดในก้อนเดียว) ไม่ลบ เก็บไว้เป็นสำรอง
+    const i = await st.get('i'), s = i ? null : await st.get('s');
     let lists = [];
-    if (s && s.lists) lists = JSON.parse(s.lists);
+    if (i) for (const l of i.lists) lists.push({ id: l.id, name: l.name, items: JSON.parse((await st.get('l:' + l.id)) || '[]') });
+    else if (s && s.lists) lists = JSON.parse(s.lists);
     else if (s) { const items = JSON.parse(s.items); if (items.length) lists = [{ id: 'main', name: 'เพลงกลาง', items }]; }
-    const n = { v: s ? s.v : 0, lists: lists.map((l) => ({ id: l.id, name: l.name, n: l.items.length })) };
-    await st.put({ i: n, ...Object.fromEntries(lists.map((l) => ['l:' + l.id, JSON.stringify(l.items)])) });
+    const n = { v: i ? i.v : s ? s.v : 0, next: 1, lists: [] }, put = {};
+    for (const l of lists) { const e = { id: l.id, name: l.name, n: 0, c: [] }; n.lists.push(e); this.append(n, e, l.items, put); }
+    await this.write({ ...put, x: n });
     return n;
   }
-  async full(i, extra = '') {
-    const m = i.lists.length ? await this.ctx.storage.get(i.lists.map((l) => 'l:' + l.id)) : new Map();
-    return raw(`{"v":${i.v},"lists":[${i.lists.map((l) => `{"id":"${l.id}","name":${JSON.stringify(l.name)},"items":${m.get('l:' + l.id) || '[]'}}`).join(',')}]${extra}}`);
+  write(put) {                                                                 // storage รับครั้งละไม่เกิน 128 ช่อง · ไม่คั่นด้วย await → บันทึกพร้อมกันทั้งหมดหรือไม่บันทึกเลย
+    const e = Object.entries(put), w = [];
+    for (let i = 0; i < e.length; i += 100) w.push(this.ctx.storage.put(Object.fromEntries(e.slice(i, i + 100))));
+    return Promise.all(w);
+  }
+  async parts(c) {                                                             // [[เลขส่วน, ...]] → [ข้อความ JSON] เรียงตามลำดับ
+    const out = [];
+    for (let i = 0; i < c.length; i += 100) {
+      const k = c.slice(i, i + 100).map((x) => 'c:' + x[0]), m = await this.ctx.storage.get(k);
+      for (const x of k) out.push(m.get(x) || '[]');
+    }
+    return out;
+  }
+  append(x, l, items, put, tail = []) {                                        // tail = เพลงในส่วนสุดท้ายที่ยังไม่เต็ม
+    let a = tail.concat(items);
+    if (tail.length) l.c.pop();
+    for (let i = 0; i < a.length; i += CENTRAL_PART) {
+      const p = a.slice(i, i + CENTRAL_PART), id = i === 0 && tail.length ? tail.id : x.next++;
+      l.c.push([id, x.v, p.length]); put['c:' + id] = JSON.stringify(p);
+    }
+    l.n = l.c.reduce((n, c) => n + c[2], 0);
+  }
+  // ทั้งหมดในก้อนเดียว (หน้าเว็บรุ่นก่อน) — ทยอยส่ง ไม่ต่อข้อความ 100,000 เพลงในหน่วยความจำ
+  full(i, extra = '') {
+    const me = this, enc = new TextEncoder();
+    async function* gen() {
+      yield `{"v":${i.v},"lists":[`;
+      for (let k = 0; k < i.lists.length; k++) {
+        const l = i.lists[k]; let first = true;
+        yield `${k ? ',' : ''}{"id":"${l.id}","name":${JSON.stringify(l.name)},"items":[`;
+        for (let j = 0; j < l.c.length; j += 10) for (const t of await me.parts(l.c.slice(j, j + 10))) if (t.length > 2) { yield (first ? '' : ',') + t.slice(1, -1); first = false; }
+        yield ']}';
+      }
+      yield `]${extra}}`;
+    }
+    const g = gen();
+    return raw(new ReadableStream({ async pull(c) { const { value, done } = await g.next(); if (done) c.close(); else c.enqueue(enc.encode(value)); } }));
+  }
+  // เฉพาะส่วนที่ขอ → {"c":{"เลขส่วน":[รุ่น,[เพลง]]}} · ส่วนที่ไม่มีแล้วไม่ส่ง
+  async some(i, ids) {
+    const want = new Set(ids.split(',').slice(0, 20).map(Number)), c = i.lists.flatMap((l) => l.c).filter((x) => want.has(x[0])), t = await this.parts(c);
+    return raw(`{"c":{${c.map((x, k) => `"${x[0]}":[${x[1]},${t[k]}]`).join(',')}}}`);
+  }
+  // ค้นชื่อเพลงให้หน้าขอเพลงบนมือถือ ไม่ต้องโหลดทั้งหมดลงเครื่อง
+  async find(i, q) {
+    const w = q.slice(0, 100).toLowerCase().split(/\s+/).filter(Boolean), quick = w.filter((x) => !/["\\]/.test(x)), seen = new Set(), out = [];
+    const c = i.lists.flatMap((l) => l.c), n = i.lists.reduce((s, l) => s + l.n, 0);
+    for (let j = 0; j < c.length && out.length < 60; j += 10) for (const t of await this.parts(c.slice(j, j + 10))) {
+      const low = t.toLowerCase(); if (!quick.every((x) => low.includes(x))) continue;
+      for (const p of JSON.parse(t)) {
+        const s = (p.title + ' ' + p.ch).toLowerCase();
+        if (out.length < 60 && !seen.has(p.id) && w.every((x) => s.includes(x))) { seen.add(p.id); out.push(p); }
+      }
+    }
+    return json({ n, items: out });
   }
   async fetch(req) {
     if (req.method === 'GET') {
-      const i = await this.index();
-      return String(i.v) === new URL(req.url).searchParams.get('v') ? json({ v: i.v }) : this.full(i);
+      const i = await this.index(), q = new URL(req.url).searchParams;
+      if (q.has('q')) return this.find(i, q.get('q'));
+      if (q.has('c')) return this.some(i, q.get('c'));
+      if (String(i.v) === q.get('v')) return json({ v: i.v });
+      return q.has('i') ? json({ v: i.v, lists: i.lists.map((l) => ({ id: l.id, name: l.name, c: l.c })) }) : this.full(i);
     }
     const t = await req.text();
-    if (t.length > SYNC_MAX) return json({ error: 'big' }, 413);
+    if (t.length > CENTRAL_BODY) return json({ error: 'big' }, 413);
     let d; try { d = JSON.parse(t); } catch (_) {}
     return d && typeof d === 'object' ? this.edit(d) : json({ error: 'bad' }, 400);
   }
@@ -316,8 +374,10 @@ export class Central extends DurableObject {
     if (!this.env.CENTRAL_KEY) return json({ error: 'nokey' }, 403);
     if (this.wrong.length >= 10) return json({ error: 'busy' }, 429);        // กันไล่เดารหัส
     if (typeof d.key !== 'string' || !(await sameKey(d.key, this.env.CENTRAL_KEY))) { this.wrong.push(now); return json({ error: 'key' }, 403); }
-    const c = structuredClone(await this.index()), open = {}, dirty = new Set(), gone = new Set();
-    const items = async (id) => open[id] || (open[id] = JSON.parse((await st.get('l:' + id)) || '[]'));
+    const c = structuredClone(await this.index()), put = {}, gone = [];
+    c.v++;                                                                     // ส่วนที่แก้ในรอบนี้ได้รุ่นใหม่ · ไม่มีอะไรเปลี่ยน → ไม่บันทึก
+    const load = async (l) => { const t = l.c.map((x) => put['c:' + x[0]]), miss = l.c.filter((x, k) => !t[k]), m = await this.parts(miss); return t.map((x) => x || m.shift()); };
+    const drop = (l) => { for (const x of l.c) { delete put['c:' + x[0]]; gone.push('c:' + x[0]); } l.c = []; l.n = 0; };
     let added = 0, removed = 0, changed = false, total = c.lists.reduce((n, l) => n + l.n, 0);
     for (const o of Array.isArray(d.ops) ? d.ops.slice(0, 500) : []) {
       if (!o || !RE_LIST.test(o.id)) continue;
@@ -325,30 +385,42 @@ export class Central extends DurableObject {
       if (o.t === 'add') {                                                     // ยังไม่มีชุดนี้ → สร้างให้
         if (!l) {
           if (c.lists.length >= CENTRAL_LISTS) return json({ error: 'lists' }, 409);
-          c.lists.push(l = { id: o.id, name: text(o.name, 40) || 'เพลงกลาง', n: 0 });
-          open[l.id] = []; dirty.add(l.id); gone.delete(l.id); changed = true;
+          c.lists.push(l = { id: o.id, name: text(o.name, 40) || 'เพลงกลาง', n: 0, c: [] }); changed = true;
         }
         if (!Array.isArray(o.items) || !o.items.length) continue;
-        const a = await items(l.id), has = new Set(a.map((x) => x.id));
+        const t = await load(l), has = new Set(), a = [];
+        for (const s of t) for (const m of s.matchAll(/\{"id":"([^"]+)"/g)) has.add(m[1]);      // เอาแค่รหัส เร็วกว่าแกะทั้งก้อน
         for (const x of o.items) {
           if (!x || !RE_VID.test(x.id) || has.has(x.id)) continue;
           if (total >= CENTRAL_MAX) return json({ error: 'full' }, 409);
-          has.add(x.id); added++; total++; l.n++; dirty.add(l.id);
+          has.add(x.id); added++; total++;
           a.push({ id: x.id, title: text(x.title, 120) || 'YouTube Video', ch: text(x.ch, 60) });
         }
+        if (!a.length) continue;
+        const last = l.c[l.c.length - 1], tail = last && last[2] < CENTRAL_PART ? JSON.parse(t[t.length - 1]) : [];
+        if (tail.length) tail.id = last[0];
+        this.append(c, l, a, put, tail); changed = true;
       } else if (l && o.t === 'del') {
-        const del = new Set(Array.isArray(o.ids) ? o.ids : []), a = await items(l.id), b = a.filter((x) => !del.has(x.id)), n = a.length - b.length;
-        if (n) { open[l.id] = b; l.n = b.length; removed += n; total -= n; dirty.add(l.id); }
+        const del = new Set(Array.isArray(o.ids) ? o.ids : []), t = await load(l), keep = [];
+        let n = 0;
+        l.c = l.c.filter((x, k) => {
+          const a = JSON.parse(t[k]), b = a.filter((p) => !del.has(p.id)); keep.push(...b);
+          if (b.length === a.length) return true;
+          n += a.length - b.length; x[1] = c.v; x[2] = b.length;
+          if (b.length) { put['c:' + x[0]] = JSON.stringify(b); return true; }
+          delete put['c:' + x[0]]; gone.push('c:' + x[0]); return false;
+        });
+        if (!n) continue;
+        l.n -= n; removed += n; total -= n; changed = true;
+        if (l.c.length > 2 * Math.ceil(l.n / CENTRAL_PART) + 2) { drop(l); this.append(c, l, keep, put); }      // ลบไปมากจนส่วนย่อยโหว่ → จัดใหม่
       } else if (l && o.t === 'name') { const n = text(o.name, 40); if (n && n !== l.name) { l.name = n; changed = true; } }
-      else if (l && o.t === 'drop') { c.lists = c.lists.filter((x) => x !== l); total -= l.n; delete open[l.id]; dirty.delete(l.id); gone.add(l.id); changed = true; }
+      else if (l && o.t === 'drop') { c.lists = c.lists.filter((x) => x !== l); total -= l.n; drop(l); changed = true; }
     }
-    if (changed || dirty.size) {
-      c.v++;
-      const put = { i: c }; for (const id of dirty) put['l:' + id] = JSON.stringify(open[id]);
-      if (gone.size) st.delete([...gone].map((id) => 'l:' + id));              // ไม่คั่นด้วย await → บันทึกพร้อมกันทั้งหมดหรือไม่บันทึกเลย
-      await st.put(put);
-    }
-    return this.full(c, `,"added":${added},"removed":${removed}`);
+    if (changed) {
+      for (let i = 0; i < gone.length; i += 100) st.delete(gone.slice(i, i + 100));
+      await this.write({ ...put, x: c });
+    } else c.v--;
+    return d.slim ? json({ v: c.v, added, removed }) : this.full(c, `,"added":${added},"removed":${removed}`);
   }
 }
 
@@ -377,7 +449,7 @@ async function route(req, env, url) {
     return RE_HEX.test(d.me) && RE_VID.test(d.id) ? reply(await room.ask(d)) : json({ error: 'bad' }, 400);
   }
   if (req.method === 'POST' && p === '/api/central') {
-    if (Number(req.headers.get('Content-Length') || 0) > SYNC_MAX * 3) return json({ error: 'big' }, 413);
+    if (Number(req.headers.get('Content-Length') || 0) > CENTRAL_BODY * 3) return json({ error: 'big' }, 413);
     return central(req);
   }
   if (req.method === 'POST' && p === '/api/sync') {

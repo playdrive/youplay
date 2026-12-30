@@ -102,15 +102,17 @@ async function refresh(){
   if (d.songs) { rec = d.songs; recV = d.songsV; renderRec(); }
   render(d);
 }
-// playlist กลาง — ค้นได้โดยไม่ใช้โควตา YouTube
-var central = [];
-if (API) fetch(API+'api/central').then(function(r){ return r.json(); }).then(function(d){
-  var seen = {};
-  (d.lists||[]).forEach(function(l){ l.items.forEach(function(v){
-    if (/^[A-Za-z0-9_-]{11}(~\d{1,5}-\d{1,5})?$/.test(v.id) && !seen[v.id]) { seen[v.id] = 1; central.push(v); }
-  }); });
-  renderRec();
-}).catch(function(){});
+// playlist กลาง — ค้นได้โดยไม่ใช้โควตา YouTube · เพลงเยอะจึงให้เซิร์ฟเวอร์ค้นแทนการโหลดทั้งหมดลงมือถือ
+var central = [], cenN = 0, cenQ = '', cenSeq = 0, cenTimer = null;
+function cenFind(){
+  var q = $('q').value.trim().toLowerCase(), n = ++cenSeq;
+  if (!API) return;
+  fetch(API+'api/central?q='+encodeURIComponent(q)).then(function(r){ if (!r.ok) throw 0; return r.json(); }).then(function(d){
+    if (n !== cenSeq) return;
+    central = (d.items||[]).filter(function(v){ return /^[A-Za-z0-9_-]{11}(~\d{1,5}-\d{1,5})?$/.test(v.id); }); cenN = d.n||0; cenQ = q; renderRec();
+  }).catch(function(){ if (n === cenSeq) { cenQ = q; renderRec(); } });
+}
+cenFind();
 // เพลงที่เจ้าของงานเตรียมไว้ — พิมพ์ในช่องค้นหาเพื่อกรองได้ โดยไม่ต้องค้นจาก YouTube
 var rec = [], recV = '';
 function renderRec(){
@@ -118,12 +120,13 @@ function renderRec(){
   var own = {}; rec.forEach(function(v){ own[v.id] = 1; });
   var all = w.length || !rec.length ? rec.concat(central.filter(function(v){ return !own[v.id]; })) : rec;
   var hit = all.filter(function(v){ var t = (v.title+' '+v.ch).toLowerCase(); return w.every(function(x){ return t.indexOf(x)>=0; }); });
-  $('recBox').hidden = !rec.length && !central.length;
-  $('recHint').textContent = !hit.length ? 'ไม่มีในรายการแนะนำ กดค้นหาเพื่อหาจาก YouTube' : hit.length > 60 && !(all === rec) ? 'พิมพ์ชื่อเพลงหรือศิลปินในช่องด้านบนเพื่อหาจาก '+all.length+' เพลง' : '';
+  var wait = API && cenN && cenQ !== $('q').value.trim().toLowerCase();      // เซิร์ฟเวอร์ยังค้นคำนี้ไม่เสร็จ
+  $('recBox').hidden = !rec.length && !cenN;
+  $('recHint').textContent = !hit.length ? wait ? 'กำลังค้นหา...' : 'ไม่มีในรายการแนะนำ กดค้นหาเพื่อหาจาก YouTube' : hit.length >= 60 && all !== rec ? 'พิมพ์ชื่อเพลงหรือศิลปินในช่องด้านบนเพื่อหาจาก '+(rec.length+cenN).toLocaleString()+' เพลง' : '';
   $('rec').innerHTML = '';
   (all === rec ? hit : hit.slice(0,60)).forEach(function(v){ $('rec').appendChild(songRow(v)); });
 }
-$('q').addEventListener('input', renderRec);
+$('q').addEventListener('input', function(){ renderRec(); clearTimeout(cenTimer); cenTimer = setTimeout(cenFind, 300); });
 function songRow(v){
   var d = document.createElement('div'); d.className = 'song';
   d.innerHTML = '<img alt="" loading="lazy" src="https://i.ytimg.com/vi/'+encodeURIComponent(v.id.slice(0,11))+'/mqdefault.jpg"><div><span class="t">'+esc(v.title)+'</span><span class="muted">'+esc(v.len)+'</span></div><button data-id="'+esc(v.id)+'"></button>';

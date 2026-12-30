@@ -847,7 +847,7 @@ input[type=range].vslider::-webkit-slider-thumb{-webkit-appearance:none;width:12
 <script src="qrcode.js"></script>
 <script src="fx.js?v=5"></script>
 <script src="seg.js?v=2"></script>
-<script src="extras.js?v=30"></script>
+<script src="extras.js?v=31"></script>
 <script>
 // ═══════════════════════════════════════════
 // STATE
@@ -1686,7 +1686,7 @@ function saveState(){
   var l=activeList(); l.items=playlist; l.name=plName;
   stampLists();
   try{
-    localStorage.setItem('yp5_lists',JSON.stringify(lists));
+    localStorage.setItem('yp5_lists',JSON.stringify(lists.map(function(l){ return { id:l.id, name:l.name, u:l.u, items:cenSlim(l.items) }; })));   // ไม่เก็บรูปปก สร้างใหม่จากรหัสได้
     localStorage.setItem('yp5_active',activeId);
   }catch(e){ toast('บันทึกในเบราว์เซอร์ไม่ได้ — กด 💾 เพื่อเก็บเป็นไฟล์','err'); }
 }
