@@ -45,17 +45,38 @@ function segPlayer(p, onState) {
 }
 
 // ── อ่านรายชื่อเพลงจากคำอธิบายคลิป ──
-// lines = บรรทัดที่มีเวลา → [{s, e, title}] · ไม่ถึง 3 เพลงหรือเวลาไม่เรียงกัน = ไม่ใช่รายการเพลง
+// lines = บรรทัดที่มีเวลา → [{s, e, title, odd}] · ไม่ถึง 3 เพลงหรือเวลาส่วนใหญ่ไม่เรียงกัน = ไม่ใช่รายการเพลง
+// พิมพ์เวลาผิดบางเพลง (ไม่เรียง หรือเกินความยาวคลิป) → กะเวลาจากเพลงข้างเคียง · odd = เวลาไม่น่าเชื่อถือ ให้ผู้ใช้ตรวจ
 function songTimes(lines, dur) {
-  var out = [], T = /(?:(\d{1,2}):)?(\d{1,3}):([0-5]\d)(?!\d)/g;
+  var out = [], T = /(?:(\d{1,2}):(\d{1,2}):([0-5]?\d)|(\d{1,3}):([0-5]\d))(?!\d)/g;
   (lines || []).forEach(function(x) {
     T.lastIndex = 0; var m = T.exec(x); if (!m) return;
     var t = x.replace(T, ' ').replace(/[\[(（【]\s*[-–—~]?\s*[\])）】]/g, ' ')
       .replace(/^[\s\-–—:|.,•►▶●*~>]+/, '').replace(/^(?:#|no\.?|เพลงที่|ลำดับที่)?\s*\d{1,3}\s*[.)\]:\-–]\s*/i, '')
       .replace(/^[\s\-–—:|.,•►▶●*~>]+|[\s\-–—:|,•~>]+$/g, '').replace(/\s+/g, ' ');
-    if (t) out.push({ s:(+m[1] || 0)*3600 + +m[2]*60 + +m[3], title:t.slice(0, 120) });
+    if (t) out.push({ s:m[1] ? +m[1]*3600 + +m[2]*60 + +m[3] : +m[4]*60 + +m[5], title:t.slice(0, 120) });
   });
-  if (out.length < 3 || out.some(function(x, i){ return i && x.s <= out[i-1].s; }) || (dur && out[out.length-1].s >= dur)) return [];
-  out.forEach(function(x, i){ x.e = i < out.length-1 ? out[i+1].s : 0; });
+  if (out.length < 3) return [];
+  // ชุดเวลาที่เรียงกันยาวที่สุดคือเวลาที่ถูก ที่เหลือคือพิมพ์ผิด
+  var best = -1, n = out.map(function(){ return 0; }), from = [];
+  out.forEach(function(x, i) {
+    if (dur && x.s >= dur) return;
+    n[i] = 1; from[i] = -1;
+    for (var j = 0; j < i; j++) if (n[j] && out[j].s < x.s && n[j] + 1 > n[i]) { n[i] = n[j] + 1; from[i] = j; }
+    if (best < 0 || n[i] > n[best]) best = i;
+  });
+  if (best < 0 || out.length - n[best] > Math.max(1, out.length * 0.1)) return [];
+  for (var good = {}, k = best; k >= 0; k = from[k]) good[k] = 1;
+  for (var i = 0; i < out.length; i++) {
+    if (good[i]) continue;
+    var a = i ? out[i-1].s : 0, z = i + 1; while (z < out.length && !good[z]) z++;
+    var end = z < out.length ? out[z].s : dur; if (!end) return [];
+    out[i].s = i ? Math.round(a + (end - a) / (z - i + 1)) : 0; out[i].odd = true; if (i) out[i-1].odd = true;
+  }
+  if (out.some(function(x, i){ return i && x.s <= out[i-1].s; })) return [];
+  out.forEach(function(x, i) {
+    x.e = i < out.length-1 ? out[i+1].s : 0;
+    if (x.e && x.e - x.s < 45) { x.odd = true; out[i+1].odd = true; }
+  });
   return out;
 }

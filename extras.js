@@ -724,31 +724,44 @@ async function impGet(o) {
   if (!r.ok) throw new Error(r.status);
   return r.json();
 }
-// วางลิงก์คลิปเดียวที่มีหลายเพลง → เสนอให้แยก
-async function impHint(id) {
-  try {
-    var d = await impGet({ v:id }), v = d.items[0], n = v ? songTimes(v.times, v.sec).length : 0;
-    if (n) toast('คลิปนี้มี ' + n + ' เพลง', '', function(){ openImp({ v:id }, d); }, 'แยกเป็นรายเพลง');
-  } catch(_) {}
+// วางลิงก์คลิปเดียว: มีหลายเพลง → เปิดหน้าต่างให้แยก · ไม่มีหรืออ่านไม่ได้ → เพิ่มคลิปตามปกติ
+async function impOne(id) {
+  var d = null, seq = ++impSeq; setSt('loading', 'กำลังดึงข้อมูล...');
+  try { d = await Promise.race([impGet({ v:id }), new Promise(function(_, no){ setTimeout(function(){ no(new Error('slow')); }, 6000); })]); } catch(_) {}
+  var v = d && d.items[0];
+  if (seq === impSeq && v && v.embed && songTimes(v.times, v.sec).length && !document.querySelector('dialog[open]')) { setSt('idle', 'เลือกเพลงที่จะเพิ่ม'); openImp({ v:id }, d); }
+  else fetchMany([id]);
 }
+var impD = null;      // { d:ข้อมูลจาก YouTube, v:คลิปที่วางลิงก์, list:มาจาก playlist }
 async function openImp(o, have) {
-  var seq = ++impSeq, d = have; imp = null;
+  var seq = ++impSeq, d = have; imp = impD = null;
   el('impTitle').textContent = 'นำเข้าจาก YouTube'; el('impSum').textContent = 'กำลังอ่านรายการเพลงจาก YouTube...';
-  el('impBody').hidden = el('impOk').hidden = true; el('impQ').value = '';
+  el('impBody').hidden = el('impOk').hidden = el('impWhole').hidden = el('impTabs').hidden = true;
   if (!el('impDlg').open) el('impDlg').showModal();
   try { if (!d) d = await impGet(o); } catch(e) {
+    if (seq === impSeq && o.v) { el('impDlg').close(); impOne(o.v); return; }      // อ่าน playlist ไม่ได้ → ใช้เฉพาะคลิป
     if (seq === impSeq) el('impSum').textContent = e.message === '404' ? 'เปิด playlist นี้ไม่ได้ อาจเป็นส่วนตัวหรือถูกลบไปแล้ว ถ้าเป็นของคุณ ตั้งเป็น "ไม่เป็นสาธารณะ" (Unlisted) แล้ววางลิงก์อีกครั้ง'
       : e.message === '429' ? 'มีการเรียกถี่เกินไป รอสักครู่แล้ววางลิงก์อีกครั้ง' : 'อ่านรายการจาก YouTube ไม่ได้ในตอนนี้ ลองวางลิงก์อีกครั้งภายหลัง';
     return;
   }
   if (seq !== impSeq || !el('impDlg').open) return;
+  impD = { d:d, v:o.v, list:!!o.list }; impBuild(!o.list);
+}
+function impBuild(one) {      // one = เฉพาะคลิปที่วางลิงก์
+  var D = impD, d = D.d, has = !!D.v && d.items.some(function(v){ return v.id === D.v; });
+  if (one) d = { title:'', items:d.items.filter(function(v){ return v.id === D.v; }) };
+  el('impTabs').hidden = !D.list || !has || D.d.items.length < 2;
+  el('impTabAll').textContent = 'ทั้ง playlist (' + D.d.items.length.toLocaleString() + ' คลิป)';
+  [['impTabAll', !one], ['impTabOne', one]].forEach(function(b){ el(b[0]).classList.toggle('on', b[1]); el(b[0]).setAttribute('aria-pressed', b[1]); });
+  el('impBody').hidden = el('impOk').hidden = el('impWhole').hidden = true; el('impQ').value = ''; imp = null;
   var ok = d.items.filter(function(v){ return v.embed && v.id && /^[A-Za-z0-9_-]{11}$/.test(v.id); });
-  var kar = ok.filter(isKar).length > ok.length/2, split = 0, n = 0;
+  var kar = ok.filter(isKar).length > ok.length/2, split = 0, n = 0, odd = 0;
   imp = { title:String(d.title || (ok[0] ? ok[0].title : '')).slice(0,40), vids:ok.map(function(v) {
     var t = songTimes(v.times, v.sec), k = isKar(v); if (t.length) split++;
     var songs = t.length ? t.map(function(x) {
       var who = / [-–—] ([^-–—]{2,60})$/.exec(x.title);      // "ชื่อเพลง - นักร้อง" → แสดงนักร้องแทนชื่อช่อง
-      return { len:(x.e || v.sec) - x.s, item:cleanItems([{ id:segId(v.id, x.s, x.e), title:x.title + (k && !/karaoke|คาราโอเก/i.test(x.title) ? ' (คาราโอเกะ)' : ''), ch:who ? who[1] : v.ch }])[0] };
+      if (x.odd) odd++;
+      return { len:(x.e || v.sec) - x.s, odd:x.odd, item:cleanItems([{ id:segId(v.id, x.s, x.e), title:x.title + (k && !/karaoke|คาราโอเก/i.test(x.title) ? ' (คาราโอเกะ)' : ''), ch:who ? who[1] : v.ch }])[0] };
     }) : [{ len:v.sec, item:cleanItems([v])[0] }];
     n += songs.length;
     return { v:v, cut:!!t.length, songs:songs, odd:kar && !k };
@@ -758,7 +771,7 @@ async function openImp(o, have) {
   var bad = d.items.length - ok.length;
   el('impTitle').textContent = d.title || (ok[0] ? ok[0].title : 'นำเข้าจาก YouTube');
   el('impSum').textContent = ok.length.toLocaleString() + ' คลิป' + (split ? ' แยกได้ ' + n.toLocaleString() + ' เพลง' : '')
-    + (bad ? ' · เจ้าของไม่ให้เล่นนอก YouTube ' + bad + ' คลิป' : '') + (d.miss ? ' · อ่านไม่ได้ ' + d.miss + ' คลิป' : '') + (d.more ? ' · แสดง 500 คลิปแรก' : '');
+    + (odd ? ' · เวลาอาจไม่ตรง ' + odd + ' เพลง' : '') + (bad ? ' · เจ้าของไม่ให้เล่นนอก YouTube ' + bad + ' คลิป' : '') + (d.miss ? ' · อ่านไม่ได้ ' + d.miss + ' คลิป' : '') + (d.more ? ' · แสดง 500 คลิปแรก' : '');
   if (!ok.length) return;
   var sel = el('impTo'); sel.innerHTML = '';
   function opt(v, t, into) { var p = document.createElement('option'); p.value = v; p.textContent = t; into.appendChild(p); }
@@ -766,6 +779,8 @@ async function openImp(o, have) {
   var g = grp('playlist ของฉัน'); opt('new', '+ สร้างใหม่: ' + uniqueName(imp.title), g);
   lists.forEach(function(l){ opt('l:' + l.id, l.name + ' (' + l.items.length + ')', g); });
   if (canSync()) { g = grp('playlist กลาง (ต้องกดบันทึกด้วยรหัส)'); opt('cnew', '+ สร้างชุดกลางใหม่: ' + cenFree(imp.title), g); cenAll().filter(function(l){ return !l.drop; }).forEach(function(l){ opt('c:' + l.id, '🎶 ' + l.name + ' (' + (l.items.length + l.add.length) + ')', g); }); }
+  if (one) sel.value = 'l:' + activeId;              // คลิปเดียว → เข้า playlist ที่เปิดอยู่ เหมือนวางลิงก์ปกติ
+  el('impWhole').hidden = !one || !split;
   impDraw(); el('impBody').hidden = el('impOk').hidden = false; el('impList').scrollTop = 0; el('impQ').focus();
 }
 function impDraw() {
@@ -774,9 +789,9 @@ function impDraw() {
     var d = document.createElement('div'), one = !x.cut; d.className = 'imp-v'; x.box = d;
     var note = x.odd ? 'ไม่ใช่คลิปคาราโอเกะ' : x.long ? 'คลิปยาว ไม่ได้เขียนเวลาแต่ละเพลงไว้' : '';
     d.innerHTML = '<label class="imp-h"><input type="checkbox"><span>' + esc(x.v.title) + (note ? '<small>' + note + '</small>' : '') + '</span><small>' + (one ? fmtSec(x.v.sec) : x.songs.length + ' เพลง') + '</small></label>'
-      + (one ? '' : x.songs.map(function(s){ return '<label><input type="checkbox"><span>' + esc(s.item.title.replace(/ \(คาราโอเกะ\)$/, '')) + '</span><small>' + fmtSec(s.len) + '</small></label>'; }).join(''));
+      + (one ? '' : x.songs.map(function(s){ return '<label><input type="checkbox"><span>' + esc(s.item.title.replace(/ \(คาราโอเกะ\)$/, '')) + (s.odd ? '<small class="imp-odd">⚠ เวลาในคลิปอาจพิมพ์ผิด ปรับได้ด้วย ✂️ ตอนเล่น</small>' : '') + '</span><small>' + fmtSec(s.len) + '</small></label>'; }).join(''));
     x.rows = one ? [d.firstChild] : [].slice.call(d.children, 1); x.head = d.querySelector('input');
-    x.text = x.songs.map(function(s){ return (s.item.title + ' ' + x.v.title).toLowerCase(); }); x.vis = x.songs.map(function(){ return true; });
+    x.text = x.songs.map(function(s){ return (s.item.title + ' ' + x.v.title + (s.odd ? ' ⚠ เวลา' : '')).toLowerCase(); }); x.vis = x.songs.map(function(){ return true; });
     d.onchange = function(e) {
       var i = x.rows.indexOf(e.target.parentNode), on = e.target.checked;
       if (i >= 0) x.on[i] = on; else x.on = x.on.map(function(o, j){ return x.vis[j] ? on : o; });      // หัวข้อ → เฉพาะเพลงที่เห็นอยู่
@@ -817,14 +832,14 @@ function impCount() {
     if (m) any = true; if (n < m) all = false;
   });
   var r = impItems(), b = el('impOk');
-  b.disabled = !r.items.length; b.textContent = r.items.length ? 'เพิ่ม ' + r.items.length.toLocaleString() + ' เพลง' : r.dup ? 'มีอยู่แล้วทุกเพลง' : 'ยังไม่ได้เลือกเพลง';
-  b.title = r.dup ? 'ข้ามเพลงที่มีอยู่แล้ว ' + r.dup + ' เพลง' : '';
+  b.disabled = !r.items.length; b.textContent = r.items.length ? 'เพิ่ม ' + r.items.length.toLocaleString() + ' เพลง' + (r.dup ? ' (มีแล้ว ' + r.dup.toLocaleString() + ')' : '') : r.dup ? 'มีอยู่แล้วทุกเพลง' : 'ยังไม่ได้เลือกเพลง';
   el('impAll').disabled = !any; el('impAll').textContent = any && all ? 'ไม่เลือกทั้งหมด' : 'เลือกทั้งหมด'; el('impAll').dataset.on = any && all ? '' : '1';
 }
 function impPick() {
   var on = !!el('impAll').dataset.on;
   imp.vids.forEach(function(x){ x.on = x.on.map(function(o, i){ return x.vis[i] ? on : o; }); }); impCount();
 }
+function impWhole() { var id = imp.vids[0].v.id; el('impDlg').close(); closeSearch(); fetchMany([id]); }
 function impSave() {
   var r = impItems(), v = el('impTo').value, n = r.items.length.toLocaleString(), skip = r.dup ? ' ข้ามที่มีอยู่แล้ว ' + r.dup : '';
   if (!r.items.length) return;

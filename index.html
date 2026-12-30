@@ -134,7 +134,8 @@ body{font-family:'Sarabun',sans-serif;background:var(--bg);color:var(--txt);heig
 #impDlg .imp-list input{width:18px;height:18px;flex-shrink:0;margin:3px 0 0;padding:0;accent-color:var(--p);} .imp-list span{flex:1;min-width:0;overflow-wrap:anywhere;} .imp-list small{font-size:14px;color:var(--txt2);flex-shrink:0;}
 #impDlg .imp-list .imp-h{background:var(--s2);font-weight:600;} .imp-list .imp-h small{font-weight:400;display:block;} #impDlg .imp-list label:not(.imp-h){padding-left:34px;}
 #impDlg #impTo{background:var(--s2);border:1px solid var(--bdr2);border-radius:var(--rad2);font-family:inherit;font-size:16px;padding:10px 12px;} #impTo option,#impTo optgroup{background:var(--s2);color:var(--txt);}
-.cut-row{display:flex;align-items:center;gap:8px;margin-top:12px;font-size:16px;} .cut-row span{width:36px;} .cut-row b{min-width:58px;text-align:center;font-variant-numeric:tabular-nums;} .cut-row .btn-sm{color:var(--txt);white-space:nowrap;} .cut-row .btn-sm:last-child{margin-left:auto;}
+.imp-list .imp-odd{display:block;color:var(--y);}
+#cutDlg{width:min(540px,94vw);} .cut-row{display:flex;align-items:center;gap:8px;margin-top:12px;font-size:16px;} .cut-row span{width:36px;} #cutDlg .cut-row{flex-wrap:wrap;} .cut-row b{min-width:58px;text-align:center;font-variant-numeric:tabular-nums;} .cut-row .btn-sm{color:var(--txt);white-space:nowrap;} .cut-row .btn-sm:last-child{margin-left:auto;}
 .log-list{max-height:50vh;overflow-y:auto;margin-top:8px;}
 .log-row{display:flex;align-items:center;gap:6px;padding:8px 0;border-bottom:1px solid var(--bdr);}
 .log-row>div{flex:1;min-width:0;} .log-row small{font-size:13px;font-weight:400;color:var(--txt2);} .log-row .btn-sm{flex-shrink:0;padding:7px 9px;}
@@ -754,6 +755,10 @@ input[type=range].vslider::-webkit-slider-thumb{-webkit-appearance:none;width:12
 <dialog class="dlg" id="impDlg">
   <h3 id="impTitle" tabindex="-1" autofocus style="outline:none">นำเข้าจาก YouTube</h3>
   <p id="impSum" role="status"></p>
+  <div class="log-tabs" id="impTabs" hidden style="margin:0 0 12px">
+    <button type="button" class="btn-sm" id="impTabAll" onclick="impBuild(false)"></button>
+    <button type="button" class="btn-sm" id="impTabOne" onclick="impBuild(true)">เฉพาะคลิปที่วางลิงก์</button>
+  </div>
   <div id="impBody" hidden>
     <div class="imp-top">
       <input id="impQ" type="search" placeholder="กรองชื่อเพลงหรือนักร้อง" aria-label="กรองชื่อเพลงหรือนักร้อง" autocomplete="off" oninput="impShow()">
@@ -765,6 +770,7 @@ input[type=range].vslider::-webkit-slider-thumb{-webkit-appearance:none;width:12
   </div>
   <div class="dlg-acts">
     <button type="button" class="btn-sm" onclick="document.getElementById('impDlg').close()">ยกเลิก</button>
+    <button type="button" class="btn-sm" id="impWhole" onclick="impWhole()" hidden>เพิ่มทั้งคลิป ไม่แยกเพลง</button>
     <button type="button" class="btn" id="impOk" onclick="impSave()" hidden></button>
   </div>
 </dialog>
@@ -772,8 +778,9 @@ input[type=range].vslider::-webkit-slider-thumb{-webkit-appearance:none;width:12
 <dialog class="dlg" id="cutDlg">
   <h3>ปรับช่วงเวลาของเพลง</h3>
   <p id="cutSong"></p>
-  <div class="cut-row"><span>เริ่ม</span><button type="button" class="btn-sm" onclick="cutMove('s',-1)" aria-label="เริ่มเร็วขึ้น 1 วินาที">− 1 วิ</button><b id="cutS" aria-live="polite"></b><button type="button" class="btn-sm" onclick="cutMove('s',1)" aria-label="เริ่มช้าลง 1 วินาที">+ 1 วิ</button><button type="button" class="btn-sm" onclick="cutTry('s')">▶ ฟังตอนเริ่ม</button></div>
-  <div class="cut-row"><span>จบ</span><button type="button" class="btn-sm" onclick="cutMove('e',-1)" aria-label="จบเร็วขึ้น 1 วินาที">− 1 วิ</button><b id="cutE" aria-live="polite"></b><button type="button" class="btn-sm" onclick="cutMove('e',1)" aria-label="จบช้าลง 1 วินาที">+ 1 วิ</button><button type="button" class="btn-sm" onclick="cutTry('e')">▶ ฟังตอนจบ</button></div>
+  <p style="margin:0">ขยับทีละ 1 หรือ 10 วินาที</p>
+  <div class="cut-row"><span>เริ่ม</span><button type="button" class="btn-sm" onclick="cutMove('s',-10)" aria-label="เริ่มเร็วขึ้น 10 วินาที">− 10</button><button type="button" class="btn-sm" onclick="cutMove('s',-1)" aria-label="เริ่มเร็วขึ้น 1 วินาที">− 1</button><b id="cutS" aria-live="polite"></b><button type="button" class="btn-sm" onclick="cutMove('s',1)" aria-label="เริ่มช้าลง 1 วินาที">+ 1</button><button type="button" class="btn-sm" onclick="cutMove('s',10)" aria-label="เริ่มช้าลง 10 วินาที">+ 10</button><button type="button" class="btn-sm" onclick="cutTry('s')">▶ ฟังตอนเริ่ม</button></div>
+  <div class="cut-row"><span>จบ</span><button type="button" class="btn-sm" onclick="cutMove('e',-10)" aria-label="จบเร็วขึ้น 10 วินาที">− 10</button><button type="button" class="btn-sm" onclick="cutMove('e',-1)" aria-label="จบเร็วขึ้น 1 วินาที">− 1</button><b id="cutE" aria-live="polite"></b><button type="button" class="btn-sm" onclick="cutMove('e',1)" aria-label="จบช้าลง 1 วินาที">+ 1</button><button type="button" class="btn-sm" onclick="cutMove('e',10)" aria-label="จบช้าลง 10 วินาที">+ 10</button><button type="button" class="btn-sm" onclick="cutTry('e')">▶ ฟังตอนจบ</button></div>
   <p id="cutNote" style="margin:12px 0 0"></p>
   <div class="dlg-acts">
     <button type="button" class="btn-sm" onclick="document.getElementById('cutDlg').close()">ยกเลิก</button>
@@ -839,8 +846,8 @@ input[type=range].vslider::-webkit-slider-thumb{-webkit-appearance:none;width:12
 <script src="config.js"></script>
 <script src="qrcode.js"></script>
 <script src="fx.js?v=5"></script>
-<script src="seg.js?v=1"></script>
-<script src="extras.js?v=29"></script>
+<script src="seg.js?v=2"></script>
+<script src="extras.js?v=30"></script>
 <script>
 // ═══════════════════════════════════════════
 // STATE
@@ -1038,10 +1045,9 @@ function handleInput() {
   if (!ids.length && !pl) { toast('ไม่พบวิดีโอหรือ playlist ในลิงก์นี้', 'err'); return; }
   document.getElementById('urlInput').value = '';
   if (!ids.length) { openImp({ list:pl }); return; }
+  if (ids.length === 1 && pl) { openImp({ list:pl, v:ids[0] }); return; }      // ลิงก์คลิปที่เปิดจาก playlist → ให้เลือกทั้งชุดหรือเฉพาะคลิป
   closeSearch();
-  fetchMany(ids);
-  if (pl) toast('ลิงก์นี้มาจาก playlist เพิ่มให้เฉพาะคลิปนี้', '', function(){ openImp({ list:pl }); }, 'ดูทั้ง playlist');
-  else if (ids.length === 1) impHint(ids[0]);
+  if (ids.length === 1) impOne(ids[0]); else fetchMany(ids);
 }
 
 // ═══════════════════════════════════════════
@@ -2603,11 +2609,11 @@ function cleanItems(items){
     return { id:p.id, title:String(p.title||'YouTube Video'), ch:String(p.ch||''), thumb:'https://i.ytimg.com/vi/'+vidOf(p.id)+'/mqdefault.jpg' };
   });
 }
-function toast(msg,type,undo,label){
+function toast(msg,type,undo){
   var el=document.createElement('div'); el.className='toast '+(type||'');
   el.textContent=(type==='ok'?'✅':type==='err'?'❌':'ℹ️')+' '+msg;
   document.getElementById('toasts').appendChild(el);
-  if(undo){ var b=document.createElement('button'); b.type='button'; b.textContent=label||'↩ เอากลับ'; b.onclick=function(){ el.remove(); undo(); }; el.appendChild(b); }
+  if(undo){ var b=document.createElement('button'); b.type='button'; b.textContent='↩ เอากลับ'; b.onclick=function(){ el.remove(); undo(); }; el.appendChild(b); }
   setTimeout(function(){ el.remove(); },undo?8000:3500);
 }
 </script>
