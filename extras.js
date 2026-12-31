@@ -1200,12 +1200,13 @@ async function updRead(s, have, live) {
   }
   return end(r.items);
 }
-async function openUpd() {
-  var seq = ++updSeq, src = srcAll().filter(function(s){ return !s.off; }), have = new Set(), done = 0, at = 0, bad = [], live = function(){ return seq === updSeq && el('updDlg').open; };
+async function openUpd(only) {      // only = รหัสช่องที่จะตรวจ ไม่ใส่ → ทุกช่องที่ติดตาม
+  var seq = ++updSeq, src = srcAll().filter(function(s){ return only ? only.indexOf(s.id) >= 0 : !s.off; }), have = new Set(), done = 0, at = 0, bad = [], live = function(){ return seq === updSeq && el('updDlg').open; };
   cenAll().forEach(function(l){ l.items.concat(l.add).forEach(function(p){ have.add(p.id); }); });
-  upd = null; el('updList').innerHTML = ''; el('updList').hidden = el('updGo').hidden = el('updTop').hidden = true; updSrcDraw();
-  if (!el('updDlg').open) { el('updDlg').querySelector('details').open = false; el('updDlg').showModal(); }
-  if (!src.length) { el('updSum').textContent = 'ยังไม่มีช่องที่ติดตาม วางลิงก์ช่องแล้วเพิ่มเข้าเพลงทั้งหมดก่อน'; return; }
+  upd = null; el('updList').innerHTML = ''; el('updList').hidden = el('updGo').hidden = el('updTop').hidden = true;
+  if (el('srcDlg').open) el('srcDlg').close();
+  if (!el('updDlg').open) el('updDlg').showModal();
+  if (!src.length) { el('updSum').textContent = 'ยังไม่ได้ติดตามช่องไหน กด 📡 จัดการช่อง เพื่อเลือก'; return; }
   function say() { el('updSum').textContent = 'กำลังตรวจ ' + done + ' จาก ' + src.length + ' ช่อง...'; } say();
   async function work() {
     while (at < src.length && live()) {
@@ -1258,16 +1259,49 @@ function updSave() {
   if (ids.indexOf(cenSel) < 0) cenOpen(ids[0]);
   cenDraft(); toast('ใส่เพลงใหม่ ' + n.toLocaleString() + ' เพลงใน ' + ids.length + ' ชุดแล้ว กดบันทึกเพื่อให้ทุกคนเห็น', 'ok');
 }
-function updSrcDraw() {
-  var a = srcAll(), n = a.filter(function(s){ return !s.off; }).length, name = {}; cenAll().forEach(function(l){ name[l.id] = l.name; });
-  el('updSrcN').textContent = 'ช่องที่ติดตาม (' + n + ')'; el('updSrc').innerHTML = '';
-  a.forEach(function(s) {
-    var d = document.createElement('div'), b = document.createElement('button'); d.className = 'upd-s' + (s.off ? ' off' : '');
-    d.innerHTML = '<span>' + esc(s.t) + '<small>' + (s.off ? 'ไม่ตรวจช่องนี้' : s.k.map(function(k){ return SRC_KIND[k] + ' → ' + esc(name[s[k]]); }).join(' · ')) + '</small></span>';
-    b.type = 'button'; b.className = 'btn-sm'; b.textContent = s.off ? 'ติดตาม' : 'เลิกติดตาม'; b.setAttribute('aria-label', b.textContent + ': ' + s.t);
-    b.onclick = function(){ srcSet(s.id, { off:!s.off }); updSrcDraw(); }; d.appendChild(b); el('updSrc').appendChild(d);
+
+// ── จัดการช่องที่ติดตาม ── ติ๊ก = ติดตาม (จำไว้ในเครื่องนี้) · ตรวจเฉพาะช่องหรือกลุ่มเดียวได้ โดยไม่ต้องเปลี่ยนที่ติ๊กไว้
+var srcA = [];      // ช่องที่แสดงในหน้าต่าง เรียงตามกลุ่ม
+function srcCount() { var n = srcAll().filter(function(s){ return !s.off; }).length; el('cenUpd').textContent = '🔄 หาเพลงใหม่ (' + n.toLocaleString() + ' ช่อง)'; }
+function openSrc() {
+  var name = {}, order = cenAll().map(function(l){ name[l.id] = l.name; return l.id; }), g = '', at = -1, html = '';
+  srcA = srcAll().map(function(s){ s.g = s[s.k[0]]; return s; }).sort(function(a, b){ return order.indexOf(a.g) - order.indexOf(b.g); });      // ในกลุ่มเดิมเรียงตามชื่ออยู่แล้ว
+  srcA.forEach(function(s, i) {
+    if (s.g !== g) {
+      g = s.g; html += (++at ? '</div>' : '') + '<div class="src-g" data-g="' + esc(g) + '"><div class="src-row h"><label class="imp-h"><input type="checkbox"><span>' + esc(name[g]) + '</span><small></small></label><button type="button" class="btn-sm" aria-label="ตรวจกลุ่ม ' + esc(name[g]) + '">ตรวจกลุ่มนี้</button></div>';
+    }
+    s.say = s.k.map(function(k){ return SRC_KIND[k] + ' → ' + name[s[k]]; }).join(' · '); s.find = (s.t + ' ' + s.say).toLowerCase();
+    html += '<div class="src-row" data-i="' + i + '"><label><input type="checkbox"><span>' + esc(s.t) + '<small>' + esc(s.say) + '</small></span></label><button type="button" class="btn-sm" aria-label="ตรวจช่อง ' + esc(s.t) + '">ตรวจ</button></div>';
   });
+  el('srcList').innerHTML = (html ? html + '</div>' : '') + '<p id="srcNone" hidden></p>'; el('srcQ').value = '';
+  if (el('updDlg').open) el('updDlg').close();
+  if (!el('srcDlg').open) el('srcDlg').showModal();
+  el('srcList').scrollTop = 0; srcShow();
 }
+function srcSeen() { var q = el('srcQ').value.trim().toLowerCase(); return srcA.filter(function(s){ return s.find.indexOf(q) >= 0; }); }
+function srcShow() {
+  var see = new Set(srcSeen()), on = srcA.filter(function(s){ return !s.off; }).length, all = Array.from(see);
+  el('srcList').querySelectorAll('[data-i]').forEach(function(r){ var s = srcA[r.dataset.i]; r.hidden = !see.has(s); r.querySelector('input').checked = !s.off; });
+  el('srcList').querySelectorAll('.src-g').forEach(function(d) {
+    var a = all.filter(function(s){ return s.g === d.dataset.g; }), n = a.filter(function(s){ return !s.off; }).length, c = d.querySelector('input');
+    d.hidden = !a.length; c.checked = n === a.length; c.indeterminate = n > 0 && n < a.length; d.querySelector('small').textContent = n + ' จาก ' + a.length + ' ช่อง';
+  });
+  el('srcSum').textContent = 'ติดตาม ' + on + ' จาก ' + srcA.length + ' ช่อง ติ๊กเฉพาะช่องที่อยากให้ตรวจ หรือกดตรวจทีละช่องหรือทีละกลุ่ม';
+  el('srcNone').hidden = !!all.length; el('srcNone').textContent = srcA.length ? 'ไม่พบช่องที่ค้นหา' : 'ยังไม่มีช่อง วางลิงก์ช่องแล้วเพิ่มเข้าเพลงทั้งหมดก่อน';
+  el('srcAllBtn').textContent = all.length && all.every(function(s){ return !s.off; }) ? 'ไม่ติดตามทั้งหมด' : 'ติดตามทั้งหมด'; el('srcAllBtn').disabled = !all.length;
+  el('srcRun').textContent = on ? '🔄 หาเพลงใหม่จาก ' + on + ' ช่อง' : 'ยังไม่ได้เลือกช่อง'; el('srcRun').disabled = !on; srcCount();
+}
+// ครบทุกช่องแล้ว → เลิกทั้งหมด ไม่งั้น → ติดตามทั้งหมด
+function srcTick(a) {
+  var off = a.every(function(s){ return !s.off; });
+  a.forEach(function(s){ s.off = off; srcMine[s.id] = Object.assign({}, srcMine[s.id], { off:off }); }); lsSet('yp5_src', srcMine); srcShow();
+}
+function srcPicked(e) {      // แถวที่กด → ช่องในแถวนั้น หรือช่องที่เห็นอยู่ในกลุ่มนั้น
+  var r = e.target.closest('.src-row'), g = r && r.closest('.src-g').dataset.g; if (!r) return [];
+  return r.dataset.i ? [srcA[r.dataset.i]] : srcSeen().filter(function(s){ return s.g === g; });
+}
+function srcChange(e) { srcTick(srcPicked(e)); }
+function srcGo(e) { if (e.target.closest('button')) openUpd(srcPicked(e).map(function(s){ return s.id; })); }
 
 // ── ปรับเวลาเริ่ม/จบของเพลงที่แยกมาจากคลิปรวม ──
 var cut = null;      // { id:รหัสเดิม, s, e, max }
@@ -1991,6 +2025,7 @@ function renderCen() {
   el('tabC').hidden = !cenReady;
   el('tabC').innerHTML = '<span class="ti">🎶 </span>เพลงทั้งหมด' + (c.n ? ' •' + c.n : '');
   if (el('paneC').hidden) return;
+  srcCount();
   el('cenSelect').innerHTML = cenAll().map(function(x){ return '<option value="' + esc(x.id) + '">' + esc(x.name) + ' (' + (x.items.length + x.add.length - x.del.length).toLocaleString() + ')' + (x.drop ? ' — จะลบ' : cenBase(x.id) ? '' : ' — ใหม่') + '</option>'; }).join('') || '<option value="">ยังไม่มีชุดเพลง</option>';
   if (l) el('cenSelect').value = l.id;
   el('cenSort').value = cenOrd.slice(0,3) === 'mix' ? 'mix' : cenOrd; el('cenDup').disabled = !l || l.drop;

@@ -131,14 +131,15 @@ body{font-family:'Sarabun',sans-serif;background:var(--bg);color:var(--txt);heig
 .log-tabs{display:flex;gap:8px;margin-top:12px;} .log-tabs .btn-sm{flex:1;color:var(--txt);} .log-tabs .on,.fav-who .on{border-color:var(--p);background:var(--s3);}
 .fav-who{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px;max-height:132px;overflow-y:auto;} .fav-who .btn-sm{color:var(--txt);max-width:100%;overflow:hidden;text-overflow:ellipsis;}
 .fav-merge{display:flex;align-items:center;gap:8px;margin-top:12px;} .fav-merge label{margin:0;font-size:15px;color:var(--txt2);max-width:45%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;} .fav-merge select{flex:1;width:auto;min-width:0;background:var(--s2);border:1px solid var(--bdr2);border-radius:var(--rad2);font-family:inherit;font-size:16px;padding:8px 10px;} .fav-merge .btn-sm{color:var(--txt);flex-shrink:0;}
-#impDlg,#dupDlg,#updDlg{width:min(680px,94vw);} .imp-top{display:flex;flex-wrap:wrap;gap:8px;} #impKinds{flex-wrap:wrap;} #impKinds .btn-sm{flex:1 0 auto;padding-left:10px;padding-right:10px;} #impKinds .btn-sm:disabled{opacity:.45;cursor:default;} .imp-top input{flex:1 1 200px;min-width:0;font-size:16px;} .imp-top .btn-sm{flex-shrink:0;color:var(--txt);}
+#impDlg,#dupDlg,#updDlg,#srcDlg{width:min(680px,94vw);} .imp-top{display:flex;flex-wrap:wrap;gap:8px;} #impKinds{flex-wrap:wrap;} #impKinds .btn-sm{flex:1 0 auto;padding-left:10px;padding-right:10px;} #impKinds .btn-sm:disabled{opacity:.45;cursor:default;} .imp-top input{flex:1 1 200px;min-width:0;font-size:16px;} .imp-top .btn-sm{flex-shrink:0;color:var(--txt);}
 .imp-list{height:max(140px,min(46vh,480px,calc(92vh - 415px)));overflow-y:auto;margin-top:10px;border:1px solid var(--bdr);border-radius:var(--rad2);}
 .imp-v{content-visibility:auto;contain-intrinsic-size:auto 700px;} .imp-v.one{contain-intrinsic-size:auto 42px;}
-:is(#impDlg,#dupDlg,#updDlg) .imp-list label{display:flex;align-items:flex-start;gap:10px;margin:0;padding:7px 12px;font-size:16px;cursor:pointer;} :is(#impDlg,#dupDlg,#updDlg) .imp-list label:hover{background:var(--s2);}
-:is(#impDlg,#dupDlg,#updDlg) .imp-list input{width:18px;height:18px;flex-shrink:0;margin:3px 0 0;padding:0;accent-color:var(--p);} .imp-list span{flex:1;min-width:0;overflow-wrap:anywhere;} .imp-list small{font-size:14px;color:var(--txt2);flex-shrink:0;}
-:is(#impDlg,#dupDlg,#updDlg) .imp-list .imp-h{background:var(--s2);font-weight:600;} .imp-list .imp-h small{font-weight:400;display:block;} :is(#impDlg,#dupDlg,#updDlg) .imp-list label:not(.imp-h){padding-left:34px;}
+:is(#impDlg,#dupDlg,#updDlg,#srcDlg) .imp-list label{display:flex;align-items:flex-start;gap:10px;margin:0;padding:7px 12px;font-size:16px;cursor:pointer;} :is(#impDlg,#dupDlg,#updDlg,#srcDlg) .imp-list label:hover{background:var(--s2);}
+:is(#impDlg,#dupDlg,#updDlg,#srcDlg) .imp-list input{width:18px;height:18px;flex-shrink:0;margin:3px 0 0;padding:0;accent-color:var(--p);} .imp-list span{flex:1;min-width:0;overflow-wrap:anywhere;} .imp-list small{font-size:14px;color:var(--txt2);flex-shrink:0;}
+:is(#impDlg,#dupDlg,#updDlg,#srcDlg) .imp-list .imp-h{background:var(--s2);font-weight:600;} .imp-list .imp-h small{font-weight:400;display:block;} :is(#impDlg,#dupDlg,#updDlg,#srcDlg) .imp-list label:not(.imp-h){padding-left:34px;}
 #impDlg #impTo{background:var(--s2);border:1px solid var(--bdr2);border-radius:var(--rad2);font-family:inherit;font-size:16px;padding:10px 12px;} #impTo option,#impTo optgroup{background:var(--s2);color:var(--txt);}
-#updDlg:has(details[open]) .imp-list{height:max(120px,min(30vh,260px));} .upd-d{margin-top:12px;} .upd-d summary{cursor:pointer;font-size:16px;padding:6px 0;} #updSrc{max-height:min(30vh,260px);overflow-y:auto;border:1px solid var(--bdr);border-radius:var(--rad2);} .upd-s{display:flex;align-items:center;gap:10px;padding:7px 12px;font-size:16px;} .upd-s span{flex:1;min-width:0;} .upd-s small{display:block;font-size:14px;color:var(--txt2);} .upd-s.off span{opacity:.6;} .upd-s .btn-sm{flex-shrink:0;color:var(--txt);}
+.src-row{display:flex;align-items:center;padding-right:12px;} .src-row[hidden],.src-g[hidden]{display:none;} .src-row label{flex:1;min-width:0;} .src-row .btn-sm{flex-shrink:0;color:var(--txt);padding:6px 10px;} .src-row.h{background:var(--s2);} .src-row small{display:block;} .src-row:not(.h) label:not(:has(:checked)) span{opacity:.6;}
+#srcDlg #srcList{height:max(140px,min(56vh,560px,calc(92vh - 300px)));} #srcNone{padding:14px 12px;} #srcTop{margin-top:10px;} #srcTop .btn-sm,#srcOpen,#updSrcBtn{color:var(--txt);} .upd-row .btn-sm:first-child{flex:1;} .upd-row .btn-sm{white-space:nowrap;padding-inline:8px;}
 .dup-g{border-bottom:1px solid var(--bdr);padding:4px 0;content-visibility:auto;contain-intrinsic-size:auto 84px;} .dup-k{display:flex;gap:10px;padding:7px 12px;font-size:16px;} .dup-k>small{color:var(--g);} #dupDlg .dup-g label{padding-left:34px;}
 .imp-list .imp-odd{display:block;color:var(--y);}
 #cutDlg{width:min(540px,94vw);} .cut-row{display:flex;align-items:center;gap:8px;margin-top:12px;font-size:16px;} .cut-row span{width:36px;} #cutDlg .cut-row{flex-wrap:wrap;} .cut-row b{min-width:58px;text-align:center;font-variant-numeric:tabular-nums;} .cut-row .btn-sm{color:var(--txt);white-space:nowrap;} .cut-row .btn-sm:last-child{margin-left:auto;}
@@ -585,7 +586,10 @@ input[type=range].vslider::-webkit-slider-thumb{-webkit-appearance:none;width:12
         </div>
         <input id="cenQ" type="search" autocomplete="off" placeholder="หาในชุดนี้" aria-label="หาในชุดเพลงนี้" oninput="renderCen()">
         <button class="btn-sm" id="cenAll" onclick="cenAddAll()"></button>
-        <button class="btn-sm" id="cenUpd" onclick="openUpd()" title="ตรวจทุกช่องที่เคยเพิ่มไว้ แล้วให้เลือกเพลงใหม่ก่อนเพิ่ม">🔄 หาเพลงใหม่จากทุกช่อง</button>
+        <div class="sort-row upd-row">
+          <button class="btn-sm" id="cenUpd" onclick="openUpd()" title="ตรวจช่องที่ติดตามไว้ แล้วให้เลือกเพลงใหม่ก่อนเพิ่ม">🔄 หาเพลงใหม่</button>
+          <button class="btn-sm" id="srcOpen" onclick="openSrc()" title="เลือกช่องที่จะติดตาม หรือหาเพลงใหม่เฉพาะบางช่อง">📡 จัดการช่อง</button>
+        </div>
         <button class="c-key" id="cenForget" onclick="cenLock()" hidden>เอารหัสออกจากเครื่องนี้</button>
       </div>
       <div class="c-save" id="cenBar" hidden>
@@ -801,14 +805,27 @@ input[type=range].vslider::-webkit-slider-thumb{-webkit-appearance:none;width:12
   </div>
 </dialog>
 <dialog class="dlg" id="updDlg">
-  <h3 tabindex="-1" autofocus style="outline:none">หาเพลงใหม่จากทุกช่อง</h3>
+  <h3 tabindex="-1" autofocus style="outline:none">หาเพลงใหม่</h3>
   <p id="updSum" role="status"></p>
   <div id="updTop" hidden style="text-align:right"><button type="button" class="btn-sm" id="updAll" onclick="updPickAll()"></button></div>
   <div class="imp-list" id="updList" onchange="updTick(event)" hidden></div>
-  <details class="upd-d"><summary id="updSrcN"></summary><div id="updSrc"></div></details>
   <div class="dlg-acts">
+    <button type="button" class="btn-sm" id="updSrcBtn" onclick="openSrc()" style="margin-right:auto">📡 จัดการช่อง</button>
     <button type="button" class="btn-sm" onclick="document.getElementById('updDlg').close()">ปิด</button>
     <button type="button" class="btn" id="updGo" onclick="updSave()" hidden></button>
+  </div>
+</dialog>
+<dialog class="dlg" id="srcDlg">
+  <h3 tabindex="-1" autofocus style="outline:none">ช่องที่ติดตาม</h3>
+  <p id="srcSum" role="status"></p>
+  <div class="imp-top" id="srcTop">
+    <input id="srcQ" type="search" placeholder="หาชื่อช่องหรือชุดเพลง" aria-label="หาชื่อช่องหรือชุดเพลง" autocomplete="off" oninput="srcShow()">
+    <button type="button" class="btn-sm" id="srcAllBtn" onclick="srcTick(srcSeen())"></button>
+  </div>
+  <div class="imp-list" id="srcList" onchange="srcChange(event)" onclick="srcGo(event)"></div>
+  <div class="dlg-acts">
+    <button type="button" class="btn-sm" onclick="document.getElementById('srcDlg').close()">ปิด</button>
+    <button type="button" class="btn" id="srcRun" onclick="openUpd()"></button>
   </div>
 </dialog>
 <dialog class="dlg" id="impDlg">
@@ -925,7 +942,7 @@ input[type=range].vslider::-webkit-slider-thumb{-webkit-appearance:none;width:12
 <script src="qrcode.js"></script>
 <script src="fx.js?v=5"></script>
 <script src="seg.js?v=2"></script>
-<script src="extras.js?v=51"></script>
+<script src="extras.js?v=52"></script>
 <script src="tip.js?v=1"></script>
 <script>
 // ═══════════════════════════════════════════
