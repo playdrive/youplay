@@ -1528,19 +1528,35 @@ var SRC = [
   ["UC3MLnJtqc_phABBriLRhtgQ","SonyMusicIndiaVEVO","lmy8r0hdjmzsyq","lmy8r2gyfashbo",""],
   ["UCn4rEMqKtwBQ6-oEwbd4PcA","Sony Music South","lmy8r0hdjmzsyq","lmy8r2gyfashbo",""],
   ["UCye6Oz0mg46S362LwARGVcA","Universal Music India","lmy8r0hdjmzsyq","lmy8r2gyfashbo",""],
-  ["UCx87lUM-wLkwhtW2PyG3a_Q","AR-T","lmy8r0hdjmzsyq","lmy8r2gyfashbo",""]
-], SRC_KIND = { mv:'MV', kar:'คาราโอเกะ', aud:'เสียงต้นฉบับ' }, SRC_PAGES = 4;
+  ["UCx87lUM-wLkwhtW2PyG3a_Q","AR-T","lmy8r0hdjmzsyq","lmy8r2gyfashbo",""],
+  // ช่องเพลงพิณ: เก็บทุกคลิปที่เป็นพิณ ไม่ว่าจะเขียนว่า MV หรือไม่ (ช่องที่ 6 = ชุดที่เก็บ) · ใช้ชื่อ @ แทนรหัสช่องได้
+  ["@ทองเบสทับถนน","ทองเบส ทับถนน","","","","=เพลงพิณ"],
+  ["@Tongbenz_Thabtanon","ทองเบนซ์ ทับถนน","","","","=เพลงพิณ"],
+  ["@อาจารย์คําเม้าพิณพระอินทร์","อาจารย์ฅำเม้า พิณพระอินทร์","","","","=เพลงพิณ"],
+  ["@เพชรแท้พิณพระอินทร์","เพชรแท้ พิณพระอินทร์","","","","=เพลงพิณ"],
+  ["@lah_bow","หล่าโบว์ มือพิณ","","","","=เพลงพิณ"],
+  ["@bansin1984","บ้านศิลป์และพิณ อุบลราชธานี","","","","=เพลงพิณ"],
+  ["@WUTSTUDIOMusic","WUT STUDIO Music","","","","=เพลงพิณ"],
+  ["@ແຫຼ້ລາຍມິວສິກ","ແຫຼ້ລາຍມິວສິກ","","","","=เพลงพิณ"],
+  ["@MRECODMUSIC","M MUSIC GROUP","","","","=เพลงพิณ"],
+  ["@IsanLamPloenChannel","Isan Lam Ploen Channel","","","","=เพลงพิณ"],
+  ["@เสียงพิณ-ฮ5ห","เสียงพิณนำโชค","","","","=เพลงพิณ"],
+  ["@toompin","ตุ้ม พิณซิ่งสะเดิดToompinzing","","","","=เพลงพิณ"],
+  ["@DEAW101","เดี่ยว บ่าวเมืองเกิน100","","","","=เพลงพิณ"],
+  ["@หม่องม่วนเร็คคอร์ด","หม่องม่วน เร็คคอร์ด","","","","=เพลงพิณ"],
+  ["@pinE-sanbanhouse","พิณอีสานบ้านเฮา Channel","","","","=เพลงพิณ"]
+], SRC_KIND = { mv:'MV', kar:'คาราโอเกะ', aud:'เสียงต้นฉบับ', pin:'เพลงพิณ' }, SRC_PAGES = 4;
 var srcMine = lsGet('yp5_src', {}), upd = null, updSeq = 0;
 function srcAll() {      // เฉพาะชนิดที่ชุดปลายทางยังอยู่
   var m = {}, own = cenAll().filter(function(l){ return !l.drop; }), ids = new Set(own.map(function(l){ return l.id; }));
   function at(v){ return v && v[0] === '=' ? (own.find(function(l){ return l.name.trim() === v.slice(1); }) || { id:v }).id : v; }
-  SRC.forEach(function(s){ m[s[0]] = { id:s[0], t:s[1], mv:s[2], kar:at(s[3]), aud:s[4], said:true }; });
-  Object.keys(srcMine).forEach(function(id){ if (/^UC[\w-]{22}$/.test(id)) m[id] = Object.assign({ id:id }, m[id], srcMine[id]); });
+  SRC.forEach(function(s){ m[s[0]] = { id:s[0], t:s[1], mv:s[2], kar:at(s[3]), aud:s[4], pin:at(s[5]), said:true }; });
+  Object.keys(srcMine).forEach(function(id){ if (/^UC[\w-]{22}$/.test(id) || m[id]) m[id] = Object.assign({ id:id }, m[id], srcMine[id]); });
   return Object.keys(m).map(function(id) {
     var s = Object.assign({}, m[id]); s.k = Object.keys(SRC_KIND).filter(function(k){ return s[k] && (ids.has(s[k]) || s[k][0] === '='); }); return s;
   }).filter(function(s){ return s.k.length; }).sort(function(a, b){ return thCmp(a.t, b.t); });
 }
-function srcNames() { var m = {}; cenAll().forEach(function(l){ m[l.id] = l.name; }); SRC.forEach(function(s){ if (s[3][0] === '=' && !m[s[3]]) m[s[3]] = s[3].slice(1) + ' (ชุดใหม่)'; }); return m; }
+function srcNames() { var m = {}; cenAll().forEach(function(l){ m[l.id] = l.name; }); SRC.forEach(function(s){ [s[3], s[5]].forEach(function(v){ if (v && v[0] === '=' && !m[v]) m[v] = v.slice(1) + ' (ชุดใหม่)'; }); }); return m; }
 function srcSet(id, o) { srcMine[id] = Object.assign({}, srcMine[id], o); lsSet('yp5_src', srcMine); }
 // เพิ่มทั้งช่องด้วยปุ่มกรอง → จำไว้ว่าชนิดนี้ของช่องนี้เก็บที่ไหน · เลือกมาแค่บางเพลง → ไม่จำ
 function srcKeep(to) {
@@ -1549,12 +1565,15 @@ function srcKeep(to) {
   if (n < all.length * .7) return;
   var o = { t:String(imp.title || impCh.title || ''), off:false }; o[k] = to; srcSet('UC' + L.slice(2), o);
 }
+// ใช้เฉพาะช่องเพลงพิณ: ชื่อมีคำว่าพิณ (ไทย ลาว อังกฤษ) หรือเป็นชื่อลาย/เซิ้งที่ไม่ใช่เครื่องดนตรีอื่น · ไม่เอาคลิปสอน รีวิว ตัวอย่าง · ยาวได้ถึง 2 ชั่วโมง
+var PIN_YES = /พิณ|ພິນ|ພີນ|\bphin\b/i, PIN_TUNE = /(^|[^ก-๙])(ลาย|เซิ้ง)|ทองใส\s*ทับถนน/, PIN_ELSE = /แคน|โปงลาง|โหวด|ซออีสาน|อิเล็?[กค]โทน|คีย์บอร์ด/, PIN_NO = /สอน|เรียนพิณ|ฝึกพิณ|รีวิว|review|teaser|ทีเซอร์|ตัวอย่างเพลง|เบื้องหลัง|#?shorts\b|ขายพิณ|ตั้งสาย|วิธี|ทำพิณ/i;
+function isPin(v) { var t = v.title; return (PIN_YES.test(t) || PIN_TUNE.test(t) && !PIN_ELSE.test(t)) && !PIN_NO.test(t) && v.sec >= 60 && v.sec <= 7200; }
 // คลิปเรียงจากใหม่ไปเก่า · อ่านจนถึงจุดที่ส่วนใหญ่มีอยู่แล้ว เพลงเก่าที่เคยเลือกไม่เอาจะได้ไม่กลับมาอีก
 function updPick(s, vids, have) {
   var say = karSay(vids), a = [], i;
   vids.forEach(function(v) {
     if (!v.embed || !/^[A-Za-z0-9_-]{11}$/.test(v.id)) return;
-    var x = { v:v, cut:false }, k = isMv(x) ? 'mv' : isKarClip(x, say) && !(s.said && !KAR_T.test(v.title)) ? 'kar' : isAud(x) ? 'aud' : '';
+    var x = { v:v, cut:false }, k = s.pin ? (isPin(v) ? 'pin' : '') : isMv(x) ? 'mv' : isKarClip(x, say) && !(s.said && !KAR_T.test(v.title)) ? 'kar' : isAud(x) ? 'aud' : '';
     if (k && s.k.indexOf(k) >= 0) a.push({ v:v, k:k, had:have.has(v.id) });
   });
   for (i = 0; i < a.length; i++) { var w = a.slice(i, i + 5); if (a[i].had && w.filter(function(x){ return x.had; }).length * 2 > w.length) break; }
@@ -1562,7 +1581,7 @@ function updPick(s, vids, have) {
 }
 async function updRead(s, have, live) {
   // ครั้งแรกขอแค่ 100 คลิปล่าสุด (few) ส่วนใหญ่พอแล้ว ประหยัดโควตา · top = คลิปล่าสุดตอนที่ตรวจแล้วไม่มีอะไรใหม่ → อ่านถึงตรงนั้นพอ
-  var q = 'ch=' + s.id + '&few=1', vids = [], list = '', tries = 0, busy = 0, n = -1, kinds = '|' + s.k.join(), p, r;
+  var q = 'ch=' + encodeURIComponent(s.id) + '&few=1', vids = [], list = '', tries = 0, busy = 0, n = -1, kinds = '|' + s.k.join(), p, r;
   function end(a) { if (!a.length && vids[0] && live()) srcSet(s.id, { top:vids[0].id + kinds }); return a; }
   while (n < SRC_PAGES) {
     try { p = await impAsk(q); } catch(e) {
