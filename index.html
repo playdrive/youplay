@@ -572,6 +572,7 @@ input[type=range].vslider::-webkit-slider-thumb{-webkit-appearance:none;width:12
         <div class="pl-acts">
           <button class="btn-sm" onclick="cenName(true)">＋ ชุดใหม่</button>
           <button class="btn play-all" id="cenPlay" onclick="this.blur();cenPlayAll()">▶ เล่นทั้งหมด</button>
+          <button class="btn-sm" id="cenMix" onclick="this.blur();cenPlayAll(true)" aria-label="สุ่มเล่นทั้งชุด">🔀</button>
           <button class="btn-sm" id="cenRen" onclick="cenName(false)" title="เปลี่ยนชื่อชุดเพลง" aria-label="เปลี่ยนชื่อชุดเพลง">✏️</button>
           <button class="btn-sm" id="cenCopy" onclick="cenCopy()" title="คัดลอกทั้งชุดมาเป็นรายการเพลงของฉัน" aria-label="คัดลอกทั้งชุดมาเป็นรายการเพลงของฉัน">📥</button>
           <button class="btn-sm" id="cenDel" onclick="cenDropList()"></button>
@@ -922,7 +923,7 @@ input[type=range].vslider::-webkit-slider-thumb{-webkit-appearance:none;width:12
 <script src="qrcode.js"></script>
 <script src="fx.js?v=5"></script>
 <script src="seg.js?v=2"></script>
-<script src="extras.js?v=48"></script>
+<script src="extras.js?v=49"></script>
 <script>
 // ═══════════════════════════════════════════
 // STATE
@@ -2074,17 +2075,21 @@ function playIdx(i, startAt) {
 
 // เล่นทั้งรายการเพลงที่เลือก ตั้งแต่เพลงแรก
 function playAll() { if (playlist.length && playAllOk(plName, playlist.length)) playIdx(0); }
-function playAllOk(name, n) {
+function playAllOk(name, n, mix) {
   if (nowEntry && !finished && !confirm('กำลังร้องเพลงจากคิวอยู่ หยุดแล้วเล่น "' + name + '" เลยไหม?')) return false;
   autoOff();                                   // เล่นเพลงต่อเนื่องเปิดอยู่ → จะแทรกตั้งแต่เพลงที่สอง
   while (repeatMode === 2) cycleRepeat();      // เล่นซ้ำเพลงเดียวอยู่ → จะไม่ไปเพลงถัดไป
   errCount = 0;
-  toast('เล่น "' + name + '" ' + n.toLocaleString() + ' เพลง' + (queue.length ? ' (คิวร้องที่รออยู่จะได้เล่นก่อนเพลงที่สอง)' : ''), 'ok');
+  toast((mix ? 'สุ่มเล่น "' : 'เล่น "') + name + '" ' + n.toLocaleString() + ' เพลง' + (queue.length ? ' (คิวร้องที่รออยู่จะได้เล่นก่อนเพลงที่สอง)' : ''), 'ok');
   return true;
 }
 // เล่นทั้งชุดจากเพลงทั้งหมด โดยไม่ต้องคัดลอกมาเป็นรายการเพลงของตัวเอง
-var runSet = null;       // { items, i } · คิวร้องแทรกได้ แล้วกลับมาเล่นต่อ
+var runSet = null;       // { items, i, mix } · คิวร้องแทรกได้ แล้วกลับมาเล่นต่อ
 function runNext() { var n = runSet.i + 1; return n < runSet.items.length ? n : repeatMode === 1 ? 0 : -1; }
+function runMix(a) {      // สลับลำดับ · วนรอบใหม่ไม่เริ่มด้วยเพลงที่เพิ่งจบ
+  for (var i = a.length-1; i > 0; i--) { var j = Math.floor(Math.random()*(i+1)), x = a[i]; a[i] = a[j]; a[j] = x; }
+  if (a.length > 1 && nowItem && a[0].id === nowItem.id) a.push(a.shift());
+}
 function runPlay(i) {
   curIdx = -1; curRemoved = true; removedNextId = null; nowEntry = null; filling = false;
   runSet.i = i; nowItem = runSet.items[i]; playNow(0);
@@ -2434,7 +2439,7 @@ function doNext() { playNext(); }
 // เล่นรายการถัดไป: คิวร้องก่อน แล้วจึง playlist — คืน false ถ้าไม่มีอะไรให้เล่น
 function playNext() {
   if (queue.length) { playEntry(queue[0]); return true; }
-  if (runSet) { var r = runNext(); if (r < 0) return false; runPlay(r); return true; }
+  if (runSet) { var r = runNext(); if (r < 0) return false; if (!r && runSet.mix) runMix(runSet.items); runPlay(r); return true; }
   if ((filling || autoG) && startFill()) return true;
   var n = nextIdx();
   if (n < 0) return false;

@@ -1848,11 +1848,12 @@ function cenAddAll() {
 function cenReset() { cenDr = {}; cenDraft(); }
 // เพลงในชุดที่เลือก ตามลำดับและคำค้นที่แสดงอยู่
 function cenShown(l) { var all = l ? cenSorted(l.add).concat(cenSorted(l.items)) : [], q = el('cenQ').value.trim(); return { all:all, hit:q ? all.filter(cenMatch(q)) : all, q:q }; }
-function cenPlayAll() {
+function cenPlayAll(mix) {
   var l = cenCur(); if (!l || l.drop) return;
   var x = cenShown(l), off = new Set(l.del), a = x.hit.filter(function(p){ return !off.has(p.id); });
-  if (!a.length || !playAllOk(l.name + (x.q ? ' · ' + x.q : ''), a.length)) return;
-  runSet = { items:a, i:0 }; runPlay(0);
+  if (!a.length || !playAllOk(l.name + (x.q ? ' · ' + x.q : ''), a.length, mix)) return;
+  if (mix) runMix(a);
+  runSet = { items:a, i:0, mix:!!mix }; runPlay(0);
 }
 function renderCen() {
   var l = cenCur(), c = cenCount();
@@ -1870,7 +1871,7 @@ function renderCen() {
   el('cenAll').textContent = '+ เพิ่มทั้งชุด "' + plName + '" (' + playlist.length.toLocaleString() + ')'; el('cenAll').disabled = !!l && l.drop;
   el('cenForget').hidden = !cenKey;
   var box = el('cenList'), top = box.scrollTop, x = cenShown(l), all = x.all, hit = x.hit;
-  el('cenPlay').disabled = !hit.length || l.drop; el('cenPlay').title = x.q ? 'เล่นเพลงที่หาเจอทั้งหมด ' + hit.length.toLocaleString() + ' เพลง' : 'เล่นชุดนี้ตั้งแต่เพลงแรกจนจบ';
+  el('cenPlay').disabled = el('cenMix').disabled = !hit.length || l.drop; el('cenMix').title = x.q ? 'สุ่มเล่นเพลงที่หาเจอ ' + hit.length.toLocaleString() + ' เพลง' : 'สุ่มเล่นทั้งชุด ไม่ซ้ำจนครบ'; el('cenPlay').title = x.q ? 'เล่นเพลงที่หาเจอทั้งหมด ' + hit.length.toLocaleString() + ' เพลง' : 'เล่นชุดนี้ตั้งแต่เพลงแรกจนจบ';
   box.innerHTML = hit.length ? '' : '<div class="pl-empty"><span style="font-size:36px">🎶</span><span>'
     + (all.length ? 'ไม่พบเพลงนี้ในชุดนี้' : 'เพลงในแท็บนี้ทุกคนเห็นร่วมกัน<br>ไปที่แท็บรายการเพลงแล้วกด 🎶 ที่เพลง<br>หรือกดเพิ่มทั้งชุดด้านบน') + '</span></div>';
   hit.slice(0,200).forEach(function(p) {
