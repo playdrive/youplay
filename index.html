@@ -587,7 +587,7 @@ input[type=range].vslider::-webkit-slider-thumb{-webkit-appearance:none;width:12
         <input id="cenQ" type="search" autocomplete="off" placeholder="หาในชุดนี้" aria-label="หาในชุดเพลงนี้" oninput="renderCen()">
         <button class="btn-sm" id="cenAll" onclick="cenAddAll()"></button>
         <div class="sort-row upd-row">
-          <button class="btn-sm" id="cenUpd" onclick="openUpd()" title="ตรวจช่องที่ติดตามไว้ แล้วให้เลือกเพลงใหม่ก่อนเพิ่ม">🔄 หาเพลงใหม่</button>
+          <button class="btn-sm" id="cenUpd" onclick="openUpd()" title="ตรวจช่องที่ติดตามไว้ แล้วให้เลือกเพลงใหม่ก่อนเพิ่ม ถ้าตรวจไม่ครบ ครั้งหน้าจะตรวจต่อจากช่องที่ค้าง">🔄 หาเพลงใหม่</button>
           <button class="btn-sm" id="srcOpen" onclick="openSrc()" title="เลือกช่องที่จะติดตาม หรือหาเพลงใหม่เฉพาะบางช่อง">📡 จัดการช่อง</button>
         </div>
         <button class="c-key" id="cenForget" onclick="cenLock()" hidden>เอารหัสออกจากเครื่องนี้</button>
@@ -811,6 +811,7 @@ input[type=range].vslider::-webkit-slider-thumb{-webkit-appearance:none;width:12
   <div class="imp-list" id="updList" onchange="updTick(event)" hidden></div>
   <div class="dlg-acts">
     <button type="button" class="btn-sm" id="updSrcBtn" onclick="openSrc()" style="margin-right:auto">📡 จัดการช่อง</button>
+    <button type="button" class="btn-sm" id="updStop" onclick="updHalt()" hidden>หยุดแค่นี้</button>
     <button type="button" class="btn-sm" onclick="document.getElementById('updDlg').close()">ปิด</button>
     <button type="button" class="btn" id="updGo" onclick="updSave()" hidden></button>
   </div>
@@ -824,6 +825,7 @@ input[type=range].vslider::-webkit-slider-thumb{-webkit-appearance:none;width:12
   </div>
   <div class="imp-list" id="srcList" onchange="srcChange(event)" onclick="srcGo(event)"></div>
   <div class="dlg-acts">
+    <button type="button" class="btn-sm" id="updFresh" onclick="updAgain()" title="ลืมว่าตรวจช่องไหนไปแล้ว แล้วเริ่มตรวจใหม่ทุกช่อง" hidden style="margin-right:auto">↺ เริ่มรอบใหม่</button>
     <button type="button" class="btn-sm" onclick="document.getElementById('srcDlg').close()">ปิด</button>
     <button type="button" class="btn" id="srcRun" onclick="openUpd()"></button>
   </div>
@@ -942,7 +944,7 @@ input[type=range].vslider::-webkit-slider-thumb{-webkit-appearance:none;width:12
 <script src="qrcode.js"></script>
 <script src="fx.js?v=5"></script>
 <script src="seg.js?v=2"></script>
-<script src="extras.js?v=55"></script>
+<script src="extras.js?v=56"></script>
 <script src="tip.js?v=1"></script>
 <script>
 // ═══════════════════════════════════════════

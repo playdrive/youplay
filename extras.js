@@ -1577,9 +1577,20 @@ async function updRead(s, have, live) {
   }
   return end(r.items);
 }
+// ── ตรวจต่อจากที่ค้าง ── updDone[รหัสช่อง] = 1 ตรวจแล้วในรอบนี้ · 0 อ่านไม่ได้ (ลองใหม่ทีหลังสุด) · ว่าง = ยังไม่ได้เริ่มรอบ
+// ช่องที่พบเพลงใหม่ถือว่าตรวจแล้วเมื่อกดเพิ่มหรือข้าม ปิดหน้าต่างไปเฉยๆ → ตรวจอีกครั้ง เพลงจะได้ไม่หาย
+var updDone = lsGet('yp5_upd', {}), updOn = false, updHalt = null, UPD_STOP = 6;
+if (!updDone || typeof updDone !== 'object' || Array.isArray(updDone)) updDone = {};
+function updMid() { return Object.keys(updDone).some(function(id){ return updDone[id] === 1; }); }
+function updLeft() { return srcAll().filter(function(s){ return !s.off && updDone[s.id] !== 1; }).sort(function(a, b){ return (updDone[a.id] === 0) - (updDone[b.id] === 0); }); }
+function updMark(ids, v) { ids.forEach(function(id){ updDone[id] = v; }); if (updMid() && !updLeft().length) updDone = {}; lsSet('yp5_upd', updDone); srcCount(); }      // ครบทุกช่อง → จบรอบ
+function updAgain() { updDone = {}; lsSet('yp5_upd', updDone); srcShow(); toast('เริ่มรอบใหม่แล้ว ครั้งหน้าจะตรวจครบทุกช่องที่ติดตาม', 'ok'); }
+function updLabel(n) { return updMid() ? '▶ ตรวจต่อ (เหลือ ' + updLeft().length.toLocaleString() + ' ช่อง)' : '🔄 หาเพลงใหม่' + n; }
 async function openUpd(only) {      // only = รหัสช่องที่จะตรวจ ไม่ใส่ → ทุกช่องที่ติดตาม
-  var seq = ++updSeq, src = srcAll().filter(function(s){ return only ? only.indexOf(s.id) >= 0 : !s.off; }), have = new Set(), done = 0, at = 0, bad = [], live = function(){ return seq === updSeq && el('updDlg').open; };
+  var seq = ++updSeq, src = only ? srcAll().filter(function(s){ return only.indexOf(s.id) >= 0; }) : updLeft(), row = 0, cut = false, have = new Set(), done = 0, at = 0, bad = [], live = function(){ return seq === updSeq && el('updDlg').open; };
   cenAll().forEach(function(l){ l.items.concat(l.add).forEach(function(p){ have.add(p.id); }); });
+  updOn = !only || updMid(); updHalt = function(){ at = src.length; el('updStop').disabled = true; el('updStop').textContent = 'กำลังหยุด...'; };
+  el('updStop').hidden = src.length < 2; el('updStop').disabled = false; el('updStop').textContent = 'หยุดแค่นี้';
   upd = null; el('updList').innerHTML = ''; el('updList').hidden = el('updGo').hidden = el('updTop').hidden = true;
   if (el('srcDlg').open) el('srcDlg').close();
   if (!el('updDlg').open) el('updDlg').showModal();
@@ -1588,23 +1599,34 @@ async function openUpd(only) {      // only = รหัสช่องที่�
   async function work() {
     while (at < src.length && live()) {
       var s = src[at++];
-      try { s.got = await updRead(s, have, live); } catch(_) { bad.push(s.t); }
+      try {
+        s.got = await updRead(s, have, live); if (!live()) return;
+        row = 0; if (updOn && !s.got.length) updMark([s.id], 1);
+      } catch(e) {
+        if (!live()) return;
+        bad.push(s.t); if (updOn) updMark([s.id], e.message === '404' ? 1 : 0);      // ไม่มีช่องนี้แล้ว → ไม่ต้องลองซ้ำ
+        if (e.message !== '404' && ++row >= UPD_STOP) { cut = true; at = src.length; }      // อ่านไม่ได้ติดกันหลายช่อง → หยุด ที่เหลือไว้ตรวจต่อ
+      }
       done++; if (live()) say();
     }
   }
   await Promise.all([work(), work(), work()]);
   if (!live()) return;
+  el('updStop').hidden = true;
   upd = src.filter(function(s){ return s.got && s.got.length; }).map(function(s) {
     return { s:s, a:s.got.filter(function(x){ return !have.has(x.v.id) && have.add(x.v.id); }).map(function(x) {
       return { on:true, to:s[x.k], k:x.k, sec:x.v.sec, p:cleanItems([x.k === 'kar' && !isKar(x.v) ? Object.assign({}, x.v, { title:x.v.title + ' (คาราโอเกะ)' }) : x.v])[0] };
     }) };
   }).filter(function(g){ return g.a.length; });
-  updDraw(src.length, bad);
+  // เจอแต่เพลงที่ซ้ำกับช่องอื่นในรอบเดียวกัน → ไม่มีอะไรให้เลือก ถือว่าตรวจแล้ว
+  if (updOn) updMark(src.filter(function(s){ return s.got && !upd.some(function(g){ return g.s === s; }); }).map(function(s){ return s.id; }), 1);
+  updDraw(done, bad, src.length - done, cut);
 }
-function updDraw(n, bad) {
+function updDraw(n, bad, left, cut) {
   var name = srcNames();
   var all = upd.reduce(function(t, g){ return t + g.a.length; }, 0);
-  el('updSum').textContent = (all ? 'พบเพลงใหม่ ' + all.toLocaleString() + ' เพลง จาก ' + upd.length + ' ช่อง' : 'ยังไม่มีเพลงใหม่') + ' · ตรวจแล้ว ' + (n - bad.length) + ' ช่อง' + (bad.length ? ' · อ่านไม่ได้ ' + bad.length + ' ช่อง: ' + bad.join(', ') + ' ลองใหม่ภายหลัง' : '');
+  el('updSum').textContent = (all ? 'พบเพลงใหม่ ' + all.toLocaleString() + ' เพลง จาก ' + upd.length + ' ช่อง' : 'ยังไม่มีเพลงใหม่') + ' · ตรวจแล้ว ' + (n - bad.length) + ' ช่อง' + (cut ? ' · ตอนนี้ YouTube ให้อ่านต่อไม่ได้ เหลืออีก ' + (left + bad.length).toLocaleString() + ' ช่อง' + (updOn ? ' กด ▶ ตรวจต่อ ภายหลังได้' : ' ลองใหม่ภายหลัง')
+    : (bad.length ? ' · อ่านไม่ได้ ' + bad.length + ' ช่อง: ' + bad.join(', ') + ' ลองใหม่ภายหลัง' : '') + (left ? ' · เหลืออีก ' + left.toLocaleString() + ' ช่อง' + (updOn ? ' กด ▶ ตรวจต่อ ภายหลังได้' : '') : ''));
   el('updList').hidden = el('updGo').hidden = el('updTop').hidden = !all;
   el('updList').innerHTML = upd.map(function(g, i) {
     return '<div class="imp-v" data-g="' + i + '"><label class="imp-h"><input type="checkbox" data-all="1"><span>' + esc(g.s.t) + '</span><small>' + g.a.length.toLocaleString() + ' เพลง</small></label>'
@@ -1619,7 +1641,7 @@ function updCount() {
     g.a.forEach(function(x, j){ c[j+1].checked = x.on; }); c[0].checked = n === g.a.length; c[0].indeterminate = n > 0 && n < g.a.length;
   });
   el('updAll').textContent = on === all ? 'ไม่เลือกทั้งหมด' : 'เลือกทั้งหมด';
-  el('updGo').textContent = on ? 'เพิ่ม ' + on.toLocaleString() + ' เพลง' : 'ยังไม่ได้เลือกเพลง'; el('updGo').disabled = !on;
+  el('updGo').textContent = on ? 'เพิ่ม ' + on.toLocaleString() + ' เพลง' : updOn && all ? 'ข้ามเพลงเหล่านี้' : 'ยังไม่ได้เลือกเพลง'; el('updGo').disabled = !on && !(updOn && all);
 }
 function updTick(e) {
   var b = e.target.closest('[data-g]'), g = b && upd[b.dataset.g]; if (!g) return;
@@ -1633,6 +1655,7 @@ function updSave() {
   upd.forEach(function(g){ g.a.forEach(function(x){
     if (x.on && x.to[0] === '=') { var own = cenAll().find(function(l){ return !l.drop && l.name.trim() === x.to.slice(1); }) || cenMake(x.to.slice(1)); x.to = own.id; ok.add(own.id); }
     if (x.on && ok.has(x.to)) (to[x.to] = to[x.to] || []).push(x.p); }); });
+  if (updOn) updMark(upd.map(function(g){ return g.s.id; }), 1);
   var ids = Object.keys(to); el('updDlg').close(); if (!ids.length) return;
   ids.forEach(function(id){ var d = cenEd(id), l = cenAll().find(function(c){ return c.id === id; }), a = to[id].filter(function(p){ return !cenHas(d.add, p.id) && !cenHas(l.items, p.id); }); n += a.length; d.add = d.add.concat(a); });
   if (ids.indexOf(cenSel) < 0) cenOpen(ids[0]);
@@ -1641,7 +1664,7 @@ function updSave() {
 
 // ── จัดการช่องที่ติดตาม ── ติ๊ก = ติดตาม (จำไว้ในเครื่องนี้) · ตรวจเฉพาะช่องหรือกลุ่มเดียวได้ โดยไม่ต้องเปลี่ยนที่ติ๊กไว้
 var srcA = [];      // ช่องที่แสดงในหน้าต่าง เรียงตามกลุ่ม
-function srcCount() { var n = srcAll().filter(function(s){ return !s.off; }).length; el('cenUpd').textContent = '🔄 หาเพลงใหม่ (' + n.toLocaleString() + ' ช่อง)'; }
+function srcCount() { var n = srcAll().filter(function(s){ return !s.off; }).length; el('cenUpd').textContent = updLabel(' (' + n.toLocaleString() + ' ช่อง)'); el('updFresh').hidden = !updMid(); }
 function openSrc() {
   var name = srcNames(), order = cenAll().map(function(l){ return l.id; }).concat(Object.keys(name)), g = '', at = -1, html = '';
   srcA = srcAll().map(function(s){ s.g = s[s.k[0]]; return s; }).sort(function(a, b){ return order.indexOf(a.g) - order.indexOf(b.g); });      // ในกลุ่มเดิมเรียงตามชื่ออยู่แล้ว
@@ -1668,7 +1691,7 @@ function srcShow() {
   el('srcSum').textContent = 'ติดตาม ' + on + ' จาก ' + srcA.length + ' ช่อง ติ๊กเฉพาะช่องที่อยากให้ตรวจ หรือกดตรวจทีละช่องหรือทีละกลุ่ม';
   el('srcNone').hidden = !!all.length; el('srcNone').textContent = srcA.length ? 'ไม่พบช่องที่ค้นหา' : 'ยังไม่มีช่อง วางลิงก์ช่องแล้วเพิ่มเข้าเพลงทั้งหมดก่อน';
   el('srcAllBtn').textContent = all.length && all.every(function(s){ return !s.off; }) ? 'ไม่ติดตามทั้งหมด' : 'ติดตามทั้งหมด'; el('srcAllBtn').disabled = !all.length;
-  el('srcRun').textContent = on ? '🔄 หาเพลงใหม่จาก ' + on + ' ช่อง' : 'ยังไม่ได้เลือกช่อง'; el('srcRun').disabled = !on; srcCount();
+  el('srcRun').textContent = on ? updLabel('จาก ' + on + ' ช่อง') : 'ยังไม่ได้เลือกช่อง'; el('srcRun').disabled = !on; srcCount();
 }
 // ครบทุกช่องแล้ว → เลิกทั้งหมด ไม่งั้น → ติดตามทั้งหมด
 function srcTick(a) {
