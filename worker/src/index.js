@@ -14,7 +14,7 @@ import '../../artist.js';      // ตั้ง globalThis.YPA — แยกช�
 // keep=1 (เล่นเพลงต่อเนื่อง) → จำผล 7 วัน เพราะใช้คำค้นชุดเดิมวนซ้ำ · ค้นหาปกติ 1 วัน
 const CACHE_MS = 10 * 60 * 1000, KEY_CACHE_MS = 24 * 3600 * 1000, KEEP_MS = 7 * KEY_CACHE_MS, RATE_MAX = 60;   // ใช้ API key → จำผลนานขึ้นเพื่อประหยัดโควตา
 const ROOM_IDLE = 150 * 1000, ROOM_TTL = 6 * 3600 * 1000;
-const WAIT_MAX = 50, MINE_MAX = 3, KEEP_MAX = 300, BODY_MAX = 200000;
+const WAIT_MAX = 50, MINE_MAX = 3, KEEP_MAX = 300, BODY_MAX = 500000;
 const RE_ROOM = /^[a-z0-9]{10}$/, RE_HEX = /^[a-f0-9]{32}$/;
 const RE_VID = /^[A-Za-z0-9_-]{11}(~\d{1,5}-\d{1,5})?$/;      // ~เริ่ม-จบ = เพลงที่เป็นช่วงหนึ่งของคลิป (ดู seg.js)
 const text = (v, n) => (typeof v === 'string' ? v : '').replace(/[\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069]/g, ' ').trim().slice(0, n);
@@ -196,7 +196,7 @@ export class Search extends DurableObject {
 }
 
 // เพลงแนะนำ + รีโมต (ใช้ร่วมกันทุกเส้นทางของห้อง)
-const CMDS = new Set(['toggle', 'next', 'vol', 'mute']), CMD_TTL = 15000, SONGS_MAX = 200, ARTS_MAX = 800;
+const CMDS = new Set(['toggle', 'next', 'vol', 'mute']), CMD_TTL = 15000, SONGS_MAX = 200, ARTS_MAX = 3000;
 function hostExtras(m, d, now) {
   if (typeof d.songsV === 'string') {
     if (!d.songsV) { m.songsV = ''; m.songs = []; }

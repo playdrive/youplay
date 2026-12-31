@@ -2985,8 +2985,8 @@ function rndGo() {
     var b = d.querySelector('button'); b.setAttribute('aria-label', 'เข้าคิวร้อง: ' + p.title); b.onclick = function(){ el('rndDlg').close(); askSinger({ item:p }); }; box.appendChild(d);
   });
 }
-// รายชื่อศิลปินให้มือถือแขกเลือก (เฉพาะคนที่เพลงเยอะ จะได้ไม่หนัก)
-var ART_SHARE = 800, artOut = null, artOutOf = null;
+// รายชื่อศิลปินให้มือถือแขกเลือก (ราว 150 KB ส่งครั้งเดียวต่อห้อง)
+var ART_SHARE = 3000, artOut = null, artOutOf = null;
 function shareArts() {
   if (!canSync() || !cenReady) return null;
   var l = artList(); if (artOutOf === l) return artOut;
