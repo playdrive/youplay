@@ -74,7 +74,16 @@ body{font-family:'Sarabun',sans-serif;background:var(--bg);color:var(--txt);heig
 .pl-item{content-visibility:auto;contain-intrinsic-size:auto 64px;display:flex;align-items:center;gap:7px;padding:6px 8px;border-radius:8px;cursor:pointer;transition:background .15s;border:1.5px solid transparent;user-select:none;}
 .pl-item:hover{background:var(--s2);}
 .pl-item.active{background:rgba(255,77,109,.09);border-color:rgba(255,77,109,.28);}
-.pl-item.drag-ov{border-top:2px solid var(--r);}
+/* ลากเลื่อนตำแหน่ง: เส้นสีบอกจุดที่จะวาง · จุดใต้เลขคือที่จับสำหรับนิ้ว */
+.can-drag.drag-src{opacity:.35;}
+.can-drag.drop-a{box-shadow:inset 0 3px 0 var(--r);}
+.can-drag.drop-b{box-shadow:inset 0 -3px 0 var(--r);}
+.can-drag .pl-num{align-self:stretch;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;cursor:grab;touch-action:none;}
+.can-drag .pl-num::after{content:'';width:10px;height:14px;opacity:.55;background:radial-gradient(circle,var(--txt2) 1.3px,transparent 1.6px) 0 0/5px 5px;}
+.can-drag:hover .pl-num::after{opacity:1;}
+.row-drag,.row-drag *{cursor:grabbing !important;}
+.row-drag iframe{pointer-events:none;}
+.drag-tip{position:fixed;z-index:9999;left:0;top:0;max-width:280px;padding:6px 12px;border-radius:8px;background:var(--s3);border:1px solid var(--r);color:var(--txt);font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;pointer-events:none;box-shadow:0 6px 18px rgba(0,0,0,.45);}
 .pl-num{font-family:'Sarabun',sans-serif;font-size:10px;color:var(--txt3);width:16px;text-align:center;flex-shrink:0;}
 .pl-thumb{width:54px;height:34px;border-radius:4px;overflow:hidden;flex-shrink:0;background:var(--s3);}
 .pl-thumb img{width:100%;height:100%;object-fit:cover;}
@@ -1522,10 +1531,9 @@ function renderPl() {
   list.innerHTML = '';
   playlist.forEach(function(item, i) {
     var div = document.createElement('div');
-    div.className = 'pl-item' + (i===curIdx?' active':'');
-    div.draggable = true;
+    div.className = 'pl-item can-drag' + (i===curIdx?' active':'');
     div.innerHTML =
-      '<span class="pl-num">' + (i+1) + '</span>' +
+      '<span class="pl-num" title="ลากเพื่อเลื่อนตำแหน่ง">' + (i+1) + '</span>' +
       '<div class="pl-thumb"><img src="' + item.thumb + '" alt="" loading="lazy" onerror="this.onerror=null;this.src=\'https://i.ytimg.com/vi/'+vidOf(item.id)+'/hqdefault.jpg\'"></div>' +
       '<div class="pl-info"><div class="pl-title">' + esc(item.title) + '</div><div class="pl-ch">' + esc(item.ch) + '</div></div>' +
       '<button class="micbtn" title="เพิ่มเข้าคิวร้อง" aria-label="เพิ่มเข้าคิวร้อง" onclick="event.stopPropagation();askSinger({item:playlist['+i+']})">🎤</button>' +
@@ -1538,27 +1546,87 @@ function renderPl() {
     div.insertBefore(two, mic); two.appendChild(mic);
     if (canSync()) two.appendChild(cenBtn(item));
     div.addEventListener('click', function(){ playIdx(i); });
-    div.addEventListener('dragstart', function(){ dragSrc=i; div.style.opacity='.4'; });
-    div.addEventListener('dragend',   function(){ div.style.opacity='1'; clearDragOv(); });
-    div.addEventListener('dragover',  function(e){ e.preventDefault(); clearDragOv(); div.classList.add('drag-ov'); });
-    div.addEventListener('drop',      function(e){ e.preventDefault(); dropItem(i); });
     list.appendChild(div);
   });
 }
-function clearDragOv(){ document.querySelectorAll('.pl-item').forEach(function(el){ el.classList.remove('drag-ov'); }); }
+// ── ลากแถวเพื่อเลื่อนตำแหน่ง ── เมาส์จับตรงไหนของแถวก็ได้ · นิ้วจับที่เลข (ที่อื่นยังปัดเลื่อนดูได้)
+// get() = อาร์เรย์ตามลำดับแถว · put(from,to) to = ช่องที่จะแทรก 0..n · จำตัวเพลงไว้ ไม่ใช่เลขแถว เผื่อรายการวาดใหม่ระหว่างลาก
+function dragRows(box, get, put, name) {
+  var d = null, ate = false;
+  function rows(){ return box.querySelectorAll('.can-drag'); }
+  function clear(){ box.querySelectorAll('.drag-src,.drop-a,.drop-b').forEach(function(e){ e.classList.remove('drag-src','drop-a','drop-b'); }); }
+  function mark() {
+    clear(); d.to = -1;
+    var r = rows(), i = get().indexOf(d.it), b = box.getBoundingClientRect(), n = r.length;
+    if (i < 0 || !r[i]) { end(false); return; }
+    r[i].classList.add('drag-src');
+    d.tip.style.transform = 'translate(' + Math.max(4, Math.min(d.x + 14, innerWidth - d.tip.offsetWidth - 4)) + 'px,' + Math.min(d.y + 12, innerHeight - 44) + 'px)';
+    if (d.x < b.left - 60 || d.x > b.right + 60) return;          // ลากออกไปไกล = ไม่ย้าย
+    var y = Math.max(b.top + 2, Math.min(d.y, b.bottom - 2)), hit = document.elementFromPoint(b.left + b.width/2, y);
+    hit = hit && hit.closest('.can-drag');
+    var k = hit && box.contains(hit) ? Array.prototype.indexOf.call(r, hit) : -1, q;
+    if (k >= 0) { q = hit.getBoundingClientRect(); d.to = k + (y > q.top + q.height/2 ? 1 : 0); }
+    else d.to = y > r[n-1].getBoundingClientRect().top ? n : 0;
+    if (d.to === i || d.to === i+1) return;                         // ที่เดิม
+    if (d.to < n) r[d.to].classList.add('drop-a'); else r[n-1].classList.add('drop-b');
+  }
+  function tick() {                                                 // ลากไปชิดขอบ → เลื่อนรายการให้เอง
+    if (!d || !d.on) return;
+    var b = box.getBoundingClientRect(), v = d.y < b.top + 44 ? d.y - b.top - 44 : d.y > b.bottom - 44 ? d.y - b.bottom + 44 : 0;
+    if (v) { var was = box.scrollTop; box.scrollTop += Math.max(-22, Math.min(22, v/2)); if (box.scrollTop !== was) mark(); }
+    if (d) d.raf = requestAnimationFrame(tick);
+  }
+  function end(ok) {
+    var o = d; if (!o) return; d = null;
+    document.removeEventListener('keydown', esc, true);
+    if (!o.on) return;
+    cancelAnimationFrame(o.raf); clear(); o.tip.remove(); dragSrc = -1; document.body.classList.remove('row-drag');
+    try { box.releasePointerCapture(o.id); } catch(_) {}
+    ate = true; setTimeout(function(){ ate = false; }, 0);          // ปล่อยเมาส์แล้วไม่นับเป็นคลิกเล่นเพลง
+    var i = get().indexOf(o.it);
+    if (ok && i >= 0 && o.to >= 0 && o.to !== i && o.to !== i+1) { var top = box.scrollTop; put(i, o.to); box.scrollTop = top; }
+  }
+  function esc(e){ if (e.key === 'Escape' && d && d.on) { e.preventDefault(); e.stopPropagation(); end(false); } }
+  box.addEventListener('dragstart', function(e){ e.preventDefault(); });      // ไม่ให้เบราว์เซอร์ลากรูปปกแทน
+  box.addEventListener('click', function(e){ if (ate) { e.stopPropagation(); e.preventDefault(); } }, true);
+  box.addEventListener('pointerdown', function(e) {
+    var r = e.target.closest('.can-drag');
+    if (d || !r || e.button || !e.isPrimary || e.target.closest('button') || e.pointerType !== 'mouse' && !e.target.closest('.pl-num')) return;
+    var it = get()[Array.prototype.indexOf.call(rows(), r)]; if (!it) return;
+    d = { id:e.pointerId, it:it, x0:e.clientX, y0:e.clientY, x:e.clientX, y:e.clientY, to:-1 };
+    document.addEventListener('keydown', esc, true);
+  });
+  // ฟังที่หน้าต่าง: ก่อนถึงระยะลาก เมาส์อาจหลุดออกนอกรายการแล้ว
+  window.addEventListener('pointermove', function(e) {
+    if (!d || e.pointerId !== d.id) return;
+    if (e.pointerType === 'mouse' && !(e.buttons & 1)) { end(false); return; }
+    d.x = e.clientX; d.y = e.clientY;
+    if (!d.on) {
+      if (Math.abs(d.x - d.x0) + Math.abs(d.y - d.y0) < 6) return;
+      d.on = true; dragSrc = get().indexOf(d.it);
+      try { box.setPointerCapture(d.id); } catch(_) {}
+      d.tip = document.createElement('div'); d.tip.className = 'drag-tip'; d.tip.textContent = name(d.it); document.body.appendChild(d.tip);
+      document.body.classList.add('row-drag'); d.raf = requestAnimationFrame(tick);
+    }
+    mark();
+  });
+  window.addEventListener('pointerup', function(e){ if (d && e.pointerId === d.id) end(true); });
+  window.addEventListener('pointercancel', function(e){ if (d && e.pointerId === d.id) end(false); });
+}
+dragRows(document.getElementById('plList'), function(){ return playlist; }, dropItem, function(p){ return p.title; });
+dragRows(document.getElementById('qList'), function(){ return queue; }, function(i, t) {
+  var e = queue.splice(i,1)[0]; queue.splice(t > i ? t-1 : t, 0, e);
+  if (fairOn) e.pin = true; renderQueue();
+}, function(e){ return e.singer + ' · ' + e.item.title; });
 // ── track the currently-playing item by id so reorders never mislabel it ──
 function curId(){ return (curIdx>=0 && curIdx<playlist.length) ? playlist[curIdx].id : null; }
 function reindexCur(id){ curIdx = id ? playlist.findIndex(function(p){ return p.id===id; }) : -1; }
-function dropItem(t) {
-  if (dragSrc<0||dragSrc===t) { dragSrc=-1; return; }
+function dropItem(from, to) {      // to = ช่องที่จะแทรก นับก่อนหยิบเพลงออก
   handSort();
-  var id = curId();
-  var item = playlist.splice(dragSrc,1)[0];
-  // array shrank by 1 when source was before target → adjust insert position
-  var dest = (t > dragSrc) ? t-1 : t;
-  playlist.splice(dest,0,item);
+  var id = curId(), item = playlist.splice(from,1)[0];
+  playlist.splice(to > from ? to-1 : to, 0, item);
   reindexCur(id);
-  dragSrc=-1; saveState(); renderPl(); syncPopOut();
+  saveState(); renderPl(); syncPopOut();
 }
 function moveItem(i,d){
   var j=i+d; if(j<0||j>=playlist.length) return;
@@ -1816,8 +1884,8 @@ function renderQueue(){
     '<div class="pl-empty"><span style="font-size:36px">🎤</span><span>ไปที่แท็บรายการเพลงแล้วกด 🎤 ที่เพลง<br>เพื่อใส่ชื่อคนร้องเข้าคิว</span>'+(songLog.length?'<button class="btn-sm" onclick="openLog(\'fav\')">👤 เลือกจากเพลงประจำ</button>':'')+'</div>';
   queue.forEach(function(e,i){
     var div=document.createElement('div');
-    div.className='pl-item q-item';
-    div.innerHTML='<span class="pl-num">'+(i+1)+'</span>'
+    div.className='pl-item q-item can-drag';
+    div.innerHTML='<span class="pl-num" title="ลากเพื่อเลื่อนคิว">'+(i+1)+'</span>'
       +'<div class="pl-info"><div class="q-singer">'+(fairOn&&e.pin?'<span title="เลื่อนเองไว้ — โหมดสลับคิวจะไม่ย้าย">📌 </span>':'')+esc(e.singer)+'</div><div class="q-song">'+esc(e.item.title)+'</div></div>'
       +'<div class="q-ctrls"></div>';
     var box=div.querySelector('.q-ctrls');
