@@ -60,6 +60,7 @@ body{font-family:'Sarabun',sans-serif;background:var(--bg);color:var(--txt);heig
 .pl-name-txt:hover{color:var(--r);}
 .pl-cnt{font-size:10px;color:var(--txt3);margin-top:1px;}
 .pl-acts{display:flex;gap:4px;}
+#playAllBtn{margin-left:auto;padding:6px 14px;font-size:16px;} #playAllBtn:disabled{opacity:.45;cursor:default;box-shadow:none;} #playAllBtn:focus-visible{outline:2px solid var(--g);outline-offset:1px;}
 .pl-list{flex:1;overflow-y:auto;padding:5px;}
 .pl-list::-webkit-scrollbar{width:3px;}
 .pl-list::-webkit-scrollbar-thumb{background:var(--bdr);border-radius:2px;}
@@ -83,7 +84,7 @@ body{font-family:'Sarabun',sans-serif;background:var(--bg);color:var(--txt);heig
 
 /* เลือก / จัดการ playlist หลายชุด */
 .pl-head{flex-direction:column;align-items:stretch;gap:8px;}
-.pl-top{display:flex;align-items:baseline;justify-content:space-between;}
+.pl-top{display:flex;align-items:baseline;justify-content:space-between;gap:10px;}
 .pl-select{width:100%;background:var(--s2);border:1px solid var(--bdr);border-radius:var(--rad2);color:var(--txt);font-family:'Sarabun',sans-serif;font-size:18px;font-weight:700;padding:8px 10px;cursor:pointer;text-overflow:ellipsis;}
 .pl-select:hover{border-color:var(--bdr2);}
 .pl-select:focus-visible,.pl-acts .btn-sm:focus-visible{outline:2px solid var(--g);outline-offset:1px;}
@@ -594,6 +595,7 @@ input[type=range].vslider::-webkit-slider-thumb{-webkit-appearance:none;width:12
       <div class="pl-top">
         <label class="pl-lbl" for="plSelect">รายการเพลง</label>
         <div class="pl-cnt" id="plCnt">0 วิดีโอ</div>
+        <button class="btn" id="playAllBtn" onclick="this.blur();playAll()" title="เล่นรายการเพลงนี้ตั้งแต่เพลงแรกจนจบ">▶ เล่นทั้งหมด</button>
       </div>
       <div id="plNameBox">
         <select class="pl-select" id="plSelect" onchange="this.blur();openList(this.value)" title="เลือกรายการเพลง"></select>
@@ -919,7 +921,7 @@ input[type=range].vslider::-webkit-slider-thumb{-webkit-appearance:none;width:12
 <script src="qrcode.js"></script>
 <script src="fx.js?v=5"></script>
 <script src="seg.js?v=2"></script>
-<script src="extras.js?v=45"></script>
+<script src="extras.js?v=46"></script>
 <script>
 // ═══════════════════════════════════════════
 // STATE
@@ -1423,6 +1425,7 @@ function addToPl(item, notify) {
 function renderPl() {
   var list = document.getElementById('plList');
   document.getElementById('plCnt').textContent = playlist.length.toLocaleString() + ' วิดีโอ';
+  document.getElementById('playAllBtn').disabled = !playlist.length;
   document.getElementById('plSort').value = activeList().s || 'name';
   renderListPicker();
   renderQueue();
@@ -2062,6 +2065,15 @@ function playIdx(i, startAt) {
   nowEntry = null; filling = false;
   nowItem = playlist[i];
   playNow(startAt);
+}
+
+// เล่นทั้งรายการเพลงที่เลือก ตั้งแต่เพลงแรก
+function playAll() {
+  if (!playlist.length) return;
+  if (nowEntry && !finished && !confirm('กำลังร้องเพลงจากคิวอยู่ หยุดแล้วเล่น "' + plName + '" เลยไหม?')) return;
+  while (repeatMode === 2) cycleRepeat();      // เล่นซ้ำเพลงเดียวอยู่ → จะไม่ไปเพลงถัดไป
+  errCount = 0; playIdx(0);
+  toast('เล่น "' + plName + '" ' + playlist.length.toLocaleString() + ' เพลง' + (queue.length ? ' (คิวร้องที่รออยู่จะได้เล่นก่อนเพลงที่สอง)' : ''), 'ok');
 }
 
 // เล่น nowItem — แยกจาก playIdx เพราะเพลงอาจไม่ได้อยู่ใน playlist ที่เปิดอยู่
