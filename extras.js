@@ -177,24 +177,36 @@ function setFill(id) {
 // คำที่ขึ้นต้นด้วย new: = เอาเฉพาะคลิปที่ลงไม่เกิน 3 ปี (เซิร์ฟเวอร์กรองวันที่ให้)
 // เริ่มด้วย 5 คำต่อแนว (ทุกเครื่องได้คำเดียวกัน เซิร์ฟเวอร์จำผลไว้ใช้ร่วมกัน) · เพลงใกล้หมดค่อยค้นคำถัดไป จึงเล่นต่อได้เรื่อยๆ โดยไม่เปลืองโควตา
 var AUTO_DAY = 5, AUTO_MAX = 12*3600, AUTO_MIN = 75;      // วินาที: ยาวกว่านี้ = ถ่ายทอดสด สั้นกว่านี้ = คลิปสั้น · คลิปรวมเพลงยาวเล่นได้
+// at = หัวข้อที่เริ่มกลุ่มใหม่ในหน้าต่าง · sub = แนวย่อย ไม่นับใน "ทุกแนว" จะได้ไม่ค้นเพิ่ม · from+pick = หยิบเพลงที่ตรงจากชุดชื่อนั้นก่อนค้น YouTube
 var AUTO = [
   { id:'mix',  name:'🎲 ทุกแนว' },
-  { id:'new',  name:'🆕 ไทยใหม่', q:['new:เพลงไทยใหม่ล่าสุด official mv','new:t-pop official mv','new:เพลงรักใหม่ official mv','new:เพลงอินดี้ไทยใหม่ official mv','new:เพลงอกหักใหม่ official mv','new:เพลงร็อคไทยใหม่ official mv','new:เพลงแร็พไทยใหม่ official mv','new:เพลงป๊อปไทยใหม่ official mv','new:เพลงประกอบละครใหม่ official mv'],
+  { id:'new',  at:'เพลงไทย', name:'🆕 ไทยใหม่', q:['new:เพลงไทยใหม่ล่าสุด official mv','new:t-pop official mv','new:เพลงรักใหม่ official mv','new:เพลงอินดี้ไทยใหม่ official mv','new:เพลงอกหักใหม่ official mv','new:เพลงร็อคไทยใหม่ official mv','new:เพลงแร็พไทยใหม่ official mv','new:เพลงป๊อปไทยใหม่ official mv','new:เพลงประกอบละครใหม่ official mv'],
     a:[] },
   { id:'thai', name:'🎵 ไทยฮิต', q:['เพลงไทยใหม่ล่าสุด official mv','เพลงรักไทย official mv','เพลงอกหัก official mv','เพลงอินดี้ไทย official mv','เพลงร็อคไทย official mv','เพลงไทยสากล official mv','เพลงป๊อปไทย official mv','เพลงประกอบละคร official mv'],
     a:['bodyslam official mv','potato official mv','cocktail วง official mv','ปาล์มมี่ official mv','three man down เพลง','ดา เอ็นโดรฟิน official mv'] },
   { id:'90',   name:'📼 ไทยยุค 90', q:['เพลงไทยยุค 90 official mv','เพลงร็อคไทยยุค 90 official mv','เพลงสตริงยุค 90 official mv','เพลง rs ยุค 90 official mv','เพลงรักยุค 90 official mv','เพลงแกรมมี่ยุค 90 official mv'],
     a:['เบิร์ด ธงไชย official mv','คริสติน่า อากีล่าร์ official mv','ใหม่ เจริญปุระ official mv','loso official mv','อัสนี วสันต์ official mv','ทาทา ยัง official mv','โมเดิร์นด็อก official mv','มอส ปฏิภาณ official mv','นูโว official mv'] },
-  { id:'tung', name:'🌾 ลูกทุ่ง', q:['เพลงลูกทุ่ง official mv','เพลงลูกทุ่งใหม่ official mv','ลูกทุ่งอีสาน official mv','ลูกทุ่งอินดี้ official mv','ลูกทุ่งรักหวาน official mv','เพลงหมอลำ official mv','เพลงลูกทุ่งเก่า ต้นฉบับ'],
+  { id:"rock", name:"🤘 ไทยร็อก", sub:1, from:/ไทย/, pick:/ร็อ[กค]|\brock\b|genie|bodyslam|potato|big ?ass|loso|โลโซ|silly fools|paradox|labanoon|ลาบานูน|\bclash\b|แคลช|retrospect|ebola|\bzeal\b|slot machine|cocktail|klear|lomosonic|sweet mullet|instinct|อัสนี|ไมโคร|moderndog|musicbugs/i, q:["เพลงร็อคไทย official mv","เพลงร็อคไทยใหม่ official mv","เพลงร็อคอกหัก official mv","วงร็อคไทย official mv","เพลงร็อคช้า ไทย official mv","เพลงร็อคไทยยุค 2000 official mv"], a:["bodyslam official mv","big ass official mv","potato official mv","labanoon official mv","clash official mv","retrospect official mv"] },
+  { id:"indie", name:"☁️ ไทยอินดี้", sub:1, from:/ไทย/, pick:/อินดี้|\bindie\b|smallroom|what ?the ?duck|spicydisc|genelab|newechoes|newlights|parttimeanalog|fungjai|believe records|scrubb|polycat|safeplanet|whal ?& ?dolph|landokmai|tilly birds|mirrr|yented|three ?man ?down/i, q:["เพลงอินดี้ไทย official mv","เพลงอินดี้ไทยใหม่ official mv","เพลงอินดี้ฟังสบาย official mv","วงอินดี้ไทย official mv","เพลงอินดี้รัก official mv","เพลงอินดี้เศร้า official mv"], a:["scrubb official mv","polycat official mv","safeplanet official mv","tilly birds official mv","whal & dolph official mv","landokmai official mv"] },
+  { id:"rap", name:"🎤 แร็พ ฮิปฮอป", sub:1, from:/ไทย/, pick:/แร[็๊][พป]|แร[พป](?![ก-๙])|\brap\b|hip-?\s?hop|ฮิปฮอป|yupp|hype train|youngohm|\bmilli\b|f\.? ?hero|def jam|high cloud|urboy ?tj|illslick|twopee|joey boy|โจอี้ บอย|ก้านคอคลับ|thaitanium|bigbear/i, q:["เพลงแร็พไทย official mv","เพลงฮิปฮอปไทย official mv","แร็พไทยใหม่ official mv","เพลงแร็พรัก official mv","trap thai official mv","r&b ไทย official mv"], a:["youngohm official mv","illslick official mv","f.hero official mv","urboy tj official mv","milli official mv","joey boy official mv"] },
+  { id:"ost", name:"📺 เพลงละคร", sub:1, from:/ไทย/, pick:/\bost\b|ละคร|ซีรี่?ส์|ซีรี่ย์|ประกอบภาพยนตร์/i, q:["เพลงประกอบละคร official mv","เพลงประกอบซีรีส์ไทย official mv","ost ละครไทย official mv","เพลงละครช่อง 3 official mv","เพลงละคร one31 official mv","เพลงประกอบภาพยนตร์ไทย official mv"], a:[] },
+  { id:'tung', at:'ลูกทุ่ง พื้นบ้าน และเพลงเก่า', name:'🌾 ลูกทุ่ง', q:['เพลงลูกทุ่ง official mv','เพลงลูกทุ่งใหม่ official mv','ลูกทุ่งอีสาน official mv','ลูกทุ่งอินดี้ official mv','ลูกทุ่งรักหวาน official mv','เพลงหมอลำ official mv','เพลงลูกทุ่งเก่า ต้นฉบับ'],
     a:['พุ่มพวง ดวงจันทร์ official audio','ต่าย อรทัย official mv','ไมค์ ภิรมย์พร official mv','ยอดรัก สลักใจ official audio','ตั๊กแตน ชลดา official mv','สายัณห์ สัญญา official audio','ก๊อท จักรพันธ์ official mv','ศิริพร อำไพพงษ์ official mv'] },
+  { id:"isan", name:"🌶 หมอลำ อีสาน", sub:1, from:/ลูกทุ่ง|หมอลำ/, pick:/หมอลำ|อีสาน|อิสาน|ลำเพลิน|ลำซิ่ง|ลำล่อง|เต้ย|ไทบ้าน|ฮัก|ผู้สาว|ผู้บ่าว|อ้าย/, q:["หมอลำ official mv","ลูกทุ่งอีสาน official mv","หมอลำซิ่ง official mv","ลำเพลิน official mv","เพลงอีสานอินดี้ official mv","ลำล่อง official mv"], a:["ศิริพร อำไพพงษ์ official mv","จินตหรา พูนลาภ official mv","มนต์แคน แก่นคูน official mv","ก้อง ห้วยไร่ official mv","พี สะเดิด official mv"] },
+  { id:"south", name:"🌴 เพลงใต้", sub:1, from:/ลูกทุ่ง|เพื่อชีวิต/, pick:/ปักษ์ใต้|เพลงใต้|บ่าววี|หลวงไก่|หนังตะลุง|พัทลุง|สงขลา|เอกชัย ศรีวิชัย|ออนเดอะร็อ[กค]|มาลีฮวนน่า|พาราฮัท|หรอยหลาย|เสือสองเล|ขวางหวัน|แทมมะริน/, q:["เพลงใต้ official mv","เพลงปักษ์ใต้ official mv","ลูกทุ่งใต้ official mv","เพลงใต้ใหม่ official mv","เพลงใต้อินดี้ official mv","เพื่อชีวิตใต้ official mv"], a:["บ่าววี official mv","หลวงไก่ official mv","วงพัทลุง official mv","เอกชัย ศรีวิชัย official mv","มาลีฮวนน่า official mv"] },
+  { id:"phin", name:"🪕 เพลงพิณ", sub:1, q:["เดี่ยวพิณอีสาน","บรรเลงพิณ ลายพิณ","พิณแคน บรรเลง","ลายพิณ ลำเพลิน","พิณอีสาน official mv","พิณซิ่ง"], a:["ทองใส ทับถนน พิณ","บุญมา เขาวง พิณ","คำเม้า เปิดถนน พิณ"] },
   { id:'krung',name:'🌙 ลูกกรุง', q:['เพลงลูกกรุง ต้นฉบับ','เพลงลูกกรุง mv','เพลงลูกกรุงหญิง ต้นฉบับ','เพลงลูกกรุงชาย ต้นฉบับ','เพลงสุนทราภรณ์ ต้นฉบับ','ลูกกรุงอมตะ ต้นฉบับ','เพลงลูกกรุง official audio'],
     a:['สุเทพ วงศ์กำแหง official audio','สวลี ผกาพันธุ์ official audio','ชรินทร์ นันทนาคร official audio','ธานินทร์ อินทรเทพ official audio','สุนทราภรณ์ official audio','จินตนา สุขสถิตย์ official audio','ทนงศักดิ์ ภักดีเทวา official audio','ดาวใจ ไพจิตร official audio','ลินจง บุนนากรินทร์ official audio'] },
   { id:'life', name:'🎸 เพื่อชีวิต', q:['เพลงเพื่อชีวิต official mv','เพื่อชีวิตใหม่ official mv','เพื่อชีวิตรุ่นใหม่ official mv','เพื่อชีวิต อินดี้ official mv','เพลงเพื่อชีวิต official audio','เพลงเพื่อชีวิตเก่า ต้นฉบับ'],
     a:['คาราบาว official mv','พงษ์สิทธิ์ คำภีร์ official mv','พงษ์เทพ กระโดนชำนาญ official audio','มาลีฮวนน่า official audio','คาราวาน เพลงเพื่อชีวิต','ปู พงษ์สิทธิ์ official'] },
-  { id:'inter',name:'🌍 สากล', q:['pop songs official music video','r&b official music video','classic rock official music video','soul official music video','2000s hits official music video','disco official music video','soft rock official music video','country songs official music video','love songs official music video'],
+  { id:'inter',at:'สากล', name:'🌍 สากล', q:['pop songs official music video','r&b official music video','classic rock official music video','soul official music video','2000s hits official music video','disco official music video','soft rock official music video','country songs official music video','love songs official music video'],
     a:['michael jackson official video','backstreet boys official video','ed sheeran official music video','abba official music video','bruno mars official music video','westlife official video','taylor swift official music video'] },
-  { id:'asia', name:'🌸 เกาหลี จีน ญี่ปุ่น', q:['kpop official mv','เพลงจีน official mv','jpop official music video','korean ballad official mv','korean drama ost mv','c-pop official mv','mandopop official mv','anime song official music video'],
-    a:['teresa teng official video','jay chou official mv','bts official mv','blackpink official mv'] }
+  { id:"old", name:"📻 สากลเก่า", sub:1, from:/สากล/, pick:/abba|bee gees|queen|michael jackson|madonna|a-ha|roxette|michael learns|bryan adams|scorpions|eagles|air supply|carpenters|whitney|c[eé]line|phil collins|eric clapton|\bcher\b|boyzone|westlife|backstreet|take that|bon jovi|guns n|aerosmith|elton john|lionel richie|george michael|wham|elvis|beatles|spice girls|mariah carey|\b(19)?[789]0s\b/i, q:["70s hits official video","80s hits official video","90s hits official music video","disco official video","classic rock official music video","80s love songs official video"], a:["abba official music video","bee gees official video","air supply official video","scorpions official video","madonna official video"] },
+  { id:"jazz", name:"🎷 แจ๊ส บอสซ่า", sub:1, q:["jazz songs official audio","bossa nova songs official audio","smooth jazz vocal","jazz vocal classics official audio","jazz ballad official video","แนวเพลงแจ๊ส เพลงไทย"], a:["frank sinatra official audio","norah jones official video","nat king cole official audio","diana krall official video"] },
+  { id:"korea", name:"💜 เกาหลี", at:"ต่างประเทศ", q:["kpop official mv","korean ballad official mv","korean drama ost mv","k-pop girl group official mv","k-pop boy group official mv","korean r&b official mv"], a:["bts official mv","blackpink official mv","iu official mv","bigbang official mv"] },
+  { id:"china", name:"🏮 จีน", q:["เพลงจีน official mv","mandopop official mv","c-pop official mv","華語 經典老歌 官方MV","粵語 官方MV","華語 情歌 官方MV"], a:["teresa teng official video","jay chou official mv","張學友 官方MV","周深 官方MV"] },
+  { id:"japan", name:"🌸 ญี่ปุ่น", sub:1, from:/อื่น|ญี่ปุ่น/, pick:/[ぁ-ヿ]|yoasobi|avex|j-?pop|official髭|dandism|jpop/i, q:["jpop official music video","anime song official music video","j-pop ballad official music video","昭和歌謡 公式","j-rock official music video","演歌 公式"], a:["yoasobi official music video","米津玄師 mv","back number official","utada hikaru official video"] },
+  { id:"lao", name:"🌼 ลาว", sub:1, from:/อื่น|ลาว/, pick:/[ກ-ໝ]|ลาว|\blaos?\b/i, q:["เพลงลาว official mv","ເພງລາວ official mv","เพลงลาวใหม่ official mv","lao song official mv","เพลงลาวเศร้า official mv","ເພງລາວໃໝ່"], a:[] }
 ];
 var AUTO_BAD = /concert|คอนเสิร์[ตท]|\blive\b|ไลฟ์|แสดงสด|ร้องสด|เล่นสด|ถ่ายทอดสด|บันทึกการแสดง|festival|เฟสติวัล|เวทีเพลง|ประกวด|24\s*(ชม|ชั่วโมง|hr|hours?|\/\s*7)|🔴|reaction|รีแอค|สอน(ร้อง|กีตาร์|เล่น)|tutorial|teaser|ทีเซอร์|trailer|#?shorts\b|เบื้องหลัง|interview|สัมภาษณ์/i;      // คอนเสิร์ต ไลฟ์ และคลิปที่ไม่ใช่เพลง
 // เล่นเพลงต่อเนื่องเล่นเฉพาะเพลงที่มีเสียงร้อง ไม่ว่าจะเปิดโหมดคาราโอเกะอยู่หรือไม่
@@ -209,7 +221,7 @@ function autoOk(p) { return !AUTO_KAR.test(p.title + ' ' + p.ch); }
 var autoG = '', autoItems = [], autoQ = [], autoBusy = null, autoGen = 0, autoErr = false;
 var autoTag = {}, autoSrc = {}, autoN = 0;      // เพลง → มาจากคำค้นที่เท่าไร (คำค้นส่วนใหญ่คือชื่อศิลปิน ใช้สลับไม่ให้ศิลปินเดิมติดกัน)
 // id = แนวใน AUTO หรือ 'q:' + คำที่ผู้ใช้พิมพ์เอง (แนวเพลงหรือนักร้อง)
-function autoOf(id) { return id.slice(0,2) === 'q:' ? { id:id, name:'"' + id.slice(2) + '"', own:id.slice(2) } : AUTO.find(function(g){ return g.id === id; }); }
+function autoOf(id) { return id.slice(0,2) === 'q:' ? { id:id, name:'"' + id.slice(2) + '"', own:id.slice(2) } : id.slice(0,2) === 's:' ? { id:id, set:id.slice(2), name:'📁 ' + ((cenL.find(function(l){ return l.id === id.slice(2); }) || {}).name || 'ชุดเพลง') } : AUTO.find(function(g){ return g.id === id; }); }
 function autoGenre(t) { return /^(เพลง|แนว)|^(แจ๊[สซ]|บอสซ่า.*|ร็อ[คก]|ป[๊็]อป|ฮิปฮอป|แร[็๊]?[พป]|อินดี้|หมอลำ|สตริง|โฟล์ค.*|เร้กเก้|ดิสโก้|บลูส์|คลาสสิก|บรรเลง|ลำวง|สามช่า|คันทรี่?|เมทัล|อะคูสติก|jazz|bossa.*|rock|pop|hip ?hop|rap|r&b|edm|indie|reggae|disco|blues|classical|country|metal|acoustic|soul|lofi|lo-fi)$/i.test(t); }
 // คำค้นชุดถัดไป ใช้เมื่อเพลงใกล้หมด · '2>คำ' = หน้า 2 ของคำนั้น
 var autoLater = [], autoTopGen = -1, autoTold = false;
@@ -248,13 +260,14 @@ function autoQueries(id) {      // คำค้นของวันนี้ ·
   var day = Math.floor((Date.now() + 7*3600000) / 86400000);
   function own3(l) { autoLater = autoPage(l, 2).concat(autoPage(l, 3)); return l; }
   var own = autoOf(id).own;
+  if (id.slice(0,2) === 's:') return [];      // เล่นเฉพาะเพลงในชุด ไม่ค้น YouTube
   if (own && autoGenre(own)) {      // แนวเพลง → ต้องบอกว่าเป็น "แนว" ไม่งั้นได้นักร้องที่ชื่อเหมือนแนว เช่น แจ๊ส
     var g = own.replace(/^(แนวเพลง|เพลง|แนว)\s*/, '');
     return own3(/[ก-๙]/.test(own) ? ['แนวเพลง' + g + ' เพลงไทย', 'แนวเพลง' + g + ' official mv', 'แนวเพลง' + g] : [g + ' songs official', g + ' music official video', g + ' official audio']);
   }
   if (own) return own3([own + ' official mv', own + ' เพลง', own + ' official audio']);
   if (id === 'mix') {
-    var gs = AUTO.filter(function(g){ return g.q; }), first = gs.map(function(g){ return g.q[day * AUTO_DAY % g.q.length]; });
+    var gs = AUTO.filter(function(g){ return g.q && !g.sub; }), first = gs.map(function(g){ return g.q[day * AUTO_DAY % g.q.length]; });
     var all = gs.reduce(function(o, g){ return o.concat(g.q); }, []);
     autoLater = shuf(all.filter(function(x){ return first.indexOf(x) < 0; })).concat(shuf(autoPage(all, 2)));
     return shuf(first);
@@ -276,16 +289,21 @@ function autoMatch(items, own, strict) {
 }
 // ── เพลงที่มีอยู่แล้ว (ชุดกลางและ playlist ของตัวเอง) ใช้ก่อนค้น YouTube ── ดูแนวจากชื่อชุด
 var autoHave = [], autoMust = false, HAVE_STEP = 40;
-var LIST_GENRE = [['krung', /ลูกกรุง|สุนทราภรณ์/], ['tung', /ลูกทุ่ง|หมอลำ/], ['life', /เพื่อชีวิต/], ['asia', /เกาหลี|จีน|ญี่ปุ่น|[kcj]-?pop/i], ['90', /90/], ['new', /ไทยใหม่|เพลงใหม่/], ['thai', /ไทย|สตริง|t-?pop/i], ['inter', /สากล|ฝรั่ง|inter/i]];
+var LIST_GENRE = [['krung', /ลูกกรุง|สุนทราภรณ์/], ['tung', /ลูกทุ่ง|หมอลำ/], ['phin', /พิณ/], ['life', /เพื่อชีวิต/], ['korea', /เกาหลี|k-?pop/i], ['china', /จีน|c-?pop/i], ['japan', /ญี่ปุ่น|j-?pop/i], ['lao', /เพลงลาว/], ['90', /90/], ['new', /ไทยใหม่|เพลงใหม่/], ['thai', /ไทย|สตริง|t-?pop/i], ['inter', /สากล|ฝรั่ง|inter/i]];
 function listGenre(name) { var g = !/คั่น/.test(name) && LIST_GENRE.find(function(x){ return x[1].test(name); }); return g ? g[0] : ''; }
 function autoOwn(id) {      // → เพลงที่ยังไม่ได้เล่นใน 7 วัน สุ่มลำดับแล้ว
-  var own = autoOf(id).own, singer = !!own && !autoGenre(own), want = own ? listGenre(own) : id, w = singer ? own.toLowerCase().split(/\s+/) : [], seen = {}, by = {}, out = [];
+  var G = autoOf(id), own = G.own, singer = !!own && !autoGenre(own), want = own ? listGenre(own) : id, w = singer ? own.toLowerCase().split(/\s+/) : [], seen = {}, by = {}, out = [];
   if (own && !singer && !want) return out;
+  if (G.set) {      // ทั้งชุด · ฟังครบแล้วใน 7 วัน หรือมีแต่บันทึกการแสดงสด → ใช้เท่าที่มี
+    var a = (cenL.find(function(l){ return l.id === G.set; }) || { items:[] }).items.filter(autoOk), b = a.filter(function(p){ return !AUTO_BAD.test(p.title) && !AUTO_COVER.test(p.title); });
+    if (!b.length) b = a; a = b.filter(function(p){ return autoNew(p.id); }); return shuf((a.length ? a : b).slice());
+  }
   cenL.concat(lists).forEach(function(l) {
-    var g = listGenre(l.name); if (singer ? /คั่น/.test(l.name) : !g || (want !== 'mix' && g !== want)) return;
+    var g = listGenre(l.name), part = !singer && want !== 'mix' && g !== want;      // part = ชุดของแนวหลัก หยิบเฉพาะเพลงที่ตรงแนวย่อย
+    if (singer ? /คั่น/.test(l.name) : part ? !G.from || /คั่น|คาราโอเกะ/.test(l.name) || !G.from.test(l.name) : !g) return;
     var low = singer ? lowOf(l.items) : null;
     l.items.forEach(function(p, i) {
-      if (seen[p.id] || !autoNew(p.id) || (low && !w.every(function(k){ return low[i].indexOf(k) >= 0; }))) return;
+      if (seen[p.id] || !autoNew(p.id) || (part && !G.pick.test(p.title + ' ' + p.ch)) || (low && !w.every(function(k){ return low[i].indexOf(k) >= 0; }))) return;
       if (!autoOk(p) || AUTO_BAD.test(p.title) || (!AUTO_COVER.test(own || '') && AUTO_COVER.test(p.title + ' ' + p.ch))) return;
       seen[p.id] = 1; (by[g] = by[g] || []).push(p);
     });
@@ -293,7 +311,7 @@ function autoOwn(id) {      // → เพลงที่ยังไม่ได
   var gs = shuf(Object.keys(by)); gs.forEach(function(g){ shuf(by[g]); });
   for (var i = 0, any = true; any; i++) { any = false; gs.forEach(function(g){ if (by[g][i]) { out.push(by[g][i]); any = true; } }); }      // สลับแนวเท่าๆ กัน
   if (id === 'mix') {      // ทุกแนว → ค้น YouTube เฉพาะแนวที่ยังไม่มีเพลงของตัวเอง
-    var miss = AUTO.filter(function(g){ return g.q && (by[g.id] || []).length < 20; });
+    var miss = AUTO.filter(function(g){ return g.q && !g.sub && (by[g.id] || []).length < 20; });
     if (out.length) { autoQ = autoQ.filter(function(x){ return miss.some(function(g){ return g.q.indexOf(x) >= 0; }); }); autoMust = autoQ.length > 0; }
   }
   return out;
@@ -423,7 +441,8 @@ function openAuto() {
   renderAutoNo();
   renderAuto();
   el('autoInp').value = autoG && autoOf(autoG).own || '';
-  el('autoDlg').showModal(); el('autoInp').focus(); el('autoInp').select();
+  if (!cenReady) cenSoon().then(renderAuto);      // ชุดกลางมาทีหลัง → เติมปุ่มของชุดให้
+  el('autoDlg').showModal(); el('autoDlg').scrollTop = 0; el('autoInp').focus(); el('autoInp').select();
 }
 function renderAuto() {
   var last = lsGet('yp5_auto', '');
@@ -431,7 +450,11 @@ function renderAuto() {
   el('autoOff').hidden = !autoG;
   el('autoList').innerHTML = el('autoRec').innerHTML = '';
   var rec = autoRecent(); el('autoRec').hidden = !rec.length;
-  rec.map(function(t){ return autoOf('q:' + t); }).concat(AUTO).forEach(function(g) {
+  // ชุดที่ชื่อไม่ตรงแนวไหน → มีปุ่มของตัวเอง ชุดใหม่ที่สร้างทีหลังจึงขึ้นเองด้วย
+  var sets = cenL.filter(function(l){ return l.items.length && !listGenre(l.name) && !/คั่น|คาราโอเกะ/.test(l.name); }).map(function(l){ return autoOf('s:' + l.id); });
+  if (sets.length) sets[0].at = 'ชุดเพลงอื่นของคุณ (ไม่ค้น YouTube)';
+  rec.map(function(t){ return autoOf('q:' + t); }).concat(AUTO, sets).forEach(function(g) {
+    if (g.at) { var t = document.createElement('h5'); t.textContent = g.at; el('autoList').appendChild(t); }
     var b = document.createElement('button'); b.type = 'button'; b.className = 'btn-sm' + (g.id === (autoG || last) ? ' on' : '');
     b.textContent = g.own || g.name; if (g.id === autoG) b.setAttribute('aria-current', 'true');
     b.onclick = function(){ startAuto(g.id); };
