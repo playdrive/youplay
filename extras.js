@@ -1763,7 +1763,7 @@ function findCentral(raw) {
   cenL.forEach(function(l){ var low = lowOf(l.items); l.items.forEach(function(p, i) {
     for (var j = 0; j < w.length; j++) if (low[i].indexOf(w[j]) < 0) return;
     var h = at.get(p.id);
-    if (h) h.names.push(l.name); else if (h !== null && (!findKar || isKar(p))) { h = { item:p, names:[l.name] }; at.set(p.id, h); out.push(h); }
+    if (h) h.names.push(l.name); else if (h !== null) { h = { item:p, names:[l.name] }; at.set(p.id, h); out.push(h); }
   }); });
   return out;
 }
