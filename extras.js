@@ -1366,10 +1366,27 @@ function handSort(quiet) {
 }
 function cenSorted(a) {
   if (cenOrd === 'add' || a.length < 2) return a;
-  var c = cenSo.get(a); if (!c || c.m !== cenOrd || c.n !== a.length) cenSo.set(a, c = { m:cenOrd, n:a.length, a:songSort(a, cenOrd) });
+  var c = cenSo.get(a); if (!c || c.m !== cenOrd || c.n !== a.length) cenSo.set(a, c = { m:cenOrd, n:a.length, a:cenOrd.slice(0,3) === 'mix' ? cenShuffle(a) : songSort(a, cenOrd) });
   return c.a;
 }
-function cenSetSort(m) { cenOrd = m; lsSet('yp5_censort', m); renderCen(); el('cenList').scrollTop = 0; }
+// สุ่มลำดับ = เรียงด้วยเลขสุ่ม เฉพาะที่เครื่องนี้ ไม่เปลี่ยนลำดับของคนอื่น เปิดหน้าใหม่กลับไปเรียงแบบเดิม
+function cenShuffle(items) {
+  return items.map(function(p){ return { p:p, k:Math.random() }; }).sort(function(a, b){ return a.k - b.k; }).map(function(x){ return x.p; });
+}
+function cenSetSort(m) {
+  var mix = m === 'mix'; cenOrd = mix ? 'mix' + Math.random() : m; if (!mix) lsSet('yp5_censort', m);
+  cenFollow(mix); renderCen(); el('cenList').scrollTop = 0;
+  if (mix) toast('สุ่มลำดับแล้ว 🔀', 'ok');
+}
+// กำลังเล่นทั้งชุดอยู่ → เพลงถัดไปตามลำดับใหม่ · สุ่ม = เริ่มนับจากเพลงที่เล่นอยู่ ทุกเพลงจึงยังได้เล่น
+function cenFollow(mix) {
+  var l = runSet && cenAll().find(function(x){ return x.id === runSet.id; }); if (!l) return;
+  var at = new Set(runSet.items.map(function(p){ return p.id; })), now = runSet.items[runSet.i].id;
+  var a = cenSorted(l.add).concat(cenSorted(l.items)).filter(function(p){ return at.has(p.id); }), i = a.findIndex(function(p){ return p.id === now; });
+  if (i < 0) return;
+  if (mix) { a = a.slice(i).concat(a.slice(0, i)); i = 0; }
+  runSet.items = a; runSet.i = i; sendStrip();
+}
 
 // ── ลบเพลงซ้ำ ── ซ้ำแน่ = ชื่อเพลงและศิลปินตรงกัน แบบเดียวกัน · อาจซ้ำ = ชื่อเพลงตรงกันแต่ไม่ได้เขียนศิลปินไว้
 // คาราโอเกะกับเสียงร้อง และเวอร์ชันพิเศษ (สด อะคูสติก รีมิกซ์ ฯลฯ) ถือเป็นคนละเพลง
@@ -1848,12 +1865,11 @@ function cenAddAll() {
 function cenReset() { cenDr = {}; cenDraft(); }
 // เพลงในชุดที่เลือก ตามลำดับและคำค้นที่แสดงอยู่
 function cenShown(l) { var all = l ? cenSorted(l.add).concat(cenSorted(l.items)) : [], q = el('cenQ').value.trim(); return { all:all, hit:q ? all.filter(cenMatch(q)) : all, q:q }; }
-function cenPlayAll(mix) {
+function cenPlayAll() {
   var l = cenCur(); if (!l || l.drop) return;
   var x = cenShown(l), off = new Set(l.del), a = x.hit.filter(function(p){ return !off.has(p.id); });
-  if (!a.length || !playAllOk(l.name + (x.q ? ' · ' + x.q : ''), a.length, mix)) return;
-  if (mix) runMix(a);
-  runSet = { items:a, i:0, mix:!!mix }; runPlay(0);
+  if (!a.length || !playAllOk(l.name + (x.q ? ' · ' + x.q : ''), a.length)) return;
+  runSet = { id:l.id, items:a, i:0 }; runPlay(0);
 }
 function renderCen() {
   var l = cenCur(), c = cenCount();
@@ -1863,7 +1879,7 @@ function renderCen() {
   if (el('paneC').hidden) return;
   el('cenSelect').innerHTML = cenAll().map(function(x){ return '<option value="' + esc(x.id) + '">' + esc(x.name) + ' (' + (x.items.length + x.add.length - x.del.length).toLocaleString() + ')' + (x.drop ? ' — จะลบ' : cenBase(x.id) ? '' : ' — ใหม่') + '</option>'; }).join('') || '<option value="">ยังไม่มีชุดเพลง</option>';
   if (l) el('cenSelect').value = l.id;
-  el('cenSort').value = cenOrd; el('cenDup').disabled = !l || l.drop;
+  el('cenSort').value = cenOrd.slice(0,3) === 'mix' ? 'mix' : cenOrd; el('cenDup').disabled = !l || l.drop;
   el('cenRen').disabled = !l || l.drop; el('cenCopy').disabled = el('cenDel').disabled = !l;
   el('cenDel').textContent = l && l.drop ? '↩' : '🗑'; el('cenDel').title = l && l.drop ? 'ไม่ลบชุดนี้แล้ว' : 'ลบชุดเพลงนี้'; el('cenDel').setAttribute('aria-label', el('cenDel').title);
   el('cenBar').hidden = !c.n;
@@ -1871,7 +1887,7 @@ function renderCen() {
   el('cenAll').textContent = '+ เพิ่มทั้งชุด "' + plName + '" (' + playlist.length.toLocaleString() + ')'; el('cenAll').disabled = !!l && l.drop;
   el('cenForget').hidden = !cenKey;
   var box = el('cenList'), top = box.scrollTop, x = cenShown(l), all = x.all, hit = x.hit;
-  el('cenPlay').disabled = el('cenMix').disabled = !hit.length || l.drop; el('cenMix').title = x.q ? 'สุ่มเล่นเพลงที่หาเจอ ' + hit.length.toLocaleString() + ' เพลง' : 'สุ่มเล่นทั้งชุด ไม่ซ้ำจนครบ'; el('cenPlay').title = x.q ? 'เล่นเพลงที่หาเจอทั้งหมด ' + hit.length.toLocaleString() + ' เพลง' : 'เล่นชุดนี้ตั้งแต่เพลงแรกจนจบ';
+  el('cenPlay').disabled = !hit.length || l.drop; el('cenMix').disabled = all.length < 2; el('cenPlay').title = x.q ? 'เล่นเพลงที่หาเจอทั้งหมด ' + hit.length.toLocaleString() + ' เพลง' : 'เล่นชุดนี้ตั้งแต่เพลงแรกจนจบ';
   box.innerHTML = hit.length ? '' : '<div class="pl-empty"><span style="font-size:36px">🎶</span><span>'
     + (all.length ? 'ไม่พบเพลงนี้ในชุดนี้' : 'เพลงในแท็บนี้ทุกคนเห็นร่วมกัน<br>ไปที่แท็บรายการเพลงแล้วกด 🎶 ที่เพลง<br>หรือกดเพิ่มทั้งชุดด้านบน') + '</span></div>';
   hit.slice(0,200).forEach(function(p) {

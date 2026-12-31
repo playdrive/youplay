@@ -59,8 +59,10 @@ body{font-family:'Sarabun',sans-serif;background:var(--bg);color:var(--txt);heig
 .pl-name-txt{font-size:14px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer;}
 .pl-name-txt:hover{color:var(--r);}
 .pl-cnt{font-size:10px;color:var(--txt3);margin-top:1px;}
+#tip{position:fixed;inset:auto;margin:0;z-index:9999;width:max-content;max-width:min(320px,calc(100vw - 12px));padding:8px 12px;background:var(--s3);color:var(--txt);border:1px solid var(--g);border-radius:8px;box-shadow:0 8px 24px rgba(0,0,0,.55);font-family:'Sarabun',sans-serif;font-size:15px;font-weight:500;line-height:1.45;white-space:pre-line;overflow-wrap:anywhere;pointer-events:none;animation:tipIn .12s ease-out;}
+@keyframes tipIn{from{opacity:0;transform:translateY(3px);}} @media(prefers-reduced-motion:reduce){#tip{animation:none;}}
 .pl-acts{display:flex;gap:4px;}
-:is(#panePl,#paneC) .pl-acts{gap:3px;} .pl-acts .play-all{flex:2 0 auto;padding:7px 5px;font-size:14px;} :is(#panePl,#paneC) .pl-acts .btn-sm{flex:1 0 auto;min-width:29px;padding:7px 3px;} :is(#panePl,#paneC) .pl-acts .btn-sm:first-child{flex:2 0 auto;padding-inline:5px;font-size:14px;} .play-all:disabled{opacity:.45;cursor:default;box-shadow:none;} .play-all:focus-visible{outline:2px solid var(--g);outline-offset:1px;}
+:is(#panePl,#paneC) .pl-acts{gap:3px;} .pl-acts .play-all{flex:2 0 auto;padding:7px 5px;font-size:14px;} :is(#panePl,#paneC) .pl-acts .btn-sm{flex:1 0 auto;min-width:29px;padding:7px 3px;} :is(#panePl,#paneC) .pl-acts .btn-sm.wide{flex:2 0 auto;padding-inline:5px;font-size:14px;} .play-all:disabled{opacity:.45;cursor:default;box-shadow:none;} .play-all:focus-visible{outline:2px solid var(--g);outline-offset:1px;}
 .pl-list{flex:1;overflow-y:auto;padding:5px;}
 .pl-list::-webkit-scrollbar{width:3px;}
 .pl-list::-webkit-scrollbar-thumb{background:var(--bdr);border-radius:2px;}
@@ -91,7 +93,7 @@ body{font-family:'Sarabun',sans-serif;background:var(--bg);color:var(--txt);heig
 .pl-select option{font-weight:400;}
 .pl-acts .btn-sm{padding:7px 9px;}
 .sort-row{display:flex;gap:6px;margin-top:6px;} .c-head .sort-row{margin-top:0;} .sort-row select{flex:1;min-width:0;width:auto;font-size:16px;} .sort-row .btn-sm{flex-shrink:0;color:var(--txt);}
-.pl-acts .btn-sm:first-child{flex:1;color:var(--txt);}
+.pl-acts .btn-sm.wide{flex:1;color:var(--txt);}
 
 /* แท็บ Playlist / คิวร้อง */
 .panel-pl{width:330px;}
@@ -484,7 +486,7 @@ input[type=range].vslider::-webkit-slider-thumb{-webkit-appearance:none;width:12
     <div class="inline-player hidden" id="inlinePlayer" style="height:300px;">
       <div class="player-topbar">
         <span class="ptitle" id="inlineTitle">▶ YouPlay</span>
-        <button onclick="resetPlayerState('ปิด player แล้ว')" title="หยุดและซ่อน player">✕</button>
+        <button onclick="resetPlayerState('ปิด player แล้ว')" title="หยุดและซ่อนจอเล่น">✕</button>
       </div>
       <div class="aspect-wrap">
         <div id="inlineFrame" style="position:absolute;inset:0;width:100%;height:100%;"></div>
@@ -570,15 +572,15 @@ input[type=range].vslider::-webkit-slider-thumb{-webkit-appearance:none;width:12
       <div class="c-head">
         <div id="cenNameBox"><select class="pl-select" id="cenSelect" onchange="this.blur();cenOpen(this.value)" aria-label="เลือกชุดเพลง" title="เลือกชุดเพลง"></select></div>
         <div class="pl-acts">
-          <button class="btn-sm" onclick="cenName(true)">＋ ชุดใหม่</button>
-          <button class="btn play-all" id="cenPlay" onclick="this.blur();cenPlayAll()">▶ เล่นทั้งหมด</button>
-          <button class="btn-sm" id="cenMix" onclick="this.blur();cenPlayAll(true)" aria-label="สุ่มเล่นทั้งชุด">🔀</button>
           <button class="btn-sm" id="cenRen" onclick="cenName(false)" title="เปลี่ยนชื่อชุดเพลง" aria-label="เปลี่ยนชื่อชุดเพลง">✏️</button>
+          <button class="btn-sm wide" onclick="cenName(true)">＋ ชุดใหม่</button>
+          <button class="btn play-all" id="cenPlay" onclick="this.blur();cenPlayAll()">▶ เล่นทั้งหมด</button>
+          <button class="btn-sm" id="cenMix" onclick="this.blur();cenSetSort('mix')" title="สุ่มลำดับ" aria-label="สุ่มลำดับ">🔀</button>
           <button class="btn-sm" id="cenCopy" onclick="cenCopy()" title="คัดลอกทั้งชุดมาเป็นรายการเพลงของฉัน" aria-label="คัดลอกทั้งชุดมาเป็นรายการเพลงของฉัน">📥</button>
           <button class="btn-sm" id="cenDel" onclick="cenDropList()"></button>
         </div>
         <div class="sort-row">
-          <select class="pl-select" id="cenSort" onchange="this.blur();cenSetSort(this.value)" aria-label="เรียงเพลง" title="เรียงเพลง"><option value="name">เรียงตามชื่อเพลง</option><option value="art">เรียงตามศิลปิน</option><option value="add">เรียงตามที่เพิ่ม</option></select>
+          <select class="pl-select" id="cenSort" onchange="this.blur();cenSetSort(this.value)" aria-label="เรียงเพลง" title="เรียงเพลง"><option value="name">เรียงตามชื่อเพลง</option><option value="art">เรียงตามศิลปิน</option><option value="add">เรียงตามที่เพิ่ม</option><option value="mix">สุ่มลำดับ</option></select>
           <button class="btn-sm" id="cenDup" onclick="openDup(true)" title="หาเพลงซ้ำในชุดเพลงนี้">ลบเพลงซ้ำ</button>
         </div>
         <input id="cenQ" type="search" autocomplete="off" placeholder="หาในชุดนี้" aria-label="หาในชุดเพลงนี้" oninput="renderCen()">
@@ -602,9 +604,9 @@ input[type=range].vslider::-webkit-slider-thumb{-webkit-appearance:none;width:12
         <select class="pl-select" id="plSelect" onchange="this.blur();openList(this.value)" title="เลือกรายการเพลง"></select>
       </div>
       <div class="pl-acts">
-        <button class="btn-sm" onclick="newList()">＋ สร้างใหม่</button>
-        <button class="btn play-all" id="playAllBtn" onclick="this.blur();playAll()" title="เล่นรายการเพลงนี้ตั้งแต่เพลงแรกจนจบ">▶ เล่นทั้งหมด</button>
         <button class="btn-sm" onclick="editPlName()" title="เปลี่ยนชื่อรายการเพลง" aria-label="เปลี่ยนชื่อรายการเพลง">✏️</button>
+        <button class="btn-sm wide" onclick="newList()">＋ สร้างใหม่</button>
+        <button class="btn play-all" id="playAllBtn" onclick="this.blur();playAll()" title="เล่นรายการเพลงนี้ตั้งแต่เพลงแรกจนจบ">▶ เล่นทั้งหมด</button>
         <button class="btn-sm" onclick="shufflePl()" title="สุ่มลำดับ" aria-label="สุ่มลำดับ">🔀</button>
         <button class="btn-sm" onclick="clearPl()" title="ล้างเพลงในรายการเพลงนี้" aria-label="ล้างเพลงในรายการเพลงนี้">🧹</button>
         <button class="btn-sm" onclick="deleteList()" title="ลบรายการเพลงนี้" aria-label="ลบรายการเพลงนี้">🗑</button>
@@ -653,7 +655,7 @@ input[type=range].vslider::-webkit-slider-thumb{-webkit-appearance:none;width:12
         <button class="cbtn pp" id="ppBtn" onclick="doPlayPause()">▶</button>
         <button class="cbtn" onclick="doStop()"  title="หยุด">⏹</button>
         <button class="cbtn" onclick="doNext()"  title="ถัดไป">⏭</button>
-        <button class="cbtn" id="repeatBtn" onclick="cycleRepeat()" title="เล่นซ้ำ (Off / All / One)">🔁</button>
+        <button class="cbtn" id="repeatBtn" onclick="cycleRepeat()" title="เล่นซ้ำ: ปิด">🔁</button>
       </div>
       <div class="prog-row">
         <span class="t-lbl" id="tCur">0:00</span>
@@ -672,7 +674,7 @@ input[type=range].vslider::-webkit-slider-thumb{-webkit-appearance:none;width:12
       </div>
       <!-- Fullscreen control for popup player -->
       <button class="cbtn" id="fsCtrlBtn" onclick="togglePopFS()"
-        title="Fullscreen / Restore popup player"
+        title="ขยายจอ 2 เต็มจอ"
         style="display:none;font-size:14px;width:32px;height:32px;">⛶</button>
     </div>
   </div>
@@ -923,7 +925,8 @@ input[type=range].vslider::-webkit-slider-thumb{-webkit-appearance:none;width:12
 <script src="qrcode.js"></script>
 <script src="fx.js?v=5"></script>
 <script src="seg.js?v=2"></script>
-<script src="extras.js?v=49"></script>
+<script src="extras.js?v=50"></script>
+<script src="tip.js?v=1"></script>
 <script>
 // ═══════════════════════════════════════════
 // STATE
@@ -2075,21 +2078,17 @@ function playIdx(i, startAt) {
 
 // เล่นทั้งรายการเพลงที่เลือก ตั้งแต่เพลงแรก
 function playAll() { if (playlist.length && playAllOk(plName, playlist.length)) playIdx(0); }
-function playAllOk(name, n, mix) {
+function playAllOk(name, n) {
   if (nowEntry && !finished && !confirm('กำลังร้องเพลงจากคิวอยู่ หยุดแล้วเล่น "' + name + '" เลยไหม?')) return false;
   autoOff();                                   // เล่นเพลงต่อเนื่องเปิดอยู่ → จะแทรกตั้งแต่เพลงที่สอง
   while (repeatMode === 2) cycleRepeat();      // เล่นซ้ำเพลงเดียวอยู่ → จะไม่ไปเพลงถัดไป
   errCount = 0;
-  toast((mix ? 'สุ่มเล่น "' : 'เล่น "') + name + '" ' + n.toLocaleString() + ' เพลง' + (queue.length ? ' (คิวร้องที่รออยู่จะได้เล่นก่อนเพลงที่สอง)' : ''), 'ok');
+  toast('เล่น "' + name + '" ' + n.toLocaleString() + ' เพลง' + (queue.length ? ' (คิวร้องที่รออยู่จะได้เล่นก่อนเพลงที่สอง)' : ''), 'ok');
   return true;
 }
 // เล่นทั้งชุดจากเพลงทั้งหมด โดยไม่ต้องคัดลอกมาเป็นรายการเพลงของตัวเอง
-var runSet = null;       // { items, i, mix } · คิวร้องแทรกได้ แล้วกลับมาเล่นต่อ
+var runSet = null;       // { id, items, i } · คิวร้องแทรกได้ แล้วกลับมาเล่นต่อ
 function runNext() { var n = runSet.i + 1; return n < runSet.items.length ? n : repeatMode === 1 ? 0 : -1; }
-function runMix(a) {      // สลับลำดับ · วนรอบใหม่ไม่เริ่มด้วยเพลงที่เพิ่งจบ
-  for (var i = a.length-1; i > 0; i--) { var j = Math.floor(Math.random()*(i+1)), x = a[i]; a[i] = a[j]; a[j] = x; }
-  if (a.length > 1 && nowItem && a[0].id === nowItem.id) a.push(a.shift());
-}
 function runPlay(i) {
   curIdx = -1; curRemoved = true; removedNextId = null; nowEntry = null; filling = false;
   runSet.i = i; nowItem = runSet.items[i]; playNow(0);
@@ -2372,7 +2371,7 @@ function onPopMsg(e) {
     popIsFS = d.isFS;
     var btn = document.getElementById('fsCtrlBtn');
     btn.textContent = d.isFS ? '⊡' : '⛶';
-    btn.title = d.isFS ? 'Restore popup player' : 'Fullscreen popup player';
+    btn.title = d.isFS ? 'ย่อจอ 2' : 'ขยายจอ 2 เต็มจอ';
   }
 }
 
@@ -2439,7 +2438,7 @@ function doNext() { playNext(); }
 // เล่นรายการถัดไป: คิวร้องก่อน แล้วจึง playlist — คืน false ถ้าไม่มีอะไรให้เล่น
 function playNext() {
   if (queue.length) { playEntry(queue[0]); return true; }
-  if (runSet) { var r = runNext(); if (r < 0) return false; if (!r && runSet.mix) runMix(runSet.items); runPlay(r); return true; }
+  if (runSet) { var r = runNext(); if (r < 0) return false; runPlay(r); return true; }
   if ((filling || autoG) && startFill()) return true;
   var n = nextIdx();
   if (n < 0) return false;
