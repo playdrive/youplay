@@ -511,7 +511,7 @@ input[type=range].vslider::-webkit-slider-thumb{-webkit-appearance:none;width:12
         <button class="btn-sm" onclick="closeSearch()">✕ ปิดผลค้นหา</button>
       </div>
       <div class="find-bar" id="findBar" hidden>
-        <div role="group" aria-label="แสดงเฉพาะ"><button class="btn-sm" id="fkAll" onclick="setFind('')"></button><button class="btn-sm" id="fkSong" onclick="setFind('song')"></button><button class="btn-sm" id="fkKar" onclick="setFind('kar')"></button></div>
+        <div role="group" aria-label="แสดงเฉพาะ"><button class="btn-sm" id="fkAll" onclick="setFind('')"></button><button class="btn-sm" id="fkSong" onclick="setFind('song')"></button><button class="btn-sm" id="fkKar" onclick="setFind('kar')"></button><button class="btn-sm" id="fkArt" onclick="setArt(!findArtOn())" title="แสดงเฉพาะเพลงที่คำค้นเป็นชื่อศิลปิน ไม่ใช่ชื่อเพลง ใช้คู่กับเพลงหรือคาราโอเกะได้"></button></div>
         <div class="find-to"><select class="pl-select" id="findTo" aria-label="เพิ่มเข้ารายการเพลงไหน" onchange="findDest=this.value;renderFindBar()"></select><button class="btn" id="findAdd" onclick="findAddAll()"></button></div>
       </div>
       <div class="pl-found" id="plFound" hidden></div>
@@ -969,7 +969,7 @@ input[type=range].vslider::-webkit-slider-thumb{-webkit-appearance:none;width:12
 <script src="qrcode.js"></script>
 <script src="fx.js?v=5"></script>
 <script src="seg.js?v=2"></script>
-<script src="extras.js?v=60"></script>
+<script src="extras.js?v=61"></script>
 <script src="tip.js?v=1"></script>
 <script>
 // ═══════════════════════════════════════════
@@ -1249,7 +1249,7 @@ function drawResults(q) {
   var list = document.getElementById('searchList'), k = findKind(), show = searchItems.filter(findFits);
   document.getElementById('searchTitle').textContent = 'ผลค้นหา "' + q + '" (' + show.length.toLocaleString() + ')';
   if (!show.length && searchItems.length) {
-    list.innerHTML = '<div class="search-msg">' + (k === 'kar' ? 'ไม่พบคลิปคาราโอเกะของเพลงนี้<br><button class="btn" onclick="findGeneral()">ดูผลค้นหาทั่วไป</button>' : 'ผลค้นหานี้มีแต่คาราโอเกะ<br><button class="btn" onclick="setFind(\'\')">ดูทั้งหมด</button>') + '</div>';
+    list.innerHTML = '<div class="search-msg">' + (findArtOn() ? 'ผลค้นหานี้ไม่มีเพลงของศิลปินชื่อนี้<br><button class="btn" onclick="setArt(false)">ดูทั้งหมด</button>' : k === 'kar' ? 'ไม่พบคลิปคาราโอเกะของเพลงนี้<br><button class="btn" onclick="findGeneral()">ดูผลค้นหาทั่วไป</button>' : 'ผลค้นหานี้มีแต่คาราโอเกะ<br><button class="btn" onclick="setFind(\'\')">ดูทั้งหมด</button>') + '</div>';
     return;
   }
   list.innerHTML = show.length ? '' : '<div class="search-msg">ไม่พบเพลงนี้ ลองใช้คำอื่น หรือใส่ชื่อศิลปินด้วย</div>';
@@ -1289,7 +1289,12 @@ function findInLists(raw) {
 // ── ตัวกรอง เพลง / คาราโอเกะ และปุ่มเพิ่มทั้งหมด ──
 function findKind() { return findKar ? 'kar' : findUser; }
 function findIsKar(p) { return isKar(p) || KAR_T.test(p.title); }
-function findFits(p) { var k = findKind(); return !k || findIsKar(p) === (k === 'kar'); }
+function findFitK(p) { var k = findKind(); return !k || findIsKar(p) === (k === 'kar'); }
+function findFits(p) { return findFitK(p) && (!findArtOn() || findIsArt(p)); }
+// ศิลปิน: ใช้ร่วมกับ เพลง/คาราโอเกะ ได้ · พิมพ์คำใหม่แล้วกลับเป็นไม่กรอง
+var findArt = '';
+function findArtOn() { return !!findText && findArt === findText; }
+function setArt(on) { findArt = on ? findText : ''; setFind(findKind()); }
 function setFind(k) {
   findKar = false; findUser = k; renderFound();
   if (!document.getElementById('searchArea').classList.contains('live') && searchItems.length) { drawResults(searchQ); updateResultBtns(); }
@@ -1309,9 +1314,10 @@ function findNew() {
 }
 function findName() { return (findText + (findKind() === 'kar' && !/karaoke|คาราโอเกะ/i.test(findText) ? ' คาราโอเกะ' : '')).slice(0,40); }
 function renderFindBar() {
-  var all = findAllItems(), k = findKind(), nk = all.filter(findIsKar).length, sel = document.getElementById('findTo'), add = document.getElementById('findAdd');
-  document.getElementById('findBar').hidden = !all.length;
-  if (!all.length) return;
+  var every = findAllItems(), all = findArtOn() ? every.filter(findIsArt) : every, k = findKind(), nk = all.filter(findIsKar).length, na = every.filter(findFitK).filter(findIsArt).length, sel = document.getElementById('findTo'), add = document.getElementById('findAdd');
+  document.getElementById('findBar').hidden = !every.length;
+  if (!every.length) return;
+  var fa = document.getElementById('fkArt'), on = findArtOn(); fa.textContent = '👤 ศิลปิน (' + na.toLocaleString() + ')'; fa.classList.toggle('on', on); fa.setAttribute('aria-pressed', on); fa.disabled = !na && !on;
   [['fkAll', '', 'ทั้งหมด', all.length], ['fkSong', 'song', '🎵 เพลง', all.length - nk], ['fkKar', 'kar', '🎤 คาราโอเกะ', nk]].forEach(function(b) {
     var e = document.getElementById(b[0]); e.textContent = b[2] + ' (' + b[3].toLocaleString() + ')';
     e.classList.toggle('on', k === b[1]); e.setAttribute('aria-pressed', k === b[1]); e.disabled = !b[3] && k !== b[1];
@@ -1351,7 +1357,7 @@ function renderFound() {
   });
   if (cen.length) box.insertAdjacentHTML('beforeend', '<h4>ในเพลงทั้งหมด (' + cen.length.toLocaleString() + ')</h4>');
   cen.slice(0,100).forEach(function(item) { box.appendChild(cenRow(item)); });
-  if (!hits.length && !cen.length && findHits.length) { box.hidden = false; box.innerHTML = '<div class="search-msg">เพลงที่มีอยู่ไม่มี' + (findKind() === 'kar' ? 'คาราโอเกะ' : 'ฉบับเพลง') + 'ของคำนี้</div>'; }
+  if (!hits.length && !cen.length && findHits.length) { box.hidden = false; box.innerHTML = '<div class="search-msg">เพลงที่มีอยู่ไม่มี' + (findArtOn() ? 'เพลงแบบนี้ของศิลปินชื่อนี้</div>' : (findKind() === 'kar' ? 'คาราโอเกะ' : 'ฉบับเพลง') + 'ของคำนี้</div>'); }
   renderFindBar();
   return hits.length + cen.length;
 }

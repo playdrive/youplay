@@ -2592,6 +2592,50 @@ function findCentral(raw) {
   }); });
   return out;
 }
+// ── คำค้นเป็นชื่อศิลปินหรือชื่อเพลง ── ชื่อคลิปมีทั้ง "เพลง - ศิลปิน" และ "ศิลปิน - เพลง" จึงดูจากเพลงทั้งหมด:
+// ส่วนที่จับคู่กับชื่ออื่นหลายชื่อกว่า = ศิลปิน · ช่องที่เขียนแบบเดียวกันเสมอ → ใช้ตำแหน่งประจำของช่องนั้น
+var artSeg = new WeakMap(), artN = null, artPos = null, artSig = '';
+function artSplit(p) {      // → [ส่วนแรก, ส่วนที่สอง] ตัวพิมพ์เล็ก ตัดวงเล็บและคำบอกชนิดคลิปออก
+  var a = artSeg.get(p); if (a && a.t === p.title) return a;
+  var s = p.title.toLowerCase().replace(/^\s*(dvd\s*)?(karaoke|คาราโอเกะ|mv|official\s*mv)\s*[:：]?\s+/, ''), B = /[\[【「『(][^\]】」』)]*[\]】」』)]/g;
+  function cut(t) { return t.replace(/\s(เพลง(ลูกกรุง|ลูกทุ่ง|ใต้|ใหม่)|official|ost)(\s.*)?$/, '').split(/\s+[-–—_|:：~≠]+\s*|[|:：≠]\s*|[-–—]\s+/).map(function(x){ return x.replace(/\s+/g, ' ').trim(); }).filter(function(x){ return x && !/^(official|karaoke|คาราโอเกะ|mv|m\/v|lyrics?|audio|อัลบั้ม|ชุด|ost)/.test(x); }).slice(0, 2); }
+  a = cut(s.replace(B, ' ')); if (a.length < 2) a = cut(s.replace(B, ' | '));      // "เพลง (Pleng) ศิลปิน" ไม่มีขีดคั่น
+  a.t = p.title; artSeg.set(p, a); return a;
+}
+function artNames(x) { return x.split(/\s*[,&\/+]\s*|\s+(?:x|และ|feat\.?|ft\.?)\s*/).filter(Boolean); }
+function artBuild() {
+  var sig = cenV + '|' + cenL.length + '|' + lists.reduce(function(n, l){ return n + l.items.length; }, 0); if (artN && sig === artSig) return;
+  artSig = sig; artN = new Map(); artPos = new Map(); var seen = new Set(), all = [], at = new Set();
+  cenL.concat(lists).forEach(function(l){ l.items.forEach(function(p) {
+    if (at.has(p.id)) return; at.add(p.id); var a = artSplit(p); if (a.length < 2) return; all.push(p);
+    [0, 1].forEach(function(i){ var k = a[i] + '\n' + a[1-i]; if (seen.has(k)) return; seen.add(k); artNames(a[i]).forEach(function(n){ artN.set(n, (artN.get(n) || 0) + 1); }); });
+  }); });
+  all.forEach(function(p) {
+    var a = artSplit(p), x = artScore(a[0]), y = artScore(a[1]); if (x === y || Math.max(x, y) < 3) return;
+    var c = artPos.get(p.ch); if (!c) artPos.set(p.ch, c = [0, 0]); c[x > y ? 0 : 1]++;
+  });
+}
+function artScore(x) { return artNames(x).reduce(function(n, k){ return Math.max(n, artN.get(k) || 0); }, 0); }
+function artHit(p, w) {      // w = คำค้นแยกคำ ตัวพิมพ์เล็ก
+  function has(t) { return w.every(function(x){ return t.indexOf(x) >= 0; }); }
+  var ch = p.ch.toLowerCase(), t = p.title.toLowerCase(), f = t.match(/[\s(\[](?:feat|ft)[.\s]\s*([^)\]】」|]+)/);
+  if (has(ch) || (f && has(f[1]))) return true;
+  var a = artSplit(p), i = has(a[0] || ''), j = has(a[1] || ''), q = w.join(' ');
+  if (a.length < 2) return i && a[0].endsWith(' ' + q) && artScore(q) >= 15;      // "10 ความรัก Bodyslam"
+  if (!i && !j) return false;
+  if (i && j) return true;
+  var me = i ? 0 : 1, x = artScore(a[me]), y = artScore(a[1-me]), c = artPos.get(p.ch), n = c ? c[0] + c[1] : 0, u = ch.indexOf(a[me]) >= 0, v = ch.indexOf(a[1-me]) >= 0;
+  if (u !== v) return u;
+  if (Math.max(x, y) >= 20 && Math.min(x, y) * 5 <= Math.max(x, y)) return x > y;
+  if (n >= 10 && Math.max(c[0], c[1]) >= n * .85) return me === (c[0] > c[1] ? 0 : 1);
+  return x === y ? me === 1 : x > y;
+}
+var artQ = '', artC = new Map();
+function findIsArt(p) {
+  artBuild(); var q = findText + '\n' + artSig; if (q !== artQ) { artQ = q; artC = new Map(); }
+  var r = artC.get(p.id); if (r === undefined) artC.set(p.id, r = artHit(p, findText.toLowerCase().split(/\s+/).filter(Boolean)));
+  return r;
+}
 // ผลค้นหาที่มาจาก playlist กลาง
 function cenRow(h) {
   var item = h.item, d = document.createElement('div'), has = playlist.some(function(p){ return p.id === item.id; }); d.className = 'pf-row';
