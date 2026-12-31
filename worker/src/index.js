@@ -2,6 +2,7 @@
 // YouPlay API สำหรับ Cloudflare Workers — ทำงานเหมือน /api/ ใน server.js
 //   GET  /api/search?q=[&new=1][&keep=1[&page=2|3]]   POST /api/room   GET|POST /api/request   POST /api/remote
 //   GET  /api/list?list=<playlist>|v=<วิดีโอ>|ch=<ช่อง>  (รายการคลิป + บรรทัดเวลาในคำอธิบาย ใช้แยกคลิปรวมเพลงเป็นรายเพลง)
+//   search และ list ใช้โควตา YouTube → ต้องส่งหัวข้อ X-YP-Key = CENTRAL_KEY
 //   GET|POST /api/central  (playlist กลาง — อ่านได้ทุกคน แก้ได้เมื่อมีรหัส CENTRAL_KEY · มีเฉพาะที่นี่)
 //   POST /api/sync  (ซิงก์ playlist ข้ามเครื่อง — มีเฉพาะที่นี่)
 // แก้กติกาที่นี่แล้วต้องแก้ใน server.js ด้วย (และกลับกัน)
@@ -405,12 +406,18 @@ export class Central extends DurableObject {
     let d; try { d = JSON.parse(t); } catch (_) {}
     return d && typeof d === 'object' ? this.edit(d) : json({ error: 'bad' }, 400);
   }
-  async edit(d) {
-    const now = Date.now(), st = this.ctx.storage;
+  // รหัสถูก → null · ไม่ถูก → คำตอบที่ต้องส่งกลับ (ใช้ร่วมกันทั้งบันทึกเพลงและค้น YouTube จึงนับครั้งที่ผิดรวมกัน)
+  async deny(key) {
+    const now = Date.now();
     this.wrong = this.wrong.filter((t) => now - t < 60000);
-    if (!this.env.CENTRAL_KEY) return json({ error: 'nokey' }, 403);
-    if (this.wrong.length >= 10) return json({ error: 'busy' }, 429);        // กันไล่เดารหัส
-    if (typeof d.key !== 'string' || !(await sameKey(d.key, this.env.CENTRAL_KEY))) { this.wrong.push(now); return json({ error: 'key' }, 403); }
+    if (!this.env.CENTRAL_KEY) return { status: 403, error: 'nokey' };
+    if (this.wrong.length >= 10) return { status: 429, error: 'busy' };        // กันไล่เดารหัส
+    if (typeof key !== 'string' || !(await sameKey(key, this.env.CENTRAL_KEY))) { this.wrong.push(now); return { status: 403, error: 'key' }; }
+    return null;
+  }
+  async edit(d) {
+    const st = this.ctx.storage, no = await this.deny(d.key);
+    if (no) return json({ error: no.error }, no.status);
     const c = structuredClone(await this.index()), put = {}, gone = [];
     c.v++;                                                                     // ส่วนที่แก้ในรอบนี้ได้รุ่นใหม่ · ไม่มีอะไรเปลี่ยน → ไม่บันทึก
     const load = async (l) => { const t = l.c.map((x) => put['c:' + x[0]]), miss = l.c.filter((x, k) => !t[k]), m = await this.parts(miss); return t.map((x) => x || m.shift()); };
@@ -468,6 +475,11 @@ async function route(req, env, url) {
   const central = async (q) => { const r = await one(env.CENTRAL, 'all').fetch(q); return new Response(r.body, r); };   // ส่งผ่านทั้งก้อน ไม่แกะซ้ำ
   if (req.method === 'GET') {
     if (p === '/api/health') return json({ status: 'ok', app: 'play', ts: Date.now() });
+    if (p === '/api/search' || p === '/api/list') {      // ใช้โควตา YouTube → ต้องเข้าสู่ระบบ (รหัสเดียวกับที่ใช้บันทึกเพลงทั้งหมด)
+      let key = ''; try { key = decodeURIComponent(req.headers.get('X-YP-Key') || ''); } catch (_) {}
+      const no = key ? await one(env.CENTRAL, 'all').deny(key) : { status: 403, error: 'login' };
+      if (no) return reply(no);
+    }
     if (p === '/api/search') return reply(await one(env.SEARCH, 'all').query(url.searchParams.get('q'), url.searchParams.get('new') === '1', url.searchParams.get('keep') === '1', +url.searchParams.get('page')));
     if (p === '/api/list') return reply(await one(env.SEARCH, 'all').list(url.searchParams.get('list'), url.searchParams.get('v'), url.searchParams.get('ch'), url.searchParams.get('at'), url.searchParams.get('pl') === '1', url.searchParams.get('few') === '1'));
     if (p === '/api/central') return central(req);
@@ -508,7 +520,7 @@ export default {
     if (url.pathname !== '/api/health' && !okOrigin) return json({ error: 'origin' }, 403);
     let res;
     if (req.method === 'OPTIONS') {
-      res = new Response(null, { status: 204, headers: { 'Access-Control-Allow-Methods': 'GET, POST', 'Access-Control-Allow-Headers': 'Content-Type', 'Access-Control-Max-Age': '7200' } });
+      res = new Response(null, { status: 204, headers: { 'Access-Control-Allow-Methods': 'GET, POST', 'Access-Control-Allow-Headers': 'Content-Type, X-YP-Key', 'Access-Control-Max-Age': '7200' } });
     } else {
       try { res = await route(req, env, url); }
       catch (e) { console.error(e.message); res = json({ error: 'server' }, 500); }

@@ -223,6 +223,10 @@ body:has(.qr-mini:not([hidden])) .toasts{margin-bottom:150px;}   /* ข้อค
 .search-area{flex:1;min-height:0;display:flex;flex-direction:column;}
 .search-head{display:flex;align-items:center;gap:10px;padding:10px 12px;border-bottom:1px solid var(--bdr);font-size:16px;flex-shrink:0;}
 .search-head span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+#loginDlg{width:100vw;height:100vh;height:100dvh;max-width:none;max-height:none;border:0;padding:20px;background:var(--bg,#08080f);color:var(--txt);overflow:auto;} #loginDlg[open]{display:grid;place-items:center;}
+.login-card{width:min(400px,100%);} .login-card .logo{font-size:32px;margin-bottom:28px;} .login-card h3{font-size:22px;margin-bottom:6px;} .login-card p{color:var(--txt2);font-size:16px;line-height:1.5;margin-bottom:18px;} .login-card label{display:block;font-size:16px;margin-bottom:6px;}
+.login-card input[type=password]{width:100%;min-height:48px;padding:0 14px;font:inherit;font-size:18px;color:var(--txt);background:var(--s2);border:1px solid var(--bdr2);border-radius:var(--rad);} .login-card p.login-hint{font-size:15px;margin:6px 0 0;} .login-card p.sync-err{color:#ff8fa3;margin:6px 0 0;min-height:1.5em;}
+.login-card .cen-rem{display:flex;align-items:center;gap:8px;margin:6px 0 18px;} .login-card .btn,.login-card .btn-sm{width:100%;min-height:48px;font-size:17px;justify-content:center;} .login-card .btn-sm{margin-top:10px;color:var(--txt);}
 #haveMore{color:var(--txt);margin-left:auto;} .search-area:not(.live) #haveMore,.search-area.live #searchList{display:none;}
 .search-area .queue-area{grid-template-columns:repeat(auto-fill,minmax(230px,1fr));}
 .pl-found{flex-shrink:0;max-height:45%;overflow-y:auto;border-bottom:1px solid var(--bdr);background:var(--s1);padding:0 12px 6px;}
@@ -462,6 +466,7 @@ input[type=range].vslider::-webkit-slider-thumb{-webkit-appearance:none;width:12
   <button class="btn-sm" id="fsCtrlBtn" onclick="togglePopFS()" title="ขยายจอ 2 เต็มจอ" aria-label="ขยายจอ 2 เต็มจอ" style="display:none">⛶</button></span>
   <button class="btn-sm" onclick="openData()" title="บันทึก สำรอง และซิงก์รายการเพลง" aria-label="บันทึก สำรอง และซิงก์รายการเพลง">💾</button>
   <button class="btn-sm" onclick="document.getElementById('loadFile').click()" title="เปิดไฟล์รายการเพลงหรือไฟล์สำรอง (เพิ่มเป็นชุดใหม่)">📂</button>
+  <button class="btn-sm" id="userBtn" onclick="openLogin()" hidden></button>
   <input id="loadFile" type="file" accept=".json" style="display:none" onchange="handleLoad(event)">
   </div>
 </div>
@@ -591,7 +596,7 @@ input[type=range].vslider::-webkit-slider-thumb{-webkit-appearance:none;width:12
           <button class="btn-sm" id="cenUpd" onclick="openUpd()" title="ตรวจช่องที่ติดตามไว้ แล้วให้เลือกเพลงใหม่ก่อนเพิ่ม ถ้าตรวจไม่ครบ ครั้งหน้าจะตรวจต่อจากช่องที่ค้าง">🔄 หาเพลงใหม่</button>
           <button class="btn-sm" id="srcOpen" onclick="openSrc()" title="เลือกช่องที่จะติดตาม หรือหาเพลงใหม่เฉพาะบางช่อง">📡 จัดการช่อง</button>
         </div>
-        <button class="c-key" id="cenForget" onclick="cenLock()" hidden>เอารหัสออกจากเครื่องนี้</button>
+        <button class="c-key" id="cenForget" onclick="logout()" hidden>ออกจากระบบ</button>
       </div>
       <div class="c-save" id="cenBar" hidden>
         <p id="cenWait" role="status"></p>
@@ -896,6 +901,29 @@ input[type=range].vslider::-webkit-slider-thumb{-webkit-appearance:none;width:12
   </div>
 </dialog>
 
+<dialog id="loginDlg" aria-labelledby="loginT" oncancel="event.preventDefault();closeLogin()">
+  <div class="login-card">
+    <div class="logo"><em>▶ You</em><span>Play</span></div>
+    <form id="loginIn" onsubmit="event.preventDefault();loginGo()">
+      <h3 id="loginT">เข้าสู่ระบบ</h3>
+      <p>เข้าสู่ระบบแล้วค้นเพลงใหม่จาก YouTube ได้ ถ้าไม่เข้า ยังค้นและเล่นเพลงที่มีอยู่ได้ทั้งหมด</p>
+      <label for="loginPw">รหัสผ่าน</label>
+      <input id="loginPw" type="password" autocomplete="current-password" aria-describedby="loginHint loginErr">
+      <p id="loginHint" class="login-hint">รหัสเดียวกับที่ใช้บันทึกเพลงทั้งหมด</p>
+      <p class="sync-err" id="loginErr" role="alert"></p>
+      <label class="cen-rem"><input type="checkbox" id="loginRem"> จำรหัสในเครื่องนี้</label>
+      <button class="btn" id="loginBtn">เข้าสู่ระบบ</button>
+      <button type="button" class="btn-sm" onclick="closeLogin()">ใช้ต่อโดยไม่เข้าสู่ระบบ</button>
+    </form>
+    <div id="loginOn" hidden>
+      <h3>เข้าสู่ระบบแล้ว</h3>
+      <p>เครื่องนี้ค้นเพลงจาก YouTube และบันทึกเพลงทั้งหมดได้</p>
+      <button type="button" class="btn" onclick="closeLogin()">กลับไปหน้าเพลง</button>
+      <button type="button" class="btn-sm" onclick="logout()">ออกจากระบบ</button>
+    </div>
+  </div>
+</dialog>
+
 <dialog class="dlg" id="cenPwDlg">
   <form onsubmit="event.preventDefault();cenPwOk()">
     <h3>บันทึกเพลงทั้งหมด</h3>
@@ -941,7 +969,7 @@ input[type=range].vslider::-webkit-slider-thumb{-webkit-appearance:none;width:12
 <script src="qrcode.js"></script>
 <script src="fx.js?v=5"></script>
 <script src="seg.js?v=2"></script>
-<script src="extras.js?v=58"></script>
+<script src="extras.js?v=59"></script>
 <script src="tip.js?v=1"></script>
 <script>
 // ═══════════════════════════════════════════
@@ -1177,11 +1205,12 @@ function showHave(title, raw, kar) {
   document.getElementById('queueArea').hidden = true;
   document.getElementById('searchTitle').textContent = title;
   list.innerHTML = '';
-  document.getElementById('haveMore').onclick = function(){ searchSongs(raw, kar); };
+  document.getElementById('haveMore').onclick = function(){ if (ytOk()) searchSongs(raw, kar); else ytAsk(function(){ searchSongs(raw, kar); }); };
   renderFindBar();
 }
 // kar = ชื่อเพลงที่อยากร้อง → เอาเฉพาะคลิปคาราโอเกะ แม้ไม่ได้เปิดโหมดคาราโอเกะ
 async function searchSongs(raw, kar) {
+  if (!ytOk()) { noYt(raw, kar); return; }
   searchRaw = raw; haveRaw = ''; findText = kar || raw; if (kar) findKar = true;
   document.getElementById('searchArea').classList.remove('live');
   var onlyK = findKind() === 'kar';
@@ -1195,10 +1224,11 @@ async function searchSongs(raw, kar) {
   list.innerHTML = '<div class="search-msg"><div class="ring" style="margin:auto"></div></div>';
   var items, err = '';
   try {
-    var r = await fetch(apiUrl('api/search?q=') + encodeURIComponent(q));
+    var r = await ytFetch('api/search?q=' + encodeURIComponent(q));
     if (!r.ok) throw new Error(r.status);
     items = (await r.json()).items;
   } catch(e) {
+    if (e.message === 'login') { if (seq === searchSeq) noYt(raw, kar); return; }
     err = e.message === '429' ? 'มีการค้นหาถี่เกินไป รอสักครู่แล้วลองใหม่'
                               : 'ค้นหาไม่ได้ในตอนนี้ ลองใหม่อีกครั้ง หรือเปิด YouTube แล้วนำ URL มาวางแทน';
   }

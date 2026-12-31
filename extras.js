@@ -206,7 +206,8 @@ var AUTO = [
   { id:"korea", name:"💜 เกาหลี", at:"ต่างประเทศ", q:["kpop official mv","korean ballad official mv","korean drama ost mv","k-pop girl group official mv","k-pop boy group official mv","korean r&b official mv"], a:["bts official mv","blackpink official mv","iu official mv","bigbang official mv"] },
   { id:"china", name:"🏮 จีน", q:["เพลงจีน official mv","mandopop official mv","c-pop official mv","華語 經典老歌 官方MV","粵語 官方MV","華語 情歌 官方MV"], a:["teresa teng official video","jay chou official mv","張學友 官方MV","周深 官方MV"] },
   { id:"japan", name:"🌸 ญี่ปุ่น", sub:1, from:/อื่น|ญี่ปุ่น/, pick:/[ぁ-ヿ]|yoasobi|avex|j-?pop|official髭|dandism|jpop/i, q:["jpop official music video","anime song official music video","j-pop ballad official music video","昭和歌謡 公式","j-rock official music video","演歌 公式"], a:["yoasobi official music video","米津玄師 mv","back number official","utada hikaru official video"] },
-  { id:"lao", name:"🌼 ลาว", sub:1, from:/อื่น|ลาว/, pick:/[ກ-ໝ]|ลาว|\blaos?\b/i, q:["เพลงลาว official mv","ເພງລາວ official mv","เพลงลาวใหม่ official mv","lao song official mv","เพลงลาวเศร้า official mv","ເພງລາວໃໝ່"], a:[] }
+  { id:"lao", name:"🌼 ลาว", sub:1, from:/อื่น|ลาว/, pick:/[ກ-ໝ]|ลาว|\blaos?\b/i, q:["เพลงลาว official mv","ເພງລາວ official mv","เพลงลาวใหม่ official mv","lao song official mv","เพลงลาวเศร้า official mv","ເພງລາວໃໝ່"], a:[] },
+  { id:'world', name:'🌏 อื่นๆ', sub:1, q:["v-pop official mv","lagu indonesia official music video","bollywood song official video","latin pop official video","opm official music video","lagu melayu official mv","khmer song official mv","myanmar song official mv","chanson française clip officiel","arabic song official video","turkish pop official video","italian song official video"], a:[] }
 ];
 var AUTO_BAD = /concert|คอนเสิร์[ตท]|\blive\b|ไลฟ์|แสดงสด|ร้องสด|เล่นสด|ถ่ายทอดสด|บันทึกการแสดง|festival|เฟสติวัล|เวทีเพลง|ประกวด|24\s*(ชม|ชั่วโมง|hr|hours?|\/\s*7)|🔴|reaction|รีแอค|สอน(ร้อง|กีตาร์|เล่น)|tutorial|teaser|ทีเซอร์|trailer|#?shorts\b|เบื้องหลัง|interview|สัมภาษณ์/i;      // คอนเสิร์ต ไลฟ์ และคลิปที่ไม่ใช่เพลง
 // เล่นเพลงต่อเนื่องเล่นเฉพาะเพลงที่มีเสียงร้อง ไม่ว่าจะเปิดโหมดคาราโอเกะอยู่หรือไม่
@@ -289,9 +290,9 @@ function autoMatch(items, own, strict) {
 }
 // ── เพลงที่มีอยู่แล้ว (ชุดกลางและ playlist ของตัวเอง) ใช้ก่อนค้น YouTube ── ดูแนวจากชื่อชุด
 var autoHave = [], autoMust = false, HAVE_STEP = 40;
-var LIST_GENRE = [['krung', /ลูกกรุง|สุนทราภรณ์/], ['tung', /ลูกทุ่ง|หมอลำ/], ['phin', /พิณ/], ['life', /เพื่อชีวิต/], ['korea', /เกาหลี|k-?pop/i], ['china', /จีน|c-?pop/i], ['japan', /ญี่ปุ่น|j-?pop/i], ['lao', /เพลงลาว/], ['90', /90/], ['new', /ไทยใหม่|เพลงใหม่/], ['thai', /ไทย|สตริง|t-?pop/i], ['inter', /สากล|ฝรั่ง|inter/i]];
+var LIST_GENRE = [['krung', /ลูกกรุง|สุนทราภรณ์/], ['tung', /ลูกทุ่ง|หมอลำ/], ['phin', /พิณ/], ['life', /เพื่อชีวิต/], ['korea', /เกาหลี|k-?pop/i], ['china', /จีน|c-?pop/i], ['japan', /ญี่ปุ่น|j-?pop/i], ['lao', /เพลงลาว/], ['90', /90/], ['new', /ไทยใหม่|เพลงใหม่/], ['thai', /ไทย|สตริง|t-?pop/i], ['inter', /สากล|ฝรั่ง(?!เศส)|inter/i], ['world', /อื่น|ต่างประเทศ|เวียดนาม|อินโด|มาเล|ฟิลิปปินส์|เขมร|กัมพูชา|พม่า|อินเดีย|สเปน|ฝรั่งเศส|ละติน/]];
 function listGenre(name) { var g = !/คั่น/.test(name) && LIST_GENRE.find(function(x){ return x[1].test(name); }); return g ? g[0] : ''; }
-function autoOwn(id) {      // → เพลงที่ยังไม่ได้เล่นใน 7 วัน สุ่มลำดับแล้ว
+function autoOwn(id, again) {      // → เพลงที่ยังไม่ได้เล่นใน 7 วัน สุ่มลำดับแล้ว
   var G = autoOf(id), own = G.own, singer = !!own && !autoGenre(own), want = own ? listGenre(own) : id, w = singer ? own.toLowerCase().split(/\s+/) : [], seen = {}, by = {}, out = [];
   if (own && !singer && !want) return out;
   if (G.set) {      // ทั้งชุด · ฟังครบแล้วใน 7 วัน หรือมีแต่บันทึกการแสดงสด → ใช้เท่าที่มี
@@ -303,7 +304,7 @@ function autoOwn(id) {      // → เพลงที่ยังไม่ได
     if (singer ? /คั่น/.test(l.name) : part ? !G.from || /คั่น|คาราโอเกะ/.test(l.name) || !G.from.test(l.name) : !g) return;
     var low = singer ? lowOf(l.items) : null;
     l.items.forEach(function(p, i) {
-      if (seen[p.id] || !autoNew(p.id) || (part && !G.pick.test(p.title + ' ' + p.ch)) || (low && !w.every(function(k){ return low[i].indexOf(k) >= 0; }))) return;
+      if (seen[p.id] || (!again && !autoNew(p.id)) || (part && !G.pick.test(p.title + ' ' + p.ch)) || (low && !w.every(function(k){ return low[i].indexOf(k) >= 0; }))) return;
       if (!autoOk(p) || AUTO_BAD.test(p.title) || (!AUTO_COVER.test(own || '') && AUTO_COVER.test(p.title + ' ' + p.ch))) return;
       seen[p.id] = 1; (by[g] = by[g] || []).push(p);
     });
@@ -330,9 +331,10 @@ function autoTake() {      // หยิบชุดถัดไปจากเ�
 }
 // ดึงเพลงเพิ่มอีก 1 คำค้น คืน true ถ้าได้เพลงใหม่
 async function autoFetch(gen) {
+  if (!ytOk()) { autoQ = []; autoLater = []; return false; }      // ไม่ได้เข้าสู่ระบบ → เล่นเฉพาะเพลงที่มีอยู่
   while (autoQ.length && gen === autoGen) {
     var own = autoOf(autoG).own, m = /^(?:(\d)>)?(new:)?(.*)$/.exec(autoQ[0]), page = +m[1] || 1, isNew = !!m[2], r;
-    try { r = await fetch(apiUrl('api/search?keep=1&q=') + encodeURIComponent(m[3]) + (isNew ? '&new=1' : '') + (page > 1 ? '&page=' + page : '')); if (!r.ok) throw 0; r = await r.json(); }
+    try { r = await ytFetch('api/search?keep=1&q=' + encodeURIComponent(m[3]) + (isNew ? '&new=1' : '') + (page > 1 ? '&page=' + page : '')); if (!r.ok) throw 0; r = await r.json(); }
     catch(_) { if (gen === autoGen) autoErr = true; return false; }                       // เน็ตหลุดหรือโควตาหมด → เก็บคำนี้ไว้ลองใหม่
     if (gen !== autoGen) return false;
     autoErr = false; autoQ.shift();
@@ -393,7 +395,8 @@ async function startAuto(id) {
   el('autoDlg').close();
   setSt('ok', 'เล่นเพลงต่อเนื่อง ' + name + ': กำลังหาเพลง...');
   await cenSoon(); if (gen !== autoGen) return;
-  autoHave = autoOwn(id); autoTake();
+  autoHave = autoOwn(id); if (!autoHave.length && !ytOk()) autoHave = autoOwn(id, true);
+  autoTake();
   for (var i = 0; i < 12 && gen === autoGen && !fillBag.length; i++) {      // เพลงที่ได้อาจเคยเล่นไปแล้วทั้งหมด → หาคำถัดไป
     if (!autoQ.length) autoQ = autoLater.splice(0, 3);
     if (!await autoMore()) break;
@@ -405,6 +408,7 @@ async function startAuto(id) {
     toast('ไม่พบเพลงของ ' + name + ' ลองใช้คำอื่น', 'err'); return;
   }
   if (own && autoItems.length) autoSave(own);
+  if (!autoItems.length && !ytOk()) { autoOff(); setSt('err', 'ยังไม่มีเพลงแนวนี้'); toast('ยังไม่มีเพลง ' + name + ' ในเพลงที่มีอยู่ เข้าสู่ระบบเพื่อหาจาก YouTube', 'err'); return; }
   if (!autoItems.length) {                                    // ค้นไม่ได้ → ใช้เพลงที่มีอยู่แทน ดีกว่าเงียบ
     var seen = {};
     autoItems = cenL.concat(lists).reduce(function(a, l){ return a.concat(l.items); }, []).filter(function(p) {
@@ -787,7 +791,7 @@ function chOf(raw) {      // ลิงก์ช่องทุกแบบ → @
   return m[2] ? n : NOT_CH.test(n) || /[\s?#&]/.test(n) ? '' : '/' + n.replace(/^(c|user)\//i, function(x){ return x.toLowerCase(); });
 }
 async function impAsk(q) {
-  var r = await fetch(apiUrl('api/list?' + q));
+  var r = await ytFetch('api/list?' + q);
   if (!r.ok) throw new Error(r.status);
   return r.json();
 }
@@ -812,6 +816,7 @@ async function impGet(o, on) {
 }
 // วางลิงก์คลิปเดียว: มีหลายเพลง → เปิดหน้าต่างให้แยก · ไม่มีหรืออ่านไม่ได้ → เพิ่มคลิปตามปกติ
 async function impOne(id) {
+  if (!ytOk()) { fetchMany([id]); return; }      // อ่านชื่อคลิปเดียวไม่ใช้โควตา
   var d = null, seq = ++impSeq; setSt('loading', 'กำลังดึงข้อมูล...');
   try { d = await Promise.race([impGet({ v:id }), new Promise(function(_, no){ setTimeout(function(){ no(new Error('slow')); }, 6000); })]); } catch(_) {}
   var v = d && d.items[0];
@@ -869,6 +874,7 @@ async function impRead() {
 }
 var impD = null;      // { d:ข้อมูลจาก YouTube, v:คลิปที่วางลิงก์, list:มาจาก playlist }
 async function openImp(o, have) {
+  if (!have && !ytOk()) { if (o.v) fetchMany([o.v]); else ytAsk(function(){ openImp(o); }); return; }
   var seq = ++impSeq, d = have; imp = impD = null;
   el('impTitle').textContent = 'นำเข้าจาก YouTube'; el('impSum').textContent = 'กำลังอ่านรายการเพลงจาก YouTube...';
   impHide(); if (!o.keep) { impCh = o.ch ? { ch:o.ch, title:'' } : null; impPls = null; }
@@ -1629,6 +1635,7 @@ function updMark(ids, v) { ids.forEach(function(id){ updDone[id] = v; }); if (up
 function updAgain() { updDone = {}; lsSet('yp5_upd', updDone); srcShow(); toast('เริ่มรอบใหม่แล้ว ครั้งหน้าจะตรวจครบทุกช่องที่ติดตาม', 'ok'); }
 function updLabel(n) { return updMid() ? '▶ ตรวจต่อ (เหลือ ' + updLeft().length.toLocaleString() + ' ช่อง)' : '🔄 หาเพลงใหม่' + n; }
 async function openUpd(only) {      // only = รหัสช่องที่จะตรวจ ไม่ใส่ → ทุกช่องที่ติดตาม
+  if (!ytOk()) { ytAsk(function(){ openUpd(only); }); return; }
   var seq = ++updSeq, src = only ? srcAll().filter(function(s){ return only.indexOf(s.id) >= 0; }) : updLeft(), row = 0, cut = false, have = new Set(), done = 0, at = 0, bad = [], live = function(){ return seq === updSeq && el('updDlg').open; };
   cenAll().forEach(function(l){ l.items.concat(l.add).forEach(function(p){ have.add(p.id); }); });
   updOn = !only || updMid(); updHalt = function(){ at = src.length; el('updStop').disabled = true; el('updStop').textContent = 'กำลังหยุด...'; };
@@ -2221,7 +2228,7 @@ function renderSync() {
 // ── playlist กลาง (ทุกคนที่เปิดเว็บเห็นชุดเดียวกัน แก้ได้เมื่อมีรหัส) ──
 // เพิ่ม/ลบได้อิสระ เก็บเป็นรายการรอบันทึกในเครื่องก่อน แล้วถามรหัสตอนกดบันทึก
 // มีได้หลายชุด · cenL = ชุดที่บันทึกแล้ว · cenDr = สิ่งที่แก้แต่ยังไม่บันทึก แยกตามชุด {name, made, drop, add:[เพลง], del:[id]}
-var cenKey = lsGet('yp5_cenkey', '') || '', cenAt = 0, cenBusy = false, CEN_STEP = 5000, cenV = 0, cenL = [], cenDr = {}, cenSel = lsGet('yp5_censel', '') || '';
+var cenKey = lsGet('yp5_cenkey', '') || ssKey(), cenAt = 0, cenBusy = false, CEN_STEP = 5000, cenV = 0, cenL = [], cenDr = {}, cenSel = lsGet('yp5_censel', '') || '';
 var CEN_ERR = { key:'รหัสไม่ถูกต้อง ลองใส่อีกครั้ง', nokey:'ยังไม่ได้ตั้งรหัสเพลงทั้งหมดใน Cloudflare', busy:'ใส่รหัสผิดหลายครั้ง รอ 1 นาทีแล้วลองใหม่', full:'เพลงทั้งหมดเก็บได้รวม 200,000 เพลง ลบเพลงที่ไม่ใช้ก่อน', lists:'มีชุดเพลงได้ไม่เกิน 50 ชุด ลบชุดที่ไม่ใช้ก่อน', big:'เพลงที่รอบันทึกมากเกินไป เอาออกบางส่วนแล้วบันทึกทีละรอบ' };
 function cenBase(id) { return cenL.find(function(l){ return l.id === id; }); }
 function cenEd(id) { return cenDr[id] || (cenDr[id] = { add:[], del:[] }); }
@@ -2550,13 +2557,60 @@ async function cenCommit(key) {
   if (el('cenPwDlg').open) { el('cenPwErr').textContent = m; el('cenPw').select(); } else toast(m, 'err');
   return false;
 }
-function cenLock() { cenKey = ''; lsSet('yp5_cenkey', ''); renderCen(); }
+function cenLock() { cenKey = ''; lsSet('yp5_cenkey', ''); ssKey(''); renderCen(); renderLogin(); }
+
+// ── เข้าสู่ระบบ ── ค้น YouTube และอ่านช่องใช้โควตา → ต้องมีรหัส (เซิร์ฟเวอร์เป็นคนตรวจ) · ไม่เข้าสู่ระบบใช้ได้เฉพาะเพลงที่มีอยู่
+// เปิดในเครื่องผ่าน server.js → ไม่ต้องเข้าสู่ระบบ
+var loginNext = null;
+function ssKey(v) { try { if (v !== undefined) sessionStorage.setItem('yp5_cenkey', v); return sessionStorage.getItem('yp5_cenkey') || ''; } catch(_) { return ''; } }      // ไม่ได้ให้จำ → อยู่จนปิดแท็บ
+function ytOk() { return !canSync() || !!cenKey; }
+async function ytFetch(p) {
+  var k = canSync() ? cenKey : '', r = await fetch(apiUrl(p), k ? { headers:{ 'X-YP-Key':encodeURIComponent(k) } } : undefined);
+  if (canSync() && r.status === 403) { if (k && k === cenKey) { cenLock(); toast('รหัสผ่านถูกเปลี่ยนแล้ว เข้าสู่ระบบอีกครั้งเพื่อค้น YouTube', 'err'); } throw new Error('login'); }
+  return r;
+}
+function ytAsk(next) { openLogin(); loginNext = next; }      // เข้าสู่ระบบสำเร็จแล้วทำต่อให้เลย
+function openLogin() {
+  var on = !!cenKey; loginNext = null;
+  el('loginIn').hidden = on; el('loginOn').hidden = !on;
+  el('loginPw').value = ''; el('loginErr').textContent = ''; el('loginRem').checked = true;
+  if (!el('loginDlg').open) el('loginDlg').showModal();
+  if (!on) el('loginPw').focus();
+}
+function closeLogin() { loginNext = null; lsSet('yp5_guest', 1); el('loginDlg').close(); }
+async function loginGo() {
+  var k = el('loginPw').value.trim(), r, d = {}; if (el('loginBtn').disabled) return;
+  if (!k) { el('loginErr').textContent = 'ใส่รหัสผ่านก่อน'; el('loginPw').focus(); return; }
+  el('loginBtn').disabled = true; el('loginErr').textContent = '';
+  try { r = await fetch(apiUrl('api/central'), { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({ key:k, ops:[], slim:1 }) }); d = await r.json(); } catch(_) { r = null; }
+  el('loginBtn').disabled = false;
+  if (!r || !r.ok) { el('loginErr').textContent = r && CEN_ERR[d.error] || 'เข้าสู่ระบบไม่ได้ ตรวจอินเทอร์เน็ตแล้วลองใหม่'; el('loginPw').select(); return; }
+  cenKey = k; if (el('loginRem').checked) lsSet('yp5_cenkey', k); else ssKey(k);
+  var next = loginNext; closeLogin(); el('loginPw').value = ''; renderCen(); renderLogin(); toast('เข้าสู่ระบบแล้ว ค้น YouTube ได้เลย', 'ok');
+  if (next) next();
+}
+function logout() { cenLock(); closeLogin(); toast('ออกจากระบบแล้ว ยังค้นและเล่นเพลงที่มีอยู่ได้', 'ok'); }
+function renderLogin() {
+  var b = el('userBtn'), ok = ytOk(); b.hidden = !canSync(); if (b.hidden) return;
+  b.textContent = ok ? '👤' : '🔑 เข้าสู่ระบบ'; b.title = ok ? 'เข้าสู่ระบบแล้ว กดเพื่อออกจากระบบ' : 'เข้าสู่ระบบเพื่อค้นเพลงจาก YouTube'; b.setAttribute('aria-label', b.title);
+  el('urlInput').placeholder = ok ? 'ค้นจากรายการเพลงและ YouTube หรือวาง URL' : 'ค้นจากเพลงที่มีอยู่ หรือวาง URL';
+  el('haveMore').textContent = ok ? '🔍 ค้นเพิ่มจาก YouTube' : '🔑 เข้าสู่ระบบเพื่อค้น YouTube';
+}
+// ไม่ได้เข้าสู่ระบบและไม่มีเพลงที่ตรง
+function noYt(raw, kar) {
+  searchSeq++; searchRaw = raw; haveRaw = ''; findText = kar || raw; if (kar) findKar = true; searchItems = [];
+  el('searchArea').classList.remove('live'); el('searchArea').hidden = false; el('queueArea').hidden = true; renderFound();
+  el('searchTitle').textContent = 'ค้นหา "' + raw + '" ในเพลงที่มีอยู่';
+  el('searchList').innerHTML = '<div class="search-msg">' + (el('plFound').hidden ? 'ไม่พบเพลงนี้ ลองใช้คำอื่น หรือใส่ชื่อศิลปิน' : 'เพลงที่มีอยู่แสดงด้านบน') + '<br><button class="btn-sm" id="noYtBtn">🔑 เข้าสู่ระบบเพื่อค้น YouTube</button></div>';
+  el('noYtBtn').onclick = function(){ ytAsk(function(){ searchSongs(raw, kar); }); };
+}
 
 function initExtras() {
   if (canSync()) {
     cenBoot = cenInit();
+    if (!cenKey && !lsGet('yp5_guest', 0) && !/^#sync=/i.test(location.hash)) openLogin();      // เปิดครั้งแรกในเครื่องนี้
   }
-  resetSigs(); renderListSelects(); renderRemote();
+  resetSigs(); renderListSelects(); renderRemote(); renderLogin();
   el('fxSel').value = fxMode; if (!el('fxSel').value) el('fxSel').value = fxMode = '3';
   if (fxMode !== '0') loadSound(fxSound());
   var m = /^#sync=([a-z0-9]+)$/i.exec(location.hash);

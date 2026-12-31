@@ -54,6 +54,7 @@ button:disabled{background:#2a2a55;color:#a9b6dd;cursor:default;}
 <script src="config.js"></script>
 <script>
 var API = window.YP_API ? window.YP_API.replace(/\/*$/, '/') : '';
+var YT = !API;      // ออนไลน์: มือถือค้นได้เฉพาะเพลงที่มีอยู่ (ค้น YouTube ต้องเข้าสู่ระบบที่จอหลัก)
 var $ = function(i){ return document.getElementById(i); };
 var room = new URLSearchParams(location.search).get('r') || '';
 var store = { get:function(k){ try{ return localStorage.getItem(k); }catch(_){ return null; } }, set:function(k,v){ try{ localStorage.setItem(k,v); }catch(_){} } };
@@ -125,12 +126,13 @@ function renderRec(){
   var hit = all.filter(function(v){ var t = (v.title+' '+v.ch).toLowerCase(); return w.every(function(x){ return t.indexOf(x)>=0; }); });
   var wait = API && cenN && cenQ !== cenKey();      // เซิร์ฟเวอร์ยังค้นคำนี้ไม่เสร็จ
   $('recBox').hidden = !rec.length && !cenN;
-  $('recHint').textContent = !hit.length ? wait ? 'กำลังค้นหา...' : 'ไม่มีในรายการแนะนำ กดค้นหาเพื่อหาจาก YouTube' : hit.length >= 60 && all !== rec ? 'พิมพ์ชื่อเพลงหรือศิลปินในช่องด้านบนเพื่อหาจาก '+(rec.length+cenN).toLocaleString()+' เพลง' : '';
+  $('recHint').textContent = !hit.length ? wait ? 'กำลังค้นหา...' : YT ? 'ไม่มีในรายการแนะนำ กดค้นหาเพื่อหาจาก YouTube' : none() : hit.length >= 60 && all !== rec ? 'พิมพ์ชื่อเพลงหรือศิลปินในช่องด้านบนเพื่อหาจาก '+(rec.length+cenN).toLocaleString()+' เพลง' : '';
   $('rec').innerHTML = ''; recHits = w.length ? hit : [];
   (all === rec ? hit : hit.slice(0,60)).forEach(function(v){ $('rec').appendChild(songRow(v)); });
 }
 $('kara').addEventListener('change', function(){ $('have').hidden = true; cenFind(); });
 $('q').addEventListener('input', function(){ $('have').hidden = true; renderRec(); clearTimeout(cenTimer); cenTimer = setTimeout(cenFind, 300); });
+function none(){ return $('kara').checked ? 'ไม่พบคาราโอเกะเพลงนี้ ลองคำอื่น หรือเอาเครื่องหมาย "เฉพาะคลิปคาราโอเกะ" ออก' : 'ไม่พบเพลงนี้ ลองใช้คำอื่น หรือใส่ชื่อศิลปิน'; }
 function songRow(v){
   var d = document.createElement('div'); d.className = 'song';
   d.innerHTML = '<img alt="" loading="lazy" src="https://i.ytimg.com/vi/'+encodeURIComponent(v.id.slice(0,11))+'/mqdefault.jpg"><div><span class="t">'+esc(v.title)+'</span><span class="muted">'+esc(v.len)+'</span></div><button data-id="'+esc(v.id)+'"></button>';
@@ -148,9 +150,11 @@ $('form').onsubmit = async function(e){
   if (API && cenQ !== cenKey()) { $('found').innerHTML = '<p class="muted" style="padding:16px 0">กำลังค้นหา...</p>'; await cenFind(); if (n !== seq || raw !== $('q').value.trim()) return; $('found').innerHTML = ''; }
   renderRec();
   var got = recHits.filter(function(v){ return !only || /karaoke|คาราโอเก/i.test(v.title); }).length;
-  if (!got) { findYT(); return; }
+  if (!got && YT) { findYT(); return; }
+  if (!got) { if (!recHits.length && $('recBox').hidden) $('found').innerHTML = '<p class="muted" style="padding:16px 0">'+esc(none())+'</p>'; return; }
   $('haveT').textContent = (got >= 60 ? 'มีมากกว่า 60' : 'มี ' + got) + ' เพลงให้เลือกในรายการด้านล่าง'; $('have').hidden = false;
 };
+$('more').hidden = !YT;
 $('more').onclick = function(){ $('have').hidden = true; findYT(); };
 async function findYT(){
   var raw = $('q').value.trim(), only = $('kara').checked, n = ++seq;
