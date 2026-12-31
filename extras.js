@@ -939,7 +939,7 @@ function impBuild(one) {      // one = เฉพาะคลิปที่ว�
 var MV_YES = /(^|[^a-z])(m\/?v|music\s*video|official\s*((u?hd|4k|remaster(ed)?)\s*)*video)(?![a-z])|มิวสิ[คก]\s*วิดีโอ|เอ็มวี/i, MV_NO = /รวมเพลง|long\s*play|playlist|highlight|(ดู|เนื้อหา)\s*mv|pre-?launch|พร้อมกัน\s*\d|lyric|เนื้อเพลง|behind|making of|preview|ตัวอย่าง|ฝึกร้อง|backing track/i;
 function isMv(x) { var v = x.v, t = v.title; return MV_YES.test(t) && !MV_NO.test(t) && !AUTO_BAD.test(t) && !KAR_T.test(t) && v.sec >= 90 && v.sec <= 15*60; }      // Non-Stop MV ที่แยกเป็นรายเพลงได้ก็ไม่เอา เพลงมักซ้ำกับ MV เดี่ยว
 // เพลงที่ค่ายลงแต่เสียงต้นฉบับ ไม่มีมิวสิกวิดีโอ
-var AUD_YES = /official\s*(audio|master)|original\s*master|ต้นฉบับ/i, AUD_NO = /รวมเพลง|รวมฮิต|long\s*play|playlist|medley|เมดเล่ย์|highlight|instrumental|บรรเลง|backing track|preview|ตัวอย่าง|\bcover\b/i;
+var AUD_YES = /official\s*(audio|master)|original\s*master|ต้นฉบับ|super\s*audio\s*cd|lyrics?\s*video\s*version/i, AUD_NO = /รวมเพลง|รวมฮิต|long\s*play|playlist|medley|เมดเล่ย์|highlight|instrumental|บรรเลง|backing track|preview|ตัวอย่าง|\bcover\b/i;
 function isAud(x) { var v = x.v, t = v.title; return AUD_YES.test(t) && !AUD_NO.test(t) && !AUTO_BAD.test(t) && !KAR_T.test(t) && !isMv(x) && v.sec >= 90 && v.sec <= 15*60; }
 // คาราโอเกะ: ชื่อคลิป (รวมที่พิมพ์ผิดบ่อย) หรือเป็นช่องคาราโอเกะที่ไม่ได้เขียนไว้ในชื่อคลิป
 var KAR_T = /k+a+r?a*o+k+e|คารา?โอ?เก|カラオケ|ｶﾗｵｹ|(tj|태진|금영)\s*노래방|卡拉\s*ok|伴奏|ฝึกร้อง|sing[\s-]?along/i, KAR_NO = /teaser|ทีเซอร์|trailer|ตัวอย่างเพลง|เบื้องหลัง|behind the|#?shorts\b|reaction|รีแอค|interview|สัมภาษณ์/i;
@@ -1764,6 +1764,11 @@ var SRC = [
   ["@boyzd","Boyzd","","lmy8r1s7zllhey",""],
   ["@djleekaraoke","ดีเจหลีคาราโอเกะ","","lmy8r1s7zllhey",""],
   ["@musicchannel905","คาราโอเกะเพลงเก่า","","lmy8r1s7zllhey",""],
+  ["@user-ly7ez3xn5p","Songpop smutpong","","","lmy8qz9ygm2d1j"],
+  ["@ลูกทุ่งอมตะ-จ9ฝ","ลูกทุ่งอมตะ","","","lmy8qz9ygm2d1j"],
+  ["@nonsan2020","Nonsan Music Thailand","","","lmy8qz9ygm2d1j"],
+  ["@LukthungSingingDotCom","ร้องเพลงฟังเพลง ดอทคอม","","lmy8r1cvrhead9",""],
+  ["@maesaistudio","Ms Music Cover","","=คาราโอเกะมิดี้",""],
   // ช่องเพลงพิณ: เก็บทุกคลิปที่เป็นพิณ ไม่ว่าจะเขียนว่า MV หรือไม่ (ช่องที่ 6 = ชุดที่เก็บ) · ใช้ชื่อ @ แทนรหัสช่องได้
   ["@ทองเบสทับถนน","ทองเบส ทับถนน","","","","=เพลงพิณ"],
   ["@Tongbenz_Thabtanon","ทองเบนซ์ ทับถนน","","","","=เพลงพิณ"],
