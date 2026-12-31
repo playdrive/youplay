@@ -146,7 +146,7 @@ async function handleSearch(req, res) {
 //   → { title, items:[{ id, title, ch, sec, embed, times:[บรรทัดในคำอธิบายที่มีเวลา] }], more:ยังมีต่อ, miss:จำนวนที่อ่านไม่ได้ }
 //   ใช้โควตา 1 หน่วยต่อ 50 คลิป (คนละก้อนกับการค้นหา)
 // ═══════════════════════════════════════════════════════════
-const LIST_MAX = 500, PLS_MAX = 1000, RE_LIST = /^[A-Za-z0-9_-]{10,64}$/, RE_ONE = /^[A-Za-z0-9_-]{11}$/;
+const LIST_MAX = 500, FEW_MAX = 100, PLS_MAX = 1000, RE_LIST = /^[A-Za-z0-9_-]{10,64}$/, RE_ONE = /^[A-Za-z0-9_-]{11}$/;
 // ลิงก์ช่อง: ch=@ชื่อ, รหัส UC… หรือลิงก์แบบเก่า /c/ชื่อ /user/ชื่อ /ชื่อ → รายการวิดีโอทั้งช่องคือรหัสเดียวกันที่ขึ้นต้นด้วย UU · at=ต่อจากหน้าก่อน "<โทเคน>.<เวลาที่อ่านหน้าแรก>"
 const RE_CH = /^(UC[A-Za-z0-9_-]{22}|@[^\s/?#&]{2,60}|\/(c\/|user\/)?[^\s/?#&]{1,80})$/, RE_AT = /^([A-Za-z0-9_=%-]{2,3000})\.(\d{10,15})$/;
 const upName = (t) => String(t || '').replace(/^Uploads from /, '').trim();
@@ -177,7 +177,7 @@ async function plsByKey(ch) {
   } while (token && lists.length < PLS_MAX);
   return { title, lists, more: !!token };
 }
-async function listByKey(list, v, ch, from) {
+async function listByKey(list, v, ch, from, max) {
   const api = (path, q) => requestJson('https://www.googleapis.com/youtube/v3/' + path + '?' + new URLSearchParams({ ...q, key: YT_KEY }));
   if (ch) {
     const id = ch[0] === '@' ? (((await api('channels', { part: 'id', forHandle: ch })).items || [])[0] || {}).id : ch[0] === '/' ? await chanId(ch) : ch;
@@ -189,7 +189,7 @@ async function listByKey(list, v, ch, from) {
     do {
       const d = await api('playlistItems', { part: 'contentDetails', maxResults: '50', playlistId: list, ...(token ? { pageToken: token } : {}) });
       ids.push(...(d.items || []).map((x) => x.contentDetails.videoId)); token = d.nextPageToken || ''; total = (d.pageInfo || {}).totalResults || 0;
-    } while (token && ids.length < LIST_MAX);
+    } while (token && ids.length < max);
     more = !!token; if (!from) title = upName((((await api('playlists', { part: 'snippet', id: list })).items || [])[0] || { snippet: {} }).snippet.title);
   }
   ids = [...new Set(ids)];
@@ -219,7 +219,7 @@ async function plsByWeb(ch) {
   }
   return { title, lists: [...lists.values()], more: !!token && lists.size >= PLS_MAX };
 }
-async function listByWeb(list, v, ch, from) {
+async function listByWeb(list, v, ch, from, max) {
   const api = (path, q) => requestJson('https://www.youtube.com/youtubei/v1/' + path + '?prettyPrint=false', JSON.stringify({ context: { client: { clientName: 'WEB', clientVersion: '2.20250101.00.00', hl: 'th', gl: 'TH' } }, ...q }));
   if (ch) {
     const id = /^UC/.test(ch) ? ch : await chanId(ch[0] === '@' ? '/' + ch : ch).catch((e) => { if (gone(e)) return ''; throw e; });
@@ -239,13 +239,13 @@ async function listByWeb(list, v, ch, from) {
         if (n.continuationCommand && n.continuationCommand.token) token = n.continuationCommand.token;
         for (const k in n) walk(n[k]);
       })(d.contents || d.onResponseReceivedActions);
-      if (!token || ids.length >= LIST_MAX) break;
+      if (!token || ids.length >= max) break;
       const before = new Set(ids).size; d = await api('browse', { continuation: token });
       if (!d.onResponseReceivedActions) break;
       if (new Set(ids).size === before && ids.length > before) break;
     }
   }
-  ids = [...new Set(ids)].slice(0, LIST_MAX);
+  ids = [...new Set(ids)].slice(0, max);
   const out = []; let at = 0, stop = false;
   await Promise.all(Array.from({ length: 6 }, async () => {
     while (at < ids.length && !stop) {
@@ -254,19 +254,19 @@ async function listByWeb(list, v, ch, from) {
       out[i] = { id: ids[i], title: x.title, ch: x.author, sec: +x.lengthSeconds || 0, embed: (d.playabilityStatus || {}).playableInEmbed !== false, times: timeLines(x.shortDescription) };
     }
   }));
-  const next = ids.length >= LIST_MAX ? token : '';
+  const next = ids.length >= max ? token : '';
   return { title, list, more: !!next, next, miss: ids.length - out.filter(Boolean).length, items: out.filter(Boolean) };
 }
 async function handleList(req, res) {
   const sp = new URL(req.url, 'http://x').searchParams, list = sp.get('list') || '', ch = sp.get('ch') || '', at = sp.get('at') || '', page = at ? RE_AT.exec(at) : null, v = list || ch ? '' : sp.get('v') || '';
   if ((ch ? !RE_CH.test(ch) : !(list ? RE_LIST : RE_ONE).test(list || v)) || (at && (!page || !list))) return sendJson(res, 400, { error: 'bad' });
-  const pl = !!ch && sp.get('pl') === '1', key = (pl ? 'p:' : 'l:') + (ch ? ch.toLowerCase() : list || v) + (page ? ':' + at : ''), now = Date.now(), hit = cache.get(key);
+  const pl = !!ch && sp.get('pl') === '1', few = !!ch && sp.get('few') === '1', key = (pl ? 'p:' : 'l:') + (ch ? ch.toLowerCase() : list || v) + (few ? ':few' : '') + (page ? ':' + at : ''), now = Date.now(), hit = cache.get(key);
   if (hit && now - hit.at < CACHE_MS) return sendJson(res, 200, hit.items);
   hits = hits.filter((t) => now - t < 60000);
   if (hits.length >= RATE_MAX) return sendJson(res, 429, { error: 'busy' });
   hits.push(now);
   try {
-    const d = pl ? await (YT_KEY ? plsByKey : plsByWeb)(ch) : await (YT_KEY ? listByKey : listByWeb)(list, v, ch, page ? page[1] : '');
+    const d = pl ? await (YT_KEY ? plsByKey : plsByWeb)(ch) : await (YT_KEY ? listByKey : listByWeb)(list, v, ch, page ? page[1] : '', few ? FEW_MAX : LIST_MAX);
     if (d.next) d.next += '.' + (page ? page[2] : now);
     if (d.items && !d.items.length && !page) return sendJson(res, 404, { error: 'none' });
     cache.set(key, { at: now, items: d }); if (cache.size > CACHE_MAX) cache.delete(cache.keys().next().value);

@@ -1008,6 +1008,7 @@ function impSave() {
 // ── หาเพลงใหม่จากทุกช่องที่เคยเพิ่มเข้าเพลงทั้งหมด ──
 // ช่องใน SRC เขียนคำว่าคาราโอเกะไว้ในชื่อคลิปทุกช่อง (said) จึงไม่เดาจากชื่อช่อง
 // [รหัสช่อง, ชื่อช่อง, ชุดที่เก็บ MV, คาราโอเกะ, เสียงต้นฉบับ] · ช่องที่เพิ่มเองทีหลังจำไว้ในเครื่อง (yp5_src)
+// '=ชื่อชุด' → ใช้ชุดชื่อนั้น ยังไม่มีชุดนั้น → คาราโอเกะอื่นๆ
 var SRC = [
   ["UCwZaloMTV487ucydmX53lfw","RS KARAOKE","","lmy8r1s7zllhey",""],
   ["UC8GkZ5dlOrw-yN_nkOAIzPA","RSMUSIC-X","lmy8qzoewah78o","lmy8r1s7zllhey",""],
@@ -1043,12 +1044,121 @@ var SRC = [
   ["UCGCNIdJPo0ZFkVbo_IBo9eQ","MUSIC TRAIN OFFICIAL","lmy8qzoewah78o","lmy8r1s7zllhey",""],
   ["UC56xRR24xJffSTQv1i6JbQw","Kita Music","lmy8qzoewah78o","","lmy8qzoewah78o"],
   ["UCCrjggBSP0vBEceOg3DEyhg","Parinam Music","lmy8qzoewah78o","",""],
-  ["UC0WW0DIFbJdpSXVFUQqEIrA","MINIMAL RECORDS","lmy8qzoewah78o","",""]
+  ["UC0WW0DIFbJdpSXVFUQqEIrA","MINIMAL RECORDS","lmy8qzoewah78o","",""],
+  ["UCa098AV5ikPS_AahDPHX4vg","ไหทองคํา เรคคอร์ด","lmy8qz9ygm2d1j","lmy8r1cvrhead9",""],
+  ["UCzPgA-SPK2sAmIgarqnA7yw","บังเอิญ มิวสิค","lmy8qz9ygm2d1j","lmy8r1cvrhead9",""],
+  ["UCwBTbBn6TN_XEkfMkW4lXEA","จอนนี่มือปราบอินดี้ official","lmy8qz9ygm2d1j","lmy8r1cvrhead9",""],
+  ["UCol982ImShyUvAeo11yrmmQ","ค่ายเพลง ได้หมดถ้าสดชื่น","lmy8qz9ygm2d1j","lmy8r1cvrhead9",""],
+  ["UCbOCVDOZathZT3kmUcVo8pQ","Sing Music Channel","lmy8qz9ygm2d1j","lmy8r1cvrhead9",""],
+  ["UClVFAzFi6-0hjE5_Y0mdyjg","จอจาน ยอยักษ์ โปรดักชั่น","lmy8qz9ygm2d1j","lmy8r1cvrhead9",""],
+  ["UCKjA_1gXhZxq_y6vkfMRlbQ","แปดแสนซาวด์ Official","lmy8qz9ygm2d1j","lmy8r1cvrhead9",""],
+  ["UCOyJsvIgGBQgglBnStOB21Q","SOUND ME HANG Official","lmy8qz9ygm2d1j","lmy8r1cvrhead9",""],
+  ["UCXWtlcHX4rzRuOuXR1sxRrw","ภู่กันเร็คคอร์ด","lmy8qz9ygm2d1j","lmy8r1cvrhead9",""],
+  ["UC3G8jfg4EeV5V0jIkTDf-iQ","KRATOMNOI RECORD","lmy8qz9ygm2d1j","lmy8r1cvrhead9",""],
+  ["UCv5lt6mI_Otg2NapdIScJKQ","อ้อมฮัก มิวสิค","lmy8qz9ygm2d1j","lmy8r1cvrhead9",""],
+  ["UCrpFvxSZViG6JHL1LacNTqg","สาวน้อยลําเพลินอินดี้ เรคคอร์ด","lmy8qz9ygm2d1j","lmy8r1cvrhead9",""],
+  ["UChLDSdfB0ynYXTHB6m5iPwg","RecordSurprise Thailand","lmy8qz9ygm2d1j","lmy8r1cvrhead9",""],
+  ["UCu5tM-7M-JZVkagEZTuheww","TIG Record","lmy8qz9ygm2d1j","lmy8r1cvrhead9",""],
+  ["UC3XGqVZqxxD9DsZbP9f5dJw","โฟร์เอส (4S Thailand)","lmy8qz9ygm2d1j","lmy8r1cvrhead9",""],
+  ["UCymN26Slw16Wrb-Dx0SJX-w","TMG Record Channel","lmy8qz9ygm2d1j","lmy8r1cvrhead9",""],
+  ["UCPJstSnMCyJQrcQf2StKKfg","PARAHUT MUSIC CHANNEL","lmy8qz9ygm2d1j","lmy8r1cvrhead9",""],
+  ["UCszIOWyFIhGd9KGtKy4ft8A","หรอยหลาย มิวสิค","lmy8qz9ygm2d1j","lmy8r1cvrhead9",""],
+  ["UCQvw3llRd3pf2VhQTR7HbRw","เสือสองเล Channel","lmy8qz9ygm2d1j","lmy8r1cvrhead9",""],
+  ["UCt6tkvp36BAUb_mj9AiBBXw","ขวางหวันมิวสิค","lmy8qz9ygm2d1j","lmy8r1cvrhead9",""],
+  ["UCzeNKCHuyc59nkPdGeMhckQ","คนเมือง เร็คคอร์ด","lmy8qz9ygm2d1j","lmy8r1cvrhead9",""],
+  ["UCqY42l-gLz78_gR5NBG28cw","kiddorecords","lmy8qzoewah78o","lmy8r1s7zllhey",""],
+  ["UCVY7OjSun9X10PtQOcchLjg","HolyFox Records","lmy8qzoewah78o","lmy8r1s7zllhey",""],
+  ["UCQwK580aMqrJD5oPhGo16Vw","DAZZ RECORDS","lmy8qzoewah78o","lmy8r1s7zllhey",""],
+  ["UCzkWXWce9ae3l56JJ_VPs6w","Kicks Records","lmy8qzoewah78o","lmy8r1s7zllhey",""],
+  ["UC5wn35qRgrFSimnnjEKLQcQ","Home Run Music","lmy8qzoewah78o","lmy8r1s7zllhey",""],
+  ["UCQTrdwQdPD_xkHwwqKsaOwA","Vom Records","lmy8qzoewah78o","lmy8r1s7zllhey",""],
+  ["UCFrPKUn6FTB5SwwWxfIfaww","FLYP ENTERTAINMENT","lmy8qzoewah78o","lmy8r1s7zllhey",""],
+  ["UCPV9Kys_l4RO6J7sGD23h6g","RatsRecords","lmy8qzoewah78o","lmy8r1s7zllhey",""],
+  ["UC8Nd9n_9HtewVWjn5A_fnng","BANANA RECORD","lmy8qzoewah78o","lmy8r1s7zllhey",""],
+  ["UCOOz33ai-EJi-gOJEGsaNZQ","LIT Entertainment","lmy8qzoewah78o","lmy8r1s7zllhey",""],
+  ["UChvk1ez0-qeKEn12-CYxrzQ","TADA LABELS","lmy8qzoewah78o","lmy8r1s7zllhey",""],
+  ["UCg0kjMHOtNTz4XIkQFlvrMw","Grand Ivory Record","lmy8qzoewah78o","lmy8r1s7zllhey",""],
+  ["UCYilQrr9oWIqdaYH2FExIww","Muzik Move","lmy8qzoewah78o","lmy8r1s7zllhey",""],
+  ["UCiJcM95iuhvQoGkmz30eV1w","GeneLab","lmy8qzoewah78o","lmy8r1s7zllhey",""],
+  ["UC1P868ABQLa8cq-W9edpa1g","Panda Records","lmy8qzoewah78o","lmy8r1s7zllhey",""],
+  ["UCXdx1u5axJtWtjQlXueowyw","NewEchoes","lmy8qzoewah78o","lmy8r1s7zllhey",""],
+  ["UC4q3wc5J6GFB-twQ1qgI4AQ","Newlights Records","lmy8qzoewah78o","lmy8r1s7zllhey",""],
+  ["UCAKWTd0IXfXyOPW2MIvVgXw","Lemon Factory","lmy8qzoewah78o","lmy8r1s7zllhey",""],
+  ["UCQ_3dz767tscyoS6zWzG7Yw","Summer Disc Music Label","lmy8qzoewah78o","lmy8r1s7zllhey",""],
+  ["UCuZVQdqMptfCbjI6kdJyzEw","Parttimeanalog.record","lmy8qzoewah78o","lmy8r1s7zllhey",""],
+  ["UCfuNSe9fJaNRkeVDA8fYcVQ","TOBY RECORDS THAILAND","lmy8qzoewah78o","lmy8r1s7zllhey",""],
+  ["UCYsiapOdvTvEY_v8A7THWeQ","YUPP!","lmy8qzoewah78o","lmy8r1s7zllhey",""],
+  ["UCRHhB1EVy0kfISY6_IOauxg","High Cloud Entertainment","lmy8qzoewah78o","lmy8r1s7zllhey",""],
+  ["UCrLjFQpNugVKuOEPMiLadMg","Def Jam Thailand","lmy8qzoewah78o","lmy8r1s7zllhey",""],
+  ["UCThgynkYTc1JxWViNA80BMw","JUICEY","lmy8qzoewah78o","lmy8r1s7zllhey",""],
+  ["UCfRzWhox-wIU0cxRqym25Fw","Khaosan Entertainment","lmy8qzoewah78o","lmy8r1s7zllhey",""],
+  ["UCKGvGtAvGIVr-eAGWefBQHA","นิธิทัศน์ (Nititad)","lmy8qzoewah78o","lmy8r1s7zllhey","lmy8qzoewah78o"],
+  ["UCnm6ohF4dI3h9GiIUTtKxfg","Rose Media & Entertainment","lmy8qzoewah78o","lmy8r1s7zllhey","lmy8qzoewah78o"],
+  ["UCSAjVooLvMx3x3vndeQlTlw","Onpa Music","lmy8qzoewah78o","","lmy8qzoewah78o"],
+  ["UCYi9TC1HC_U2kaRAK6I4FSQ","Stingray Karaoke","","=คาราโอเกะสากล",""],
+  ["UCrk8mp-ugqtAbjif6JARjlw","Zoom Karaoke Official","","=คาราโอเกะสากล",""],
+  ["UCwXOPyNfdUIhsM4NykfhPFw","CC Karaoke","","=คาราโอเกะสากล",""],
+  ["UC8saA2uSz4hIUAo31Y5cM2w","MrEntertainerKaraoke","","=คาราโอเกะสากล",""],
+  ["UCbqcG1rdt9LMwOJN4PyGTKg","KaraFun Karaoke","","=คาราโอเกะสากล",""],
+  ["UCWLqO9ztz16a_Ko4YB9PnFQ","PARTY TYME KARAOKE CHANNEL","","=คาราโอเกะสากล",""],
+  ["UCZUhx8ClCv6paFW7qi3qljg","TJ Karaoke","","lmy8r2a7z0x7wn",""],
+  ["UCDqaUIUSJP5EVMEI178Zfag","금영 KY Karaoke","","lmy8r2a7z0x7wn",""],
+  ["UCutZyApGOjqhOS-pp7yAj4Q","Atomic Karaoke...","","lmy8r2gyfashbo",""],
+  ["UCDLqtHV6wYG-6Q44VDg0rdg","One OPM Karaoke","","lmy8r2gyfashbo",""],
+  ["UCathSGF4dpmAsDtPlKMvMbA","Karaoke Piano","","lmy8r2gyfashbo",""],
+  ["UCVXZLZtF52JYiHI2pnlCvsw","Kara TF Channel","","lmy8r2gyfashbo",""],
+  ["UC1tk9F5-MGXEq4LWnjmrtpA","カラオケ歌っちゃ王","","lmy8r2gyfashbo",""],
+  ["UCZ3ryrdsdqezi2q-AfRw6Rw","生音風カラオケ屋","","lmy8r2gyfashbo",""],
+  ["UCDDrK_x89CQ3o_BTtK_SoIw","Tk Soundlao","lmy8r0hdjmzsyq","lmy8r2gyfashbo",""],
+  ["UCweOkPb1wVVH0Q0Tlj4a5Pw","1theK (원더케이)","lmy8r0azkna3p1","",""],
+  ["UCEf_Bc-KVd7onSeifS3py9g","SMTOWN","lmy8r0azkna3p1","",""],
+  ["UC3IZKseVpdzPSBaWxBxundA","HYBE LABELS","lmy8r0azkna3p1","",""],
+  ["UCaO6TYtlC8U5ttz62hTrZgg","JYP Entertainment","lmy8r0azkna3p1","",""],
+  ["UCYDmx2Sfpnaxg488yBpZIGg","STARSHIP","lmy8r0azkna3p1","",""],
+  ["UCQi67q4kGdmnJaRzX81uK5g","YG ENTERTAINMENT","lmy8r0azkna3p1","",""],
+  ["UCOmHUn--16B90oW2L6FRR3A","BLACKPINK","lmy8r0azkna3p1","",""],
+  ["UCPcF3KTqhD67ADkukx_OeDg","滾石唱片 ROCK RECORDS","lmy8r02lr1fi23","",""],
+  ["UCEsinqZjZ11w0T9ZvyKIr6A","福茂唱片","lmy8r02lr1fi23","",""],
+  ["UCgQ8olRhkepJWlVF9IVmPGQ","UNIVERSAL MUSIC TAIWAN 環球音樂","lmy8r02lr1fi23","",""],
+  ["UC7ovu6a8ydIbDy0fAKmoZ9A","相信音樂BinMusic","lmy8r02lr1fi23","",""],
+  ["UCStpPtoeQUYII1Jsbl0qf8A","華納音樂 Warner Music Taiwan","lmy8r02lr1fi23","",""],
+  ["UCCsUQXwhDj4iVlhG4VCq6Kg","華研國際","lmy8r02lr1fi23","",""],
+  ["UCs9f8LhgPIEmERSfn5zsc_A","英皇娛樂 eeg music","lmy8r02lr1fi23","",""],
+  ["UCa2kD29VbGw5BAKJD2naREA","universalmusichk","lmy8r02lr1fi23","",""],
+  ["UCd7PrpU3WR60jMEZu4rCqzg","豪記唱片 HCM Music","lmy8r02lr1fi23","",""],
+  ["UCTZbyOkKg3i_doibCL6MQqQ","鄧麗君 Teresa Teng テレサ・テン","lmy8r02lr1fi23","",""],
+  ["UC8CU5nVhCQIdAGrFFp4loOQ","周杰倫 Jay Chou","lmy8r02lr1fi23","",""],
+  ["UCd91HSXKhsIv8PIjNrDByHQ","JJ Lin林俊傑","lmy8r02lr1fi23","",""],
+  ["UCsLWG2t7n9LFsvH0wR2rtpw","GEM鄧紫棋","lmy8r02lr1fi23","",""],
+  ["UCWEtnEiVwUy7mwFeshyAWLA","RHINO","lmy8qzvyforp9c","",""],
+  ["UCiMhD4jzUqG-IgPzUmmytRQ","Queen Official","lmy8qzvyforp9c","",""],
+  ["UCYPs4y5esNqx6ax1CxZws6Q","ABBA","lmy8qzvyforp9c","",""],
+  ["UCD9sCcKXnFxMeuFoNayVxeQ","beegees","lmy8qzvyforp9c","",""],
+  ["UCPH9tUyrdCyygc8xIHJenNQ","Westlife","lmy8qzvyforp9c","",""],
+  ["UC1OR2YNQLZJYFdQjFrPWvVw","Backstreet Boys","lmy8qzvyforp9c","",""],
+  ["UCLIx3q_0KLVHAxgxsvh_vSQ","Air Supply","lmy8qzvyforp9c","",""],
+  ["UCcvnDgwSH5Dl2b3Bxfz4OCQ","Scorpions","lmy8qzvyforp9c","",""],
+  ["UCkBwnm7GOfYHsacwUjriC-w","Bon Jovi","lmy8qzvyforp9c","",""],
+  ["UC_yGU4qz9zAjEWLQxCg9NZQ","Céline Dion","lmy8qzvyforp9c","",""],
+  ["UCurpiDXSkcUbgdMwHNZkrCg","Mariah Carey","lmy8qzvyforp9c","",""],
+  ["UC7fzrpTArAqDHuB3Hbmd_CQ","Whitney Houston","lmy8qzvyforp9c","",""],
+  ["UC5OrDvL9DscpcAstz7JnQGA","Michael Jackson","lmy8qzvyforp9c","",""],
+  ["UCM3iG_kXUM_9HHVIDI7vEtg","lionelrichie","lmy8qzvyforp9c","",""],
+  ["UCsRM0YB_dabtEPGPTKo-gcw","Adele","lmy8qzvyforp9c","",""],
+  ["UCBVjMGOIkavEAhyqpxJ73Dw","Maroon 5","lmy8qzvyforp9c","",""],
+  ["UCDPM_n1atn2ijUwHd0NNRQw","Coldplay","lmy8qzvyforp9c","",""],
+  ["UCqECaJ8Gagnn7YCbPEzWH6g","Taylor Swift","lmy8qzvyforp9c","",""],
+  ["UC0C-w0YjGpqDXGB8IHb662A","Ed Sheeran","lmy8qzvyforp9c","",""],
+  ["UCoUM-UJ7rirJYP8CQ0EIaHA","Bruno Mars","lmy8qzvyforp9c","",""],
+  ["UC6KEU5-KSTszEOOnAl8ZwPQ","KING RECORDS","lmy8r0hdjmzsyq","",""],
+  ["UC3vg17IZ1IV73xx069jG44w","OFFICIAL HIGE DANDISM","lmy8r0hdjmzsyq","",""],
+  ["UCNlU3oSU8UnJ_V9uMB-cPOg","Musica Studios","lmy8r0hdjmzsyq","",""]
 ], SRC_KIND = { mv:'MV', kar:'คาราโอเกะ', aud:'เสียงต้นฉบับ' }, SRC_PAGES = 4;
 var srcMine = lsGet('yp5_src', {}), upd = null, updSeq = 0;
 function srcAll() {      // เฉพาะชนิดที่ชุดปลายทางยังอยู่
-  var m = {}, ids = new Set(cenAll().filter(function(l){ return !l.drop; }).map(function(l){ return l.id; }));
-  SRC.forEach(function(s){ m[s[0]] = { id:s[0], t:s[1], mv:s[2], kar:s[3], aud:s[4], said:true }; });
+  var m = {}, own = cenAll().filter(function(l){ return !l.drop; }), ids = new Set(own.map(function(l){ return l.id; }));
+  function at(v){ return v && v[0] === '=' ? (own.find(function(l){ return l.name.trim() === v.slice(1); }) || { id:'lmy8r2gyfashbo' }).id : v; }
+  SRC.forEach(function(s){ m[s[0]] = { id:s[0], t:s[1], mv:s[2], kar:at(s[3]), aud:s[4], said:true }; });
   Object.keys(srcMine).forEach(function(id){ if (/^UC[\w-]{22}$/.test(id)) m[id] = Object.assign({ id:id }, m[id], srcMine[id]); });
   return Object.keys(m).map(function(id) {
     var s = Object.assign({}, m[id]); s.k = Object.keys(SRC_KIND).filter(function(k){ return s[k] && ids.has(s[k]); }); return s;
@@ -1074,17 +1184,21 @@ function updPick(s, vids, have) {
   return { met:i < a.length, items:a.slice(0, i).filter(function(x){ return !x.had; }) };
 }
 async function updRead(s, have, live) {
-  var q = 'ch=' + s.id, vids = [], list = '', tries = 0, n = 0, p;
+  // ครั้งแรกขอแค่ 100 คลิปล่าสุด (few) ส่วนใหญ่พอแล้ว ประหยัดโควตา · top = คลิปล่าสุดตอนที่ตรวจแล้วไม่มีอะไรใหม่ → อ่านถึงตรงนั้นพอ
+  var q = 'ch=' + s.id + '&few=1', vids = [], list = '', tries = 0, busy = 0, n = -1, kinds = '|' + s.k.join(), p, r;
+  function end(a) { if (!a.length && vids[0] && live()) srcSet(s.id, { top:vids[0].id + kinds }); return a; }
   while (n < SRC_PAGES) {
     try { p = await impAsk(q); } catch(e) {
-      if (!live() || ++tries > 2 || e.message === '404') throw e;
+      if (!live() || (e.message === '429' ? ++busy > 8 : ++tries > 2) || e.message === '404') throw e;
       await new Promise(function(ok){ setTimeout(ok, e.message === '429' ? 15000 : 1500); }); continue;
     }
-    n++; list = list || p.list; vids = vids.concat(p.items); var r = updPick(s, vids, have);
-    if (r.met || !p.next || !live()) return r.items;
+    n++; list = list || p.list; vids = vids.concat(p.items);
+    var old = vids.findIndex(function(v){ return v.id + kinds === s.top; }); if (old >= 0) vids = vids.slice(0, old + 1);
+    r = updPick(s, vids, have);
+    if (r.met || old >= 0 || !p.next || !live()) return end(r.items);
     q = 'list=' + list + '&at=' + encodeURIComponent(p.next);
   }
-  return r.items;
+  return end(r.items);
 }
 async function openUpd() {
   var seq = ++updSeq, src = srcAll().filter(function(s){ return !s.off; }), have = new Set(), done = 0, at = 0, bad = [], live = function(){ return seq === updSeq && el('updDlg').open; };

@@ -54,7 +54,7 @@ const newSince = () => { const d = new Date(); return new Date(Date.UTC(d.getUTC
 const isNew = (t) => { const m = /(\d+)\s*(ปี|year)/i.exec(t); return !!t && (!m || +m[1] < NEW_YEARS); };
 
 // ── รายการใน playlist ของ YouTube ── ใช้โควตา 1 หน่วยต่อ 50 คลิป (คนละก้อนกับการค้นหา)
-const LIST_MAX = 500, PLS_MAX = 1000, RE_PL = /^[A-Za-z0-9_-]{10,64}$/, RE_ONE = /^[A-Za-z0-9_-]{11}$/;
+const LIST_MAX = 500, FEW_MAX = 100, PLS_MAX = 1000, RE_PL = /^[A-Za-z0-9_-]{10,64}$/, RE_ONE = /^[A-Za-z0-9_-]{11}$/;
 // ลิงก์ช่อง: ch=@ชื่อ, รหัส UC… หรือลิงก์แบบเก่า /c/ชื่อ /user/ชื่อ /ชื่อ → รายการวิดีโอทั้งช่องคือรหัสเดียวกันที่ขึ้นต้นด้วย UU · at=ต่อจากหน้าก่อน "<โทเคน>.<เวลาที่อ่านหน้าแรก>"
 const RE_CH = /^(UC[A-Za-z0-9_-]{22}|@[^\s/?#&]{2,60}|\/(c\/|user\/)?[^\s/?#&]{1,80})$/, RE_AT = /^([A-Za-z0-9_=%-]{2,3000})\.(\d{10,15})$/;
 const upName = (t) => String(t || '').replace(/^Uploads from /, '').trim();
@@ -75,19 +75,19 @@ const isoSec = (t) => { const m = /^P(?:(\d+)D)?T?(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)
 export class Search extends DurableObject {
   hits = [];
 
-  async list(list, v, ch, at, pl) {
+  async list(list, v, ch, at, pl, few) {      // few → ขอแค่ 100 คลิปล่าสุดของช่อง (หาเพลงใหม่)
     const page = at ? RE_AT.exec(at) : null;
     if (ch ? !RE_CH.test(ch) : !(list ? RE_PL : RE_ONE).test(list || v || '')) return { status: 400, error: 'bad' };
     if (at && (!page || !list)) return { status: 400, error: 'bad' };
     if (!this.env.YOUTUBE_API_KEY) return { status: 502, error: 'upstream' };
-    const store = this.ctx.storage, now = Date.now(), key = (ch && pl ? 'p2:' : 'l2:') + (ch ? ch.toLowerCase() : list || v) + (page ? ':' + page[2] + ':' + page[1].slice(-300) : ''), hit = await store.get(key);
+    const store = this.ctx.storage, now = Date.now(), key = (ch && pl ? 'p2:' : 'l2:') + (ch ? ch.toLowerCase() : list || v) + (ch && few ? ':few' : '') + (page ? ':' + page[2] + ':' + page[1].slice(-300) : ''), hit = await store.get(key);
     const out = (d, t) => ({ status: 200, ...d, next: d.next ? d.next + '.' + (page ? page[2] : t) : '' });
     if (hit && now - hit.at < KEY_CACHE_MS) return out(hit.d, hit.at);
     this.hits = this.hits.filter((t) => now - t < 60000);
     if (this.hits.length >= RATE_MAX) return { status: 429, error: 'busy' };
     this.hits.push(now);
     try {
-      const d = ch && pl ? await this.lists(ch) : await this.videos(list, v, ch, page ? page[1] : '');
+      const d = ch && pl ? await this.lists(ch) : await this.videos(list, v, ch, page ? page[1] : '', ch && few ? FEW_MAX : LIST_MAX);
       if (d.items && !d.items.length && !page) return { status: 404, error: 'none' };
       try { await store.put(key, { at: now, d }); if (!(await store.getAlarm())) await store.setAlarm(now + KEY_CACHE_MS); } catch (_) {}   // ใหญ่เกินเก็บ → ไม่จำ
       return out(d, now);
@@ -112,7 +112,7 @@ export class Search extends DurableObject {
     return { title, lists, more: !!token };
   }
 
-  async videos(list, v, ch, from) {
+  async videos(list, v, ch, from, max) {
     const api = (path, q) => this.api(path, q);
     if (ch) {
       const id = await this.chan(ch);
@@ -124,7 +124,7 @@ export class Search extends DurableObject {
       do {
         const d = await api('playlistItems', { part: 'contentDetails', maxResults: '50', playlistId: list, ...(token ? { pageToken: token } : {}) });
         ids.push(...(d.items || []).map((x) => x.contentDetails.videoId)); token = d.nextPageToken || ''; total = (d.pageInfo || {}).totalResults || 0;
-      } while (token && ids.length < LIST_MAX);
+      } while (token && ids.length < max);
       more = !!token;
       if (!from) title = upName((((await api('playlists', { part: 'snippet', id: list })).items || [])[0] || { snippet: {} }).snippet.title);
     }
@@ -469,7 +469,7 @@ async function route(req, env, url) {
   if (req.method === 'GET') {
     if (p === '/api/health') return json({ status: 'ok', app: 'play', ts: Date.now() });
     if (p === '/api/search') return reply(await one(env.SEARCH, 'all').query(url.searchParams.get('q'), url.searchParams.get('new') === '1', url.searchParams.get('keep') === '1', +url.searchParams.get('page')));
-    if (p === '/api/list') return reply(await one(env.SEARCH, 'all').list(url.searchParams.get('list'), url.searchParams.get('v'), url.searchParams.get('ch'), url.searchParams.get('at'), url.searchParams.get('pl') === '1'));
+    if (p === '/api/list') return reply(await one(env.SEARCH, 'all').list(url.searchParams.get('list'), url.searchParams.get('v'), url.searchParams.get('ch'), url.searchParams.get('at'), url.searchParams.get('pl') === '1', url.searchParams.get('few') === '1'));
     if (p === '/api/central') return central(req);
     if (p === '/api/request') {
       const room = url.searchParams.get('room') || '';
