@@ -115,7 +115,7 @@ body{font-family:'Sarabun',sans-serif;background:var(--bg);color:var(--txt);heig
 .q-now{font-size:15px;color:var(--txt2);line-height:1.5;overflow-wrap:anywhere;}
 .q-now b{color:var(--g);font-size:18px;}
 .q-acts{display:flex;gap:6px;}
-.q-acts .btn{flex:1;}
+.q-acts .btn{flex:1;min-width:0;padding-inline:8px;} .q-acts .btn-sm{padding-inline:9px;flex-shrink:0;}
 .q-acts .btn:disabled{opacity:.4;cursor:default;box-shadow:none;}
 .q-gap{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:15px;color:var(--txt2);}
 .q-gap select{color:var(--txt);}
@@ -234,10 +234,13 @@ body:has(.qr-mini:not([hidden])) .toasts{margin-bottom:150px;}   /* ข้อค
 .login-card .cen-rem{display:flex;align-items:center;gap:8px;margin:6px 0 18px;} .login-card .btn,.login-card .btn-sm{width:100%;min-height:48px;font-size:17px;justify-content:center;} .login-card .btn-sm{margin-top:10px;color:var(--txt);}
 #haveMore{color:var(--txt);margin-left:auto;} .search-area:not(.live) #haveMore,.search-area.live #searchList{display:none;}
 .search-area .queue-area{grid-template-columns:repeat(auto-fill,minmax(230px,1fr));}
-.pl-found{flex-shrink:0;max-height:45%;overflow-y:auto;border-bottom:1px solid var(--bdr);background:var(--s1);padding:0 12px 6px;}
+.pl-found{flex-shrink:0;max-height:45%;min-height:min(120px,100%);overflow-y:auto;border-bottom:1px solid var(--bdr);background:var(--s1);padding:0 12px 6px;}
 .pl-found[hidden]{display:none;}
 .find-bar{display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px;padding:8px 12px;border-bottom:1px solid var(--bdr);flex-shrink:0;} .find-bar[hidden]{display:none;}
-.find-bar>div{display:flex;flex-wrap:wrap;align-items:center;gap:6px;max-width:100%;} .find-to{margin-left:auto;min-width:0;} .find-to select{width:220px;min-width:0;flex:0 1 auto;font-size:16px;font-weight:400;padding:7px 10px;}
+.find-bar>div{display:flex;flex-wrap:wrap;align-items:center;gap:6px;max-width:100%;} .find-to{margin-left:auto;min-width:0;} .find-to select{width:170px;min-width:0;flex:0 1 auto;font-size:16px;font-weight:400;padding:7px 10px;}
+#artDlg{width:min(860px,94vw);} #rndDlg{width:min(560px,94vw);} .art-top{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px;} .art-top input{flex:1 1 220px;min-width:0;font-size:16px;} .art-top>div{display:flex;gap:6px;} :is(.art-top,.art-tabs,.art-grid) .btn-sm{color:var(--txt);font-size:16px;} :is(.art-top,.art-tabs) .on{color:var(--g);border-color:var(--g);}
+.art-tabs{display:flex;flex-wrap:wrap;gap:4px;margin-top:10px;max-height:122px;overflow-y:auto;} .art-tabs .btn-sm{min-width:36px;padding:4px 8px;justify-content:center;}
+.art-grid{height:max(150px,min(46vh,480px,calc(92vh - 400px)));overflow-y:auto;margin-top:10px;display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:6px;align-content:start;} .art-grid .btn-sm{display:flex;justify-content:space-between;align-items:center;gap:8px;min-height:44px;text-align:left;} .art-grid span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;} .art-grid small{font-size:14px;color:var(--txt2);} .src-none{padding:14px 4px;grid-column:1/-1;} #rndList{margin-top:12px;min-height:180px;}
 .find-bar .on{color:var(--g);border-color:var(--g);} .find-bar button:disabled{opacity:.45;cursor:default;} .find-bar button:focus-visible{outline:2px solid var(--g);outline-offset:1px;}
 .search-area.live .pl-found{max-height:none;flex:0 1 auto;}
 .pl-found h4{position:sticky;top:0;background:var(--s1);font-size:16px;color:var(--g);padding:10px 0 6px;}
@@ -462,6 +465,7 @@ input[type=range].vslider::-webkit-slider-thumb{-webkit-appearance:none;width:12
     <button class="btn-sm" id="findBtn" onclick="handleInput()">🔍 ค้นหา</button>
   </div>
   <div class="top-acts">
+  <button class="btn-sm" id="artBtn" onclick="openArt()" title="ดูรายชื่อศิลปินทั้งหมด แล้วเลือกฟังหรือร้องทีละคน">👤 ศิลปิน</button>
   <button class="btn-sm" id="autoBtn" onclick="openAuto()" title="สุ่มเพลงจาก YouTube ให้ฟังเรื่อยๆ ไม่ต้องค้นหา">📻 เล่นเพลงต่อเนื่อง</button>
   <button class="btn-sm" id="modeBtn" onclick="toggleMode()" title="ค้นและแสดงเฉพาะคลิปที่ชื่อมีคำว่า คาราโอเกะ / karaoke">🎤 คาราโอเกะ</button>
   <button class="btn-sm yt-btn" onclick="openYT()" title="เปิดเว็บ YouTube ในแท็บใหม่"><img src="youtube-logo.svg" alt="เปิดเว็บ YouTube" width="93" height="20"></button>
@@ -515,9 +519,9 @@ input[type=range].vslider::-webkit-slider-thumb{-webkit-appearance:none;width:12
       </div>
       <div class="find-bar" id="findBar" hidden>
         <div role="group" aria-label="แสดงเฉพาะ"><button class="btn-sm" id="fkAll" onclick="setFind('')"></button><button class="btn-sm" id="fkSong" onclick="setFind('song')"></button><button class="btn-sm" id="fkKar" onclick="setFind('kar')"></button><button class="btn-sm" id="fkArt" onclick="setArt(!findArtOn())" title="แสดงเฉพาะเพลงที่คำค้นเป็นชื่อศิลปิน ไม่ใช่ชื่อเพลง ใช้คู่กับเพลงหรือคาราโอเกะได้"></button></div>
-        <div class="find-to"><select class="pl-select" id="findTo" aria-label="เพิ่มเข้ารายการเพลงไหน" onchange="findDest=this.value;renderFindBar()"></select><button class="btn" id="findAdd" onclick="findAddAll()"></button></div>
+        <div class="find-to"><select class="pl-select" id="findTo" aria-label="เพิ่มเข้ารายการเพลงไหน" onchange="findDest=this.value;renderFindBar()"></select><button class="btn-sm" id="findPlay" onclick="this.blur();findPlay()" title="เล่นทุกเพลงที่กรองอยู่ต่อกัน โดยไม่ต้องเพิ่มเข้ารายการเพลง">▶ เล่นทั้งหมด</button><button class="btn" id="findAdd" onclick="findAddAll()"></button></div>
       </div>
-      <div class="pl-found" id="plFound" hidden></div>
+      <div class="pl-found" id="plFound" tabindex="-1" hidden></div>
       <div class="queue-area" id="searchList"></div>
     </div>
 
@@ -550,6 +554,7 @@ input[type=range].vslider::-webkit-slider-thumb{-webkit-appearance:none;width:12
         <div class="q-now" id="qNow"></div>
         <div class="q-acts">
           <button class="btn" id="qNextBtn" onclick="singNext()">▶ เรียกคิวถัดไป</button>
+          <button class="btn-sm" id="rndBtn" onclick="openRnd()" title="สุ่มเพลงให้ร้อง" aria-label="สุ่มเพลงให้ร้อง">🎲</button>
           <button class="btn-sm" id="annBtn" onclick="openAnn()" title="ข้อความวิ่งบนจอ 2" aria-label="ข้อความวิ่งบนจอ 2">📢</button>
           <button class="btn-sm" onclick="openLog()" title="เพลงที่ร้องแล้ว และเพลงประจำของแต่ละคน" aria-label="เพลงที่ร้องแล้ว และเพลงประจำของแต่ละคน">🎵</button>
           <button class="btn-sm" onclick="clearQueue()" title="ล้างคิวทั้งหมด" aria-label="ล้างคิวทั้งหมด">🧹</button>
@@ -775,6 +780,24 @@ input[type=range].vslider::-webkit-slider-thumb{-webkit-appearance:none;width:12
   </div>
 </dialog>
 
+<dialog class="dlg" id="artDlg">
+  <h3>ศิลปินทั้งหมด</h3>
+  <p id="artSum" role="status"></p>
+  <div class="art-top"><input id="artQ" type="search" autocomplete="off" placeholder="หาชื่อศิลปิน" aria-label="หาชื่อศิลปิน" oninput="renderArt()">
+    <div role="group" aria-label="นับเฉพาะ"><button type="button" class="btn-sm" id="artAll" onclick="artKar=false;renderArt()">ทั้งหมด</button><button type="button" class="btn-sm" id="artK" onclick="artKar=true;renderArt()">🎤 คาราโอเกะ</button></div></div>
+  <div class="art-tabs" id="artTabs" role="group" aria-label="อักษรขึ้นต้น"></div>
+  <div class="art-grid" id="artGrid"></div>
+  <div class="dlg-acts"><button type="button" class="btn-sm" onclick="document.getElementById('artDlg').close()">ปิด</button></div>
+</dialog>
+
+<dialog class="dlg" id="rndDlg">
+  <h3>สุ่มเพลงให้ร้อง</h3>
+  <label for="rndSel">แนวเพลง</label>
+  <select class="pl-select" id="rndSel" onchange="rndGo()"></select>
+  <div id="rndList" aria-live="polite"></div>
+  <div class="dlg-acts"><button type="button" class="btn-sm" onclick="document.getElementById('rndDlg').close()">ปิด</button><button type="button" class="btn" onclick="rndGo()">🎲 สุ่มใหม่</button></div>
+</dialog>
+
 <dialog class="dlg" id="autoDlg">
   <h3>เล่นเพลงต่อเนื่อง</h3>
   <p>สุ่มเพลงให้ฟังเรื่อยๆ ใช้เพลงในรายการเพลงที่มีก่อน แล้วค่อยหาเพิ่มจาก YouTube ไม่รวมคลิปคาราโอเกะ มีคนเข้าคิวร้องเมื่อไหร่ คิวได้เล่นก่อน</p>
@@ -972,7 +995,8 @@ input[type=range].vslider::-webkit-slider-thumb{-webkit-appearance:none;width:12
 <script src="qrcode.js"></script>
 <script src="fx.js?v=5"></script>
 <script src="seg.js?v=2"></script>
-<script src="extras.js?v=61"></script>
+<script src="artist.js?v=1"></script>
+<script src="extras.js?v=62"></script>
 <script src="tip.js?v=1"></script>
 <script>
 // ═══════════════════════════════════════════
@@ -1015,6 +1039,7 @@ var reqOutbox   = [];    // ผลที่ยังส่งถึงเซิ�
 var reqQr       = '';    // รูป QR (data URI)
 var reqUrl      = '';
 var reqErr      = '';
+var artsHave    = null;  // รุ่นของรายชื่อศิลปินที่เซิร์ฟเวอร์มีอยู่ (null = เซิร์ฟเวอร์รุ่นก่อน ไม่ต้องส่ง)
 var songsHave   = null;  // รุ่นของเพลงแนะนำที่เซิร์ฟเวอร์มีอยู่
 var reqTimer = null, reqBusy = false, reqAgain = false;
 var singerTarget = null; // รายการที่กล่องใส่ชื่อกำลังแก้: {item} = เพิ่มใหม่, {entry} = แก้ชื่อ
@@ -1278,13 +1303,13 @@ function drawResults(q) {
 // ── หาในทุก playlist ── พิมพ์แล้วขึ้นทันที ไม่ต้องกดค้นหาและไม่ใช้โควตา YouTube
 function isYtUrl(t) { return /youtu\.be\/|youtube(-nocookie)?\.com\//i.test(t); }
 function findInLists(raw) {
-  var w = raw.toLowerCase().split(/\s+/).filter(Boolean), at = {}, out = [];
+  var w = YPA.am(raw.toLowerCase()).split(/\s+/).filter(Boolean), at = {}, out = [], art = findArtKey();
   if (!w.length || isYtUrl(raw)) return out;
   [activeList()].concat(lists.filter(function(l){ return l.id !== activeId; })).forEach(function(l) {
     l.items.forEach(function(p) {
       if (at[p.id]) { if (at[p.id].names.indexOf(l.name) < 0) at[p.id].names.push(l.name); return; }
-      var t = (p.title + ' ' + p.ch).toLowerCase();
-      if (w.every(function(x){ return t.indexOf(x) >= 0; })) out.push(at[p.id] = { item:p, list:l.id, names:[l.name] });
+      var t = YPA.am((p.title + ' ' + p.ch).toLowerCase());
+      if (art ? art.ids.has(p.id) : w.every(function(x){ return t.indexOf(x) >= 0; })) out.push(at[p.id] = { item:p, list:l.id, names:[l.name] });
     });
   });
   return out;
@@ -1297,7 +1322,7 @@ function findFits(p) { return findFitK(p) && (!findArtOn() || findIsArt(p)); }
 // ศิลปิน: ใช้ร่วมกับ เพลง/คาราโอเกะ ได้ · พิมพ์คำใหม่แล้วกลับเป็นไม่กรอง
 var findArt = '';
 function findArtOn() { return !!findText && findArt === findText; }
-function setArt(on) { findArt = on ? findText : ''; setFind(findKind()); }
+function setArt(on) { findArtK = ''; findArt = on ? findText : ''; setFind(findKind()); }
 function setFind(k) {
   findKar = false; findUser = k; renderFound();
   if (!document.getElementById('searchArea').classList.contains('live') && searchItems.length) { drawResults(searchQ); updateResultBtns(); }
@@ -1328,7 +1353,7 @@ function renderFindBar() {
   sel.innerHTML = '<option value="new">+ สร้างใหม่: ' + esc(uniqueName(findName())) + '</option>' + lists.map(function(l){ return '<option value="' + esc(l.id) + '">' + esc(l.name) + ' (' + l.items.length.toLocaleString() + ')</option>'; }).join('');
   sel.value = findDest === 'new' ? 'new' : findTarget().id;
   var n = findNew().length, fit = all.filter(findFits).length;
-  add.disabled = !n; add.textContent = n ? '+ เพิ่มทั้งหมด ' + n.toLocaleString() + ' เพลง' : fit ? '✓ มีครบแล้ว' : '+ เพิ่มทั้งหมด';
+  document.getElementById('findPlay').disabled = !fit; add.disabled = !n; add.textContent = n ? '+ เพิ่มทั้งหมด ' + n.toLocaleString() + ' เพลง' : fit ? '✓ มีครบแล้ว' : '+ เพิ่มทั้งหมด';
 }
 function findAddAll() {
   var a = findNew(), n = a.length.toLocaleString(), isNew = findDest === 'new', t = findTarget(), name = isNew ? uniqueName(findName()) : t.name;
@@ -1660,7 +1685,7 @@ function openList(id){
   if (!l) return;
   activeId=id; playlist=l.items; plName=l.name; dragSrc=-1;
   var live = nowItem && !finished;
-  curIdx = live ? playlist.findIndex(function(p){ return p.id===nowItem.id; }) : -1;
+  curIdx = live ? playlist.findIndex(function(p){ return p.id===(nowItem.alt || nowItem.id); }) : -1;
   curRemoved = !!live && curIdx<0;
   if (live && (filling || runSet)) { curIdx = -1; curRemoved = true; removedNextId = null; }
   else if (live && nowEntry) {          // กำลังร้องจากคิว → ไม่ผูกกับเพลงเดียวกันใน playlist
@@ -2183,6 +2208,7 @@ function showNowBar() {
 }
 // เพลงเริ่มเล่นจริง — ถ้าก่อนหน้านี้จบไปแล้ว (กดเล่นซ้ำ) ต้องอัปเดตคิวและจอ 2 ด้วย
 function markPlaying() {
+  altN = 0;
   autoCheck();
   if (!finished) return;
   finished = false; renderQueue();
@@ -2522,6 +2548,17 @@ function onPlayError(code) {
   document.getElementById('ppBtn').textContent = '▶';
   setSt('err', msg); toast(msg, 'err');
   clearTimeout(errTimer);
+  var alt = !filling && altN < 3 ? altFor(item) : null;      // มีเพลงเดียวกันคลิปอื่น → เล่นแทน ไม่เสียคิว
+  if (alt) {
+    altN++; alt = Object.assign({}, alt, { alt:item.alt || item.id });
+    toast('เปลี่ยนไปใช้คลิปอื่นของเพลงนี้: ' + alt.title, 'ok');
+    errTimer = setTimeout(function() {
+      if (nowEntry) { logDrop(nowEntry); nowEntry.item = alt; logAdd(nowEntry); }
+      nowItem = alt; playNow(0); if (nowEntry) renderQueue();
+    }, 1200);
+    return;
+  }
+  altN = 0;
   if (!nowEntry) {
     errCount++;
     if (autoG && filling) {                          // ออโต้: ตัดคลิปที่เล่นไม่ได้ทิ้ง เหลือคลิปเดียวแล้วยังเสีย → หยุด
@@ -2547,7 +2584,7 @@ function autoAdvance() {
   if (queue.length) { playNext(); return; }   // มีคนรอร้อง → มาก่อนการเล่นซ้ำ
   // repeat one — รวมกรณีเปิดดู playlist อื่นอยู่ (แต่ไม่ซ้ำเพลงที่ถูกลบไปแล้ว)
   if (repeatMode === 2 && nowItem && !nowEntry && !filling && (runSet ? [runSet] : lists).some(function(l){
-        return l.items.some(function(p){ return p.id === nowItem.id; }); })) {
+        return l.items.some(function(p){ return p.id === (nowItem.alt || nowItem.id); }); })) {
     playNow(0);
     return;
   }
@@ -2746,19 +2783,20 @@ async function syncReq() {
   clearTimeout(reqTimer);
   reqBusy = true; reqAgain = false;
   var cred = reqRoom(), sent = reqOutbox.slice(), was = reqErr + reqQr;
-  var songs = reqOn ? shareSongs() : [], songsV = songs.length ? hashOf(JSON.stringify(songs)) : '', sendSongs = songsV && songsV !== songsHave, rk = remKey;
+  var songs = reqOn ? shareSongs() : [], songsV = songs.length ? hashOf(JSON.stringify(songs)) : '', sendSongs = songsV && songsV !== songsHave, rk = remKey, arts = reqOn && artsHave !== null ? shareArts() : null, sendArts = arts && arts.v !== artsHave;
   var brief = function(e){ return { singer:e.singer, title:e.item.title, req:e.req||'' }; };
   try {
     var r = await fetch(apiUrl('api/room'), { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({
       room:cred.room, key:cred.key, open:reqOn, handled:sent,
       now: nowEntry && !finished ? brief(nowEntry) : null, queue:queue.slice(0,100).map(brief),
-      songsV:songsV, songs:sendSongs ? songs : undefined, rk:remKey,
+      songsV:songsV, songs:sendSongs ? songs : undefined, artsV:sendArts ? arts.v : undefined, arts:sendArts ? arts.a : undefined, rk:remKey,
       rs:{ playing:playing && !finished, gap:!!gap, vol:effVol(), title:nowItem && !finished ? nowItem.title : '' } }) });
     if (r.status === 403) { reqRoom(true); reqQr = ''; reqUrl = ''; reqAgain = true; }
     if (!r.ok) throw new Error(r.status);
     var d = await r.json();
     reqOutbox = reqOutbox.filter(function(h){ return sent.indexOf(h) < 0; });
     if (typeof d.songsV === 'string') { songsHave = d.songsV; if (songsV !== songsHave && !sendSongs) reqAgain = true; }
+    if (typeof d.artsV === 'string') { if (artsHave === null) reqAgain = reqOn; artsHave = d.artsV; }
     if (rk === remKey && runCmds(d.cmds)) reqAgain = true;      // ทำตามรีโมตแล้วแจ้งสถานะใหม่ทันที
     if (reqOn || remKey) {
       var here = /^(localhost|127\.\d+\.\d+\.\d+|\[::1\])$/.test(location.hostname), base = here ? d.lan : location.href;

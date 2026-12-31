@@ -9,6 +9,7 @@
 // ใส่ YouTube API key (ไม่บังคับ):  npx wrangler secret put YOUTUBE_API_KEY
 // ═══════════════════════════════════════════════════════════
 import { DurableObject } from 'cloudflare:workers';
+import '../../artist.js';      // ตั้ง globalThis.YPA — แยกชื่อศิลปินแบบเดียวกับหน้าหลัก
 
 // keep=1 (เล่นเพลงต่อเนื่อง) → จำผล 7 วัน เพราะใช้คำค้นชุดเดิมวนซ้ำ · ค้นหาปกติ 1 วัน
 const CACHE_MS = 10 * 60 * 1000, KEY_CACHE_MS = 24 * 3600 * 1000, KEEP_MS = 7 * KEY_CACHE_MS, RATE_MAX = 60;   // ใช้ API key → จำผลนานขึ้นเพื่อประหยัดโควตา
@@ -195,7 +196,7 @@ export class Search extends DurableObject {
 }
 
 // เพลงแนะนำ + รีโมต (ใช้ร่วมกันทุกเส้นทางของห้อง)
-const CMDS = new Set(['toggle', 'next', 'vol', 'mute']), CMD_TTL = 15000, SONGS_MAX = 200;
+const CMDS = new Set(['toggle', 'next', 'vol', 'mute']), CMD_TTL = 15000, SONGS_MAX = 200, ARTS_MAX = 800;
 function hostExtras(m, d, now) {
   if (typeof d.songsV === 'string') {
     if (!d.songsV) { m.songsV = ''; m.songs = []; }
@@ -204,12 +205,16 @@ function hostExtras(m, d, now) {
       m.songs = d.songs.slice(0, SONGS_MAX).filter((x) => x && RE_VID.test(x.id)).map((x) => ({ id: x.id, title: text(x.title, 200), ch: text(x.ch, 100) }));
     }
   }
+  if (typeof d.artsV === 'string' && Array.isArray(d.arts)) {      // รายชื่อศิลปินให้มือถือเลือก [ชื่อ, จำนวนเพลง, คาราโอเกะ] · มีเฉพาะที่นี่
+    const num = (v) => Math.max(0, Math.round(Number(v)) || 0);
+    m.artsV = text(d.artsV, 40); m.arts = d.arts.slice(0, ARTS_MAX).filter((x) => Array.isArray(x) && text(x[0], 40)).map((x) => [text(x[0], 40), num(x[1]), num(x[2])]);
+  }
   m.rk = RE_HEX.test(d.rk) ? d.rk : '';
   const s = d.rs && typeof d.rs === 'object' ? d.rs : {};
   m.rs = { playing: s.playing === true, gap: s.gap === true, vol: Math.min(100, Math.max(0, Math.round(Number(s.vol)) || 0)), title: text(s.title, 200) };
   const cmds = m.rk ? (m.cmds || []).filter((x) => now - x.at < CMD_TTL).map(({ c, v }) => ({ c, v })) : [];
   m.cmds = [];
-  return { songsV: m.songsV || '', cmds };
+  return { songsV: m.songsV || '', artsV: m.artsV || '', cmds };
 }
 function remote(m, d) {
   if (!m || !m.rk || m.rk !== d.rk || Date.now() - m.seen > ROOM_IDLE) return { on: false };
@@ -253,10 +258,10 @@ export class Room extends DurableObject {
   async alarm() { await this.ctx.storage.deleteAll(); this.m = null; this.alarmAt = 0; }
 
   remote(d) { return { status: 200, ...remote(this.m, d) }; }
-  state(me, v) {
+  state(me, v, arts) {
     if (!this.isOpen()) return { status: 200, open: false };
     const songsV = this.m.songsV || '';
-    return { status: 200, open: true, now: this.m.now, queue: this.m.queue, songsV, ...(v !== songsV ? { songs: this.m.songs || [] } : {}),
+    return { status: 200, open: true, now: this.m.now, queue: this.m.queue, songsV, artsV: this.m.artsV || '', ...(arts ? { arts: this.m.arts || [] } : {}), ...(v !== songsV ? { songs: this.m.songs || [] } : {}),
       mine: this.m.reqs.filter((x) => x.me === me).slice(-20).map((x) => ({ id: x.id, vid: x.vid, title: x.title, st: x.st })) };
   }
   check(d) {
@@ -313,7 +318,7 @@ export class Sync extends DurableObject {
 
 // ── playlist กลาง (มีตัวเดียวทั้งระบบ) ──
 // รหัสแก้ไข:  npx wrangler secret put CENTRAL_KEY · มีได้หลายชุด ส่งมาเป็นรายการแก้ทีละอย่าง (ops) จึงช่วยกันแก้หลายคนได้โดยไม่ทับกัน
-const CENTRAL_MAX = 200000, CENTRAL_LISTS = 50, CENTRAL_PART = 1000, CENTRAL_BODY = 2000000, RE_LIST = /^[a-z0-9]{1,24}$/;
+const ART_MAX = 400, CENTRAL_MAX = 200000, CENTRAL_LISTS = 50, CENTRAL_PART = 1000, CENTRAL_BODY = 2000000, RE_LIST = /^[a-z0-9]{1,24}$/;
 const sameKey = async (a, b) => {
   const h = async (s) => new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s)));
   const [x, y] = await Promise.all([h(a), h(b)]);
@@ -393,10 +398,20 @@ export class Central extends DurableObject {
     }
     return json({ n, items: out });
   }
+  async artist(i, name, kar) {                                                  // ทุกเพลงของศิลปินคนเดียว (ชื่อตรงกัน)
+    const k = YPA.key(name.slice(0, 60)), seen = new Set(), out = [], flat = (s) => YPA.am(s.toLowerCase()).replace(/[\s."'“”]/g, '');
+    const c = i.lists.filter((l) => !/คั่น/.test(l.name)).flatMap((l) => l.c);
+    for (let j = 0; k.length > 1 && j < c.length && out.length < ART_MAX; j += 10) for (const t of await this.parts(c.slice(j, j + 10))) {
+      if (!flat(t).includes(k)) continue;
+      for (const p of JSON.parse(t)) if (out.length < ART_MAX && !seen.has(p.id) && (!kar || /karaoke|คาราโอเก/i.test(p.title)) && flat(p.title).includes(k) && YPA.keys(p.title).includes(k)) { seen.add(p.id); out.push(p); }
+    }
+    return json({ items: out });
+  }
   async fetch(req) {
     if (req.method === 'GET') {
       const i = await this.index(), q = new URL(req.url).searchParams;
       if (q.has('q')) return this.find(i, q.get('q'), q.get('k') === '1');
+      if (q.has('a')) return this.artist(i, q.get('a'), q.get('k') === '1');
       if (q.has('c')) return this.some(i, q.get('c'));
       if (String(i.v) === q.get('v')) return json({ v: i.v });
       return q.has('i') ? json({ v: i.v, lists: i.lists.map((l) => ({ id: l.id, name: l.name, c: l.c })) }) : this.full(i);
@@ -485,7 +500,7 @@ async function route(req, env, url) {
     if (p === '/api/central') return central(req);
     if (p === '/api/request') {
       const room = url.searchParams.get('room') || '';
-      return RE_ROOM.test(room) ? reply(await one(env.ROOM, room).state(url.searchParams.get('me'), url.searchParams.get('v') || '')) : json({ open: false });
+      return RE_ROOM.test(room) ? reply(await one(env.ROOM, room).state(url.searchParams.get('me'), url.searchParams.get('v') || '', url.searchParams.get('arts') === '1')) : json({ open: false });
     }
   }
   if (req.method === 'POST' && (p === '/api/room' || p === '/api/request' || p === '/api/remote')) {

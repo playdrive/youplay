@@ -38,6 +38,8 @@ button:disabled{background:#2a2a55;color:#a9b6dd;cursor:default;}
 .line b{color:#2dd4bf;} .st{font-weight:600;} .wait{color:#fbbf24;} .good{color:#34d399;} .bad{color:#ff8fa3;}
 #msg{position:sticky;top:0;z-index:5;margin-top:12px;padding:12px 14px;border-radius:10px;background:#13132a;border:1px solid #3a3a70;}
 #msg.err{border-color:#ff4d6d;} #msg.ok{border-color:#34d399;}
+#artOpen,.ghost{background:transparent;border:1px solid #3a3a70;color:inherit;} #artOpen{width:100%;margin-top:12px;} #artBox{margin-top:16px;} #artBox h2{margin:14px 0 8px;} #artHint{margin-top:8px;}
+.art{display:flex;justify-content:space-between;align-items:center;gap:12px;width:100%;text-align:left;background:transparent;border-bottom:1px solid #2a2a55;border-radius:0;padding:0 4px;font-weight:400;} .art span{min-width:0;overflow-wrap:anywhere;}
 [hidden]{display:none!important;}
 </style>
 </head>
@@ -52,6 +54,14 @@ button:disabled{background:#2a2a55;color:#a9b6dd;cursor:default;}
     <div class="row"><input type="search" id="q" maxlength="80" enterkeyhint="search"><button>ค้นหา</button></div>
     <label class="chk"><input type="checkbox" id="kara" checked>เฉพาะคลิปคาราโอเกะ</label>
   </form>
+  <button type="button" id="artOpen" hidden>👤 เลือกตามศิลปิน</button>
+  <section id="artBox" hidden>
+    <button type="button" class="ghost" id="artBack"></button>
+    <h2 id="artT" tabindex="-1"></h2>
+    <input type="search" id="artQ" maxlength="40" placeholder="หาชื่อศิลปิน" aria-label="หาชื่อศิลปิน">
+    <p class="muted" id="artHint" role="status"></p>
+    <div id="artList"></div>
+  </section>
   <div id="have" role="status" hidden><p id="haveT"></p><button type="button" id="more">ค้นเพิ่มจาก YouTube</button></div>
   <div id="found" aria-live="polite"></div>
   <section id="recBox" hidden><h2>เพลงแนะนำ</h2><p class="muted" id="recHint"></p><div id="rec"></div></section>
@@ -109,6 +119,8 @@ async function refresh(){
   $('main').hidden = !d.open;
   if (!d.open) { say('ตอนนี้ยังไม่เปิดรับคำขอเพลง หน้านี้จะเปิดให้เองเมื่อพร้อม', '', true); return; }
   if (pinned) say('');
+  if (typeof d.artsV === 'string' && d.artsV !== artsV) { artsV = d.artsV; arts = null; if (artOn && !artOne) artLoad(); }
+  $('artOpen').hidden = !artsV || artOn;
   if (d.songs) { rec = d.songs; recV = d.songsV; renderRec(); }
   render(d);
 }
@@ -137,8 +149,34 @@ function renderRec(){
   $('rec').innerHTML = ''; recHits = w.length ? hit : [];
   (all === rec ? hit : hit.slice(0,60)).forEach(function(v){ $('rec').appendChild(songRow(v)); });
 }
-$('kara').addEventListener('change', function(){ $('have').hidden = true; cenFind(); });
-$('q').addEventListener('input', function(){ $('have').hidden = true; renderRec(); clearTimeout(cenTimer); cenTimer = setTimeout(cenFind, 300); });
+// ── เลือกตามศิลปิน ── รายชื่อมาจากจอหลัก ส่วนเพลงของแต่ละคนให้เซิร์ฟเวอร์หา
+var arts = null, artsV = '', artOn = false, artOne = '', artSeq = 0;
+function artShow(on){ artOn = on; $('artBox').hidden = !on; $('artOpen').hidden = on || !artsV; ['found','recBox'].forEach(function(i){ $(i).style.display = on ? 'none' : ''; }); if (on) $('have').hidden = true; }
+function artLoad(){
+  var n = ++artSeq; artOne = ''; $('artT').textContent = 'เลือกศิลปิน'; $('artBack').textContent = '✕ ปิดรายชื่อศิลปิน'; $('artQ').hidden = false;
+  if (arts) { artDraw(); return; }
+  $('artList').innerHTML = ''; $('artHint').textContent = 'กำลังโหลด...';
+  fetch(API+'api/request?room='+encodeURIComponent(room)+'&me='+me+'&v='+encodeURIComponent(recV)+'&arts=1').then(function(r){ if (!r.ok) throw 0; return r.json(); }).then(function(d){ if (n !== artSeq) return; arts = Array.isArray(d.arts) ? d.arts : []; artDraw(); })
+    .catch(function(){ if (n === artSeq) $('artHint').textContent = 'โหลดรายชื่อไม่ได้ ปิดแล้วเปิดใหม่อีกครั้ง'; });
+}
+function artDraw(){
+  var i = $('kara').checked ? 2 : 1, q = $('artQ').value.toLowerCase().replace(/\s/g,''), a = arts.filter(function(x){ return x[i] > 0 && x[0].toLowerCase().replace(/\s/g,'').indexOf(q) >= 0; }).sort(function(x,y){ return y[i]-x[i]; });
+  $('artHint').textContent = !a.length ? 'ไม่พบชื่อนี้ ลองพิมพ์ชื่อเพลงหรือศิลปินในช่องค้นหาด้านบน' : a.length > 60 ? 'แสดง 60 คนที่มีเพลงมากที่สุด พิมพ์ชื่อเพื่อหาคนอื่น' : ''; $('artList').innerHTML = '';
+  a.slice(0,60).forEach(function(x){ var b = document.createElement('button'); b.type = 'button'; b.className = 'art'; b.innerHTML = '<span>'+esc(x[0])+'</span><span class="muted">'+x[i].toLocaleString()+' เพลง</span>'; b.onclick = function(){ artSongs(x[0]); $('artT').focus(); $('artBox').scrollIntoView(); }; $('artList').appendChild(b); });
+}
+function artSongs(name){
+  var n = ++artSeq; artOne = name; $('artT').textContent = name; $('artBack').textContent = '‹ กลับไปรายชื่อศิลปิน'; $('artQ').hidden = true; $('artList').innerHTML = ''; $('artHint').textContent = 'กำลังโหลด...';
+  fetch(API+'api/central?a='+encodeURIComponent(name)+($('kara').checked ? '&k=1' : '')).then(function(r){ if (!r.ok) throw 0; return r.json(); }).then(function(d){
+    if (n !== artSeq) return;
+    var a = (d.items||[]).filter(function(v){ return /^[A-Za-z0-9_-]{11}(~\d{1,5}-\d{1,5})?$/.test(v.id); });
+    $('artHint').textContent = a.length >= 400 ? 'แสดง 400 เพลงแรก หาเพลงอื่นได้โดยพิมพ์ชื่อเพลงในช่องด้านบน' : a.length ? a.length.toLocaleString()+' เพลง' : 'ไม่พบเพลงของศิลปินนี้'; a.forEach(function(v){ $('artList').appendChild(songRow(v)); });
+  }).catch(function(){ if (n === artSeq) $('artHint').textContent = 'โหลดเพลงไม่ได้ กลับไปแล้วลองใหม่อีกครั้ง'; });
+}
+$('artOpen').onclick = function(){ artShow(true); artLoad(); $('artT').focus(); };
+$('artBack').onclick = function(){ if (artOne) { artLoad(); $('artT').focus(); } else { artShow(false); $('artOpen').focus(); } };
+$('artQ').oninput = function(){ if (arts) artDraw(); };
+$('kara').addEventListener('change', function(){ $('have').hidden = true; cenFind(); if (artOn) { if (artOne) artSongs(artOne); else if (arts) artDraw(); } });
+$('q').addEventListener('input', function(){ if (artOn) artShow(false); $('have').hidden = true; renderRec(); clearTimeout(cenTimer); cenTimer = setTimeout(cenFind, 300); });
 function none(){ return $('kara').checked ? 'ไม่พบคาราโอเกะเพลงนี้ ลองคำอื่น หรือเอาเครื่องหมาย "เฉพาะคลิปคาราโอเกะ" ออก' : 'ไม่พบเพลงนี้ ลองใช้คำอื่น หรือใส่ชื่อศิลปิน'; }
 function songRow(v){
   var d = document.createElement('div'); d.className = 'song';
@@ -153,6 +191,7 @@ $('form').onsubmit = async function(e){
   e.preventDefault();
   var raw = $('q').value.trim(), only = $('kara').checked, n = ++seq;
   if (!raw) { $('q').focus(); return; }
+  if (artOn) artShow(false);
   $('q').blur(); $('found').innerHTML = ''; $('have').hidden = true;
   if (API && cenQ !== cenKey()) { $('found').innerHTML = '<p class="muted" style="padding:16px 0">กำลังค้นหา...</p>'; await cenFind(); if (n !== seq || raw !== $('q').value.trim()) return; $('found').innerHTML = ''; }
   renderRec();

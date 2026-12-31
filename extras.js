@@ -2454,7 +2454,7 @@ function cenHas(a, id) {
   var s = cenIds.get(a); if (!s || s.n !== a.length) cenIds.set(a, s = { n:a.length, at:new Set(a.map(function(p){ return p.id; })) });
   return s.at.has(id);
 }
-function lowOf(a) { var s = cenLow.get(a); if (!s || s.length !== a.length) cenLow.set(a, s = a.map(function(p){ return (p.title + ' ' + p.ch).toLowerCase(); })); return s; }
+function lowOf(a) { var s = cenLow.get(a); if (!s || s.length !== a.length) cenLow.set(a, s = a.map(function(p){ return YPA.am((p.title + ' ' + p.ch).toLowerCase()); })); return s; }
 function cenSlim(a) { return a.map(function(p){ return { id:p.id, title:p.title, ch:p.ch }; }); }
 function cenCount() {      // จำนวนสิ่งที่ยังไม่บันทึก
   var c = { add:0, del:0, made:0, name:0, drop:0, n:0 };
@@ -2582,11 +2582,12 @@ function cenMatch(raw) {
 }
 // หาจากทุกชุดกลาง → [{item, names}] ไม่รวมเพลงที่มีใน playlist ของตัวเองแล้ว
 function findCentral(raw) {
-  var at = new Map(), out = [], w = raw.toLowerCase().split(/\s+/).filter(Boolean);
+  var at = new Map(), out = [], w = YPA.am(raw.toLowerCase()).split(/\s+/).filter(Boolean), art = findArtKey();
   if (!w.length || isYtUrl(raw)) return out;
   lists.forEach(function(l){ l.items.forEach(function(p){ at.set(p.id, null); }); });
   cenL.forEach(function(l){ var low = lowOf(l.items); l.items.forEach(function(p, i) {
-    for (var j = 0; j < w.length; j++) if (low[i].indexOf(w[j]) < 0) return;
+    if (art) { if (!art.ids.has(p.id)) return; }
+    else for (var j = 0; j < w.length; j++) if (low[i].indexOf(w[j]) < 0) return;
     var h = at.get(p.id);
     if (h) h.names.push(l.name); else if (h !== null) { h = { item:p, names:[l.name] }; at.set(p.id, h); out.push(h); }
   }); });
@@ -2595,14 +2596,11 @@ function findCentral(raw) {
 // ── คำค้นเป็นชื่อศิลปินหรือชื่อเพลง ── ชื่อคลิปมีทั้ง "เพลง - ศิลปิน" และ "ศิลปิน - เพลง" จึงดูจากเพลงทั้งหมด:
 // ส่วนที่จับคู่กับชื่ออื่นหลายชื่อกว่า = ศิลปิน · ช่องที่เขียนแบบเดียวกันเสมอ → ใช้ตำแหน่งประจำของช่องนั้น
 var artSeg = new WeakMap(), artN = null, artPos = null, artSig = '';
-function artSplit(p) {      // → [ส่วนแรก, ส่วนที่สอง] ตัวพิมพ์เล็ก ตัดวงเล็บและคำบอกชนิดคลิปออก
+function artSplit(p) {      // → [ส่วนแรก, ส่วนที่สอง] (ดู artist.js)
   var a = artSeg.get(p); if (a && a.t === p.title) return a;
-  var s = p.title.toLowerCase().replace(/^\s*(dvd\s*)?(karaoke|คาราโอเกะ|mv|official\s*mv)\s*[:：]?\s+/, ''), B = /[\[【「『(][^\]】」』)]*[\]】」』)]/g;
-  function cut(t) { return t.replace(/\s(เพลง(ลูกกรุง|ลูกทุ่ง|ใต้|ใหม่)|official|ost)(\s.*)?$/, '').split(/\s+[-–—_|:：~≠]+\s*|[|:：≠]\s*|[-–—]\s+/).map(function(x){ return x.replace(/\s+/g, ' ').trim(); }).filter(function(x){ return x && !/^(official|karaoke|คาราโอเกะ|mv|m\/v|lyrics?|audio|อัลบั้ม|ชุด|ost)/.test(x); }).slice(0, 2); }
-  a = cut(s.replace(B, ' ')); if (a.length < 2) a = cut(s.replace(B, ' | '));      // "เพลง (Pleng) ศิลปิน" ไม่มีขีดคั่น
-  a.t = p.title; artSeg.set(p, a); return a;
+  a = YPA.split(p.title); a.t = p.title; artSeg.set(p, a); return a;
 }
-function artNames(x) { return x.split(/\s*[,&\/+]\s*|\s+(?:x|และ|feat\.?|ft\.?)\s*/).filter(Boolean); }
+function artNames(x) { return YPA.names(x); }
 function artBuild() {
   var sig = cenV + '|' + cenL.length + '|' + lists.reduce(function(n, l){ return n + l.items.length; }, 0); if (artN && sig === artSig) return;
   artSig = sig; artN = new Map(); artPos = new Map(); var seen = new Set(), all = [], at = new Set();
@@ -2616,24 +2614,51 @@ function artBuild() {
   });
 }
 function artScore(x) { return artNames(x).reduce(function(n, k){ return Math.max(n, artN.get(k) || 0); }, 0); }
-function artHit(p, w) {      // w = คำค้นแยกคำ ตัวพิมพ์เล็ก
-  function has(t) { return w.every(function(x){ return t.indexOf(x) >= 0; }); }
-  var ch = p.ch.toLowerCase(), t = p.title.toLowerCase(), f = t.match(/[\s(\[](?:feat|ft)[.\s]\s*([^)\]】」|]+)/);
-  if (has(ch) || (f && has(f[1]))) return true;
-  var a = artSplit(p), i = has(a[0] || ''), j = has(a[1] || ''), q = w.join(' ');
-  if (a.length < 2) return i && a[0].endsWith(' ' + q) && artScore(q) >= 15;      // "10 ความรัก Bodyslam"
-  if (!i && !j) return false;
-  if (i && j) return true;
-  var me = i ? 0 : 1, x = artScore(a[me]), y = artScore(a[1-me]), c = artPos.get(p.ch), n = c ? c[0] + c[1] : 0, u = ch.indexOf(a[me]) >= 0, v = ch.indexOf(a[1-me]) >= 0;
+function artSide(p, a, me) {      // ส่วนที่ me เป็นศิลปิน (ไม่ใช่ชื่อเพลง) ใช่ไหม
+  var x = artScore(a[me]), y = artScore(a[1-me]), c = artPos.get(p.ch), n = c ? c[0] + c[1] : 0, ch = p.ch.toLowerCase(), u = ch.indexOf(a[me]) >= 0, v = ch.indexOf(a[1-me]) >= 0;
   if (u !== v) return u;
   if (Math.max(x, y) >= 20 && Math.min(x, y) * 5 <= Math.max(x, y)) return x > y;
   if (n >= 10 && Math.max(c[0], c[1]) >= n * .85) return me === (c[0] > c[1] ? 0 : 1);
   return x === y ? me === 1 : x > y;
 }
+function artHit(p, w) {      // w = คำค้นแยกคำ ตัวพิมพ์เล็ก
+  function has(t) { return w.every(function(x){ return t.indexOf(x) >= 0; }); }
+  var f = YPA.am(YPA.feat(p.title)); if (has(p.ch.toLowerCase()) || (f && has(f))) return true;
+  var a = artSplit(p), i = has(a[0] || ''), j = has(a[1] || ''), q = w.join(' ');
+  if (a.length < 2) return i && a[0].endsWith(' ' + q) && artScore(q) >= 15;      // "10 ความรัก Bodyslam"
+  if (!i && !j) return false;
+  return i && j ? true : artSide(p, a, i ? 0 : 1);
+}
+// ── รายชื่อศิลปินทั้งหมด ── [{ k:รหัส, name, n:จำนวนเพลง, kar:คาราโอเกะ }] เรียงตามชื่อ
+var artL = null, artLSig = '';
+var ART_NO = /^[\d\s.]+$|^.$|official|karaoke|คาราโอเก|รวม(ศิลปิน|เพลง|ดาว|นักร้อง|ฮิต)|ศิลปิน|เพลง|อัลบั้ม|ต้นฉบับ|version|เวอร์ชั่?น|\b(mv|ep|live|audio|lyrics?|original|master|cover|remix|teaser|ost|vol|album|full|hd|4k|instrumental|music video|sound|music|records?)\b|ละคร|ซีรีส์|คอนเสิร์ต|ชุดที่|ซาวด์|ดนตรี|คีย์|ตอนที่|#/i;
+function artList() {
+  artBuild(); if (artL && artLSig === artSig) return artL;
+  var by = new Map(), at = new Set(), pick = new Map();
+  cenL.concat(lists).forEach(function(l){ if (!/คั่น/.test(l.name)) l.items.forEach(function(p) {
+    if (at.has(p.id)) return; at.add(p.id);
+    var a = artSplit(p), kar = findIsKar(p) ? 1 : 0, f = YPA.feat(p.title);
+    YPA.keys(p.title).forEach(function(k){ var e = by.get(k); if (!e) by.set(k, e = { k:k, n:0, kar:0, ids:new Set() }); e.n++; e.kar += kar; e.ids.add(p.id); });
+    if (a.length < 2 && !f) return;
+    var T = YPA.am(p.title), low = T.toLowerCase();
+    (a.length > 1 ? artNames(a[artSide(p, a, 1) ? 1 : 0]) : []).concat(f ? artNames(f) : []).forEach(function(n) {
+      var k = YPA.key(n), i = low.indexOf(n), t = i < 0 ? n : T.slice(i, i + n.length), c = pick.get(k); if (!c) pick.set(k, c = { n:0, as:{} });
+      c.n++; c.as[t] = (c.as[t] || 0) + 1;
+    });
+  }); });
+  artL = []; artLSig = artSig;
+  pick.forEach(function(c, k) {
+    var e = by.get(k); if (!e || c.n < 3 || c.n * 2 < e.n || k.length < 2) return;      // ส่วนใหญ่เป็นชื่อเพลง → ไม่ใช่ศิลปิน
+    e.name = Object.keys(c.as).sort(function(x, y){ return c.as[y] - c.as[x]; })[0].replace(/\s*(อาร์\s*สยาม|rsiam)\s*$/i, ''); if (e.name.length <= 40 && !ART_NO.test(e.name)) artL.push(e);
+  });
+  sortNames(artL.forEach(function(e){ e.id = e.k; }) || artL);
+  return artL;
+}
 var artQ = '', artC = new Map();
 function findIsArt(p) {
+  var x = findArtKey(); if (x) return x.ids.has(p.id) || YPA.keys(p.title).indexOf(x.k) >= 0;      // เลือกจากรายชื่อศิลปิน → ตรงชื่อเท่านั้น
   artBuild(); var q = findText + '\n' + artSig; if (q !== artQ) { artQ = q; artC = new Map(); }
-  var r = artC.get(p.id); if (r === undefined) artC.set(p.id, r = artHit(p, findText.toLowerCase().split(/\s+/).filter(Boolean)));
+  var r = artC.get(p.id); if (r === undefined) artC.set(p.id, r = artHit(p, YPA.am(findText.toLowerCase()).split(/\s+/).filter(Boolean)));
   return r;
 }
 // ผลค้นหาที่มาจาก playlist กลาง
@@ -2876,4 +2901,95 @@ function initExtras() {
   if (syncS) syncNow();
   document.addEventListener('visibilitychange', function(){ if (!document.hidden) { syncNow(); cenLoad(); } });
   if (remKey && !reqOn) syncReq();
+}
+
+// ═══ 👤 ศิลปินทั้งหมด ═══ เปิดดูรายชื่อ กดแล้วเห็นทุกเพลงของคนนั้นในหน้าค้นหา ไม่ใช้โควตา YouTube
+var artTab = 'top', artKar = false, ART_TOP = 120;
+var findArtK = '';       // รหัสศิลปินที่เลือกจากรายชื่อ ('' = กรองด้วยคำที่พิมพ์)
+function findArtKey() { return findArtK && findArtOn() ? artList().find(function(e){ return e.k === findArtK; }) || null : null; }
+function artLetter(n) { var c = n.replace(/^[เแโใไ"'(\s]+/, '').charAt(0).toUpperCase(); return /[ก-ฮ]/.test(c) ? c : /[A-Z]/.test(c) ? 'A-Z' : 'อื่นๆ'; }
+async function openArt() {
+  el('artQ').value = ''; el('artGrid').innerHTML = '<p class="src-none">กำลังเตรียมรายชื่อศิลปิน...</p>'; el('artTabs').innerHTML = '';
+  el('artDlg').showModal(); artKar = isKaraoke;
+  await cenSoon(); await new Promise(function(r){ setTimeout(r, 30); });      // ให้ข้อความขึ้นก่อน การแยกชื่อใช้เวลาราว 1 วินาที
+  if (el('artDlg').open) renderArt();
+}
+function renderArt(keep) {
+  var all = artList().filter(function(e){ return !artKar || e.kar; }), cnt = function(e){ return artKar ? e.kar : e.n; }, q = YPA.key(el('artQ').value), at = {};
+  all.forEach(function(e){ at[artLetter(e.name)] = 1; });
+  var tabs = ['top'].concat(Object.keys(at).filter(function(c){ return c.length === 1; }).sort(thCmp), at['A-Z'] ? ['A-Z'] : [], at['อื่นๆ'] ? ['อื่นๆ'] : []);
+  if (tabs.indexOf(artTab) < 0) artTab = 'top';
+  el('artTabs').innerHTML = '';
+  tabs.forEach(function(c) {
+    var b = document.createElement('button'); b.type = 'button'; b.className = 'btn-sm' + (!q && c === artTab ? ' on' : ''); b.textContent = c === 'top' ? '⭐ เพลงเยอะสุด' : c; b.setAttribute('aria-pressed', !q && c === artTab);
+    b.onclick = function(){ artTab = c; el('artQ').value = ''; renderArt(); el('artTabs').querySelector('.on').focus(); }; el('artTabs').appendChild(b);
+  });
+  [['artAll', false], ['artK', true]].forEach(function(x){ el(x[0]).classList.toggle('on', artKar === x[1]); el(x[0]).setAttribute('aria-pressed', artKar === x[1]); });
+  var a = q ? all.filter(function(e){ return e.k.indexOf(q) >= 0; }) : artTab === 'top' ? all.slice().sort(function(x, y){ return cnt(y) - cnt(x); }).slice(0, ART_TOP) : all.filter(function(e){ return artLetter(e.name) === artTab; });
+  el('artSum').textContent = all.length ? all.length.toLocaleString() + ' ศิลปิน' + (q ? ' · พบ ' + a.length.toLocaleString() : '') : '';
+  el('artGrid').innerHTML = a.length ? '' : '<p class="src-none">' + (all.length ? 'ไม่พบชื่อนี้ ลองพิมพ์บางส่วนของชื่อ' : 'ยังไม่มีศิลปินที่มีเพลงตั้งแต่ 3 เพลงขึ้นไป') + '</p>';
+  a.forEach(function(e) {
+    var b = document.createElement('button'); b.type = 'button'; b.className = 'btn-sm'; b.innerHTML = '<span>' + esc(e.name) + '</span><small>' + cnt(e).toLocaleString() + '</small>'; b.title = e.name + ' ' + cnt(e).toLocaleString() + (artKar ? ' คาราโอเกะ' : ' เพลง');
+    b.onclick = function(){ el('artDlg').close(); showArt(e); }; el('artGrid').appendChild(b);
+  });
+  if (!keep) el('artGrid').scrollTop = 0;
+}
+function showArt(e) {
+  el('urlInput').value = findText = findArt = e.name; findArtK = e.k; findKar = false; findUser = artKar ? 'kar' : '';
+  renderFound(); showHave('👤 ' + e.name, e.name); haveRaw = e.name; el('plFound').scrollTop = 0; el('plFound').focus({ preventScroll:true });
+}
+// เล่นทุกเพลงที่กรองอยู่ ต่อกันจนจบ โดยไม่ต้องเพิ่มเข้ารายการเพลงก่อน
+function findPlay() {
+  var a = findAllItems().filter(findFits); if (!a.length || !playAllOk(findText, a.length)) return;
+  runSet = { id:'find', name:findText, items:a, i:0 }; runPlay(0);
+}
+
+// ═══ คลิปสำรอง ═══ เล่นไม่ได้ → หาเพลงเดียวกันของศิลปินเดียวกันจากเพลงที่มีอยู่ (คาราโอเกะแทนด้วยคาราโอเกะเท่านั้น)
+var altBad = new Set(), altN = 0;
+function altKeys(p) {      // → [รหัสชื่อเพลง, [รหัสศิลปิน]] · ไม่รู้ศิลปิน → null
+  var a = artSplit(p); if (a.length < 2) return null;
+  var me = artSide(p, a, 1) ? 1 : 0; return [YPA.key(a[1-me]).replace(/[…!?,~*#\-–—()]/g, ''), artNames(a[me]).map(YPA.key)];
+}
+function altFor(item) {
+  altBad.add(vidOf(item.id)); artBuild();
+  var w = altKeys(item), kar = findIsKar(item), voc = /มีเสียงร้อง/.test(item.title), best = null, bs = -1; if (!w || !w[0]) return null;
+  lists.concat(cenL).forEach(function(l){ l.items.forEach(function(p) {
+    if (altBad.has(vidOf(p.id)) || findIsKar(p) !== kar || AUTO_BAD.test(p.title) || (AUTO_COVER.test(p.title) && !AUTO_COVER.test(item.title))) return;
+    var k = altKeys(p); if (!k || k[0] !== w[0] || !k[1].some(function(n){ return w[1].indexOf(n) >= 0; })) return;
+    var s = (/มีเสียงร้อง/.test(p.title) === voc ? 4 : 0) + (p.ch !== item.ch ? 1 : 0) + (k[1].length === w[1].length ? 2 : 0); if (s > bs) { bs = s; best = p; }
+  }); });
+  return best;
+}
+
+// ═══ 🎲 สุ่มเพลงให้ร้อง ═══ คาราโอเกะ 3 เพลงจากเพลงที่มีอยู่ ไม่ซ้ำกับที่เพิ่งสุ่ม
+var rndSeen = [], RND_NO = /รวม\s*(เพลง|ฮิต|\d)|\d+\s*เพลง|long ?play|non-?stop|medley|playlist/i;
+function rndSets() { return cenL.concat(lists).filter(function(l){ return !/คั่น/.test(l.name); }).map(function(l){ return { id:l.id, name:l.name, a:l.items.filter(function(p){ return findIsKar(p) && !AUTO_BAD.test(p.title) && !RND_NO.test(p.title); }) }; }).filter(function(s){ return s.a.length >= 3; }); }
+async function openRnd() {
+  el('rndDlg').showModal(); el('rndList').innerHTML = '<p class="src-none">กำลังเตรียมเพลง...</p>'; await cenSoon(); await new Promise(function(r){ setTimeout(r, 30); });
+  var s = rndSets(), was = lsGet('yp5_rnd', ''), sel = el('rndSel');
+  sel.innerHTML = '<option value="">ทุกแนว</option>' + s.map(function(x){ return '<option value="' + esc(x.id) + '">' + esc(x.name.replace(/^คาราโอเกะ(?=.)/, '')) + ' (' + x.a.length.toLocaleString() + ')</option>'; }).join('');
+  sel.value = s.some(function(x){ return x.id === was; }) ? was : ''; rndGo();
+}
+function rndGo() {
+  var id = el('rndSel').value, s = rndSets().filter(function(x){ return !id || x.id === id; }), out = [], names = {}, box = el('rndList'); lsSet('yp5_rnd', id); box.innerHTML = '';
+  for (var t = 0; t < 400 && out.length < 3 && s.length; t++) {      // ทุกแนว → สุ่มชุดก่อน ชุดเล็กจึงมีโอกาสเท่าชุดใหญ่
+    var l = s[Math.floor(Math.random() * s.length)], p = l.a[Math.floor(Math.random() * l.a.length)], k = songKey(p)[0].toLowerCase();
+    if (names[k] || (t < 200 && rndSeen.indexOf(p.id) >= 0) || (t < 200 && queueDup(p.id))) continue;
+    names[k] = 1; out.push(p);
+  }
+  rndSeen = rndSeen.concat(out.map(function(p){ return p.id; })).slice(-60);
+  if (!out.length) { box.innerHTML = '<p class="src-none">ยังไม่มีคาราโอเกะให้สุ่ม เพิ่มเพลงคาราโอเกะก่อน</p>'; return; }
+  cleanItems(out).forEach(function(p) {
+    var k = songKey(p), d = document.createElement('div'); d.className = 'pf-row';
+    d.innerHTML = '<img src="' + p.thumb + '" alt="" loading="lazy"><div><div class="q-singer">' + esc(k[0]) + '</div><div class="q-song">' + esc(k[1] || p.ch) + '</div></div><button class="btn-sm">🎤 เข้าคิว</button>';
+    var b = d.querySelector('button'); b.setAttribute('aria-label', 'เข้าคิวร้อง: ' + p.title); b.onclick = function(){ el('rndDlg').close(); askSinger({ item:p }); }; box.appendChild(d);
+  });
+}
+// รายชื่อศิลปินให้มือถือแขกเลือก (เฉพาะคนที่เพลงเยอะ จะได้ไม่หนัก)
+var ART_SHARE = 800, artOut = null, artOutOf = null;
+function shareArts() {
+  if (!canSync() || !cenReady) return null;
+  var l = artList(); if (artOutOf === l) return artOut;
+  var a = l.slice().sort(function(x, y){ return y.n - x.n; }).slice(0, ART_SHARE).map(function(e){ return [e.name, e.n, e.kar]; });
+  artOutOf = l; return artOut = { v:a.length ? hashOf(JSON.stringify(a)) : '', a:a };
 }
