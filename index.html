@@ -458,7 +458,8 @@ input[type=range].vslider::-webkit-slider-thumb{-webkit-appearance:none;width:12
   <button class="btn-sm" id="autoBtn" onclick="openAuto()" title="สุ่มเพลงจาก YouTube ให้ฟังเรื่อยๆ ไม่ต้องค้นหา">📻 เล่นเพลงต่อเนื่อง</button>
   <button class="btn-sm" id="modeBtn" onclick="toggleMode()" title="ค้นและแสดงเฉพาะคลิปที่ชื่อมีคำว่า คาราโอเกะ / karaoke">🎤 คาราโอเกะ</button>
   <button class="btn-sm yt-btn" onclick="openYT()" title="เปิดเว็บ YouTube ในแท็บใหม่"><img src="youtube-logo.svg" alt="เปิดเว็บ YouTube" width="93" height="20"></button>
-  <button class="btn-sm" id="scr2Btn" onclick="toggleScreen2()" title="เปิดจอ 2 ไว้ก่อนได้ แม้ยังไม่เริ่มเพลง">🖥 ใช้จอ 2</button>
+  <span style="display:inline-flex;gap:10px"><button class="btn-sm" id="scr2Btn" onclick="toggleScreen2()" title="เปิดจอ 2 ไว้ก่อนได้ แม้ยังไม่เริ่มเพลง">🖥 ใช้จอ 2</button>
+  <button class="btn-sm" id="fsCtrlBtn" onclick="togglePopFS()" title="ขยายจอ 2 เต็มจอ" aria-label="ขยายจอ 2 เต็มจอ" style="display:none">⛶</button></span>
   <button class="btn-sm" onclick="openData()" title="บันทึก สำรอง และซิงก์รายการเพลง" aria-label="บันทึก สำรอง และซิงก์รายการเพลง">💾</button>
   <button class="btn-sm" onclick="document.getElementById('loadFile').click()" title="เปิดไฟล์รายการเพลงหรือไฟล์สำรอง (เพิ่มเป็นชุดใหม่)">📂</button>
   <input id="loadFile" type="file" accept=".json" style="display:none" onchange="handleLoad(event)">
@@ -676,10 +677,6 @@ input[type=range].vslider::-webkit-slider-thumb{-webkit-appearance:none;width:12
         <button class="vol-ico" id="volIco" onclick="muteToggle()">🔊</button>
         <input type="range" class="vslider" id="volSlider" min="0" max="100" value="100" oninput="setVol(this.value)">
       </div>
-      <!-- Fullscreen control for popup player -->
-      <button class="cbtn" id="fsCtrlBtn" onclick="togglePopFS()"
-        title="ขยายจอ 2 เต็มจอ"
-        style="display:none;font-size:14px;width:32px;height:32px;">⛶</button>
     </div>
   </div>
 </div>
@@ -2268,7 +2265,7 @@ async function doPopOut(asked) {
         toast('ย้ายไปจอที่ 2 ไม่ได้: ' + e.message, 'err');
       }
     } else {
-      toast('ไม่พบจอที่สอง — ลากหน้าต่างไปอีกจอ แล้วกด ⛶ มุมขวาล่างเพื่อขยายเต็มจอ','ok');
+      toast('ไม่พบจอที่สอง — ลากหน้าต่างไปอีกจอ แล้วกด ⛶ ข้างปุ่มปิดจอ 2 เพื่อขยายเต็มจอ','ok');
     }
     // ไม่พบจอที่สอง → ไม่ขยายเอง เพราะจะบังจอหลัก
     popPlaced = !!screen2;
@@ -2333,7 +2330,7 @@ function showFSCtrl(show) {
   b.textContent = show ? '✕ ปิดจอ 2' : '🖥 ใช้จอ 2';
   b.title = show ? 'ปิดจอ 2 แล้วเล่นต่อที่จอหลัก' : 'เปิดจอ 2 ไว้ก่อนได้ แม้ยังไม่เริ่มเพลง';
   renderQrMini();
-  if (!show) { popIsFS = false; document.getElementById('fsCtrlBtn').textContent = '⛶'; }
+  if (!show) { popIsFS = false; var f = document.getElementById('fsCtrlBtn'); f.textContent = '⛶'; f.title = 'ขยายจอ 2 เต็มจอ'; f.setAttribute('aria-label', f.title); }
 }
 
 // ═══════════════════════════════════════════
@@ -2390,7 +2387,7 @@ function onPopMsg(e) {
     popIsFS = d.isFS;
     var btn = document.getElementById('fsCtrlBtn');
     btn.textContent = d.isFS ? '⊡' : '⛶';
-    btn.title = d.isFS ? 'ย่อจอ 2' : 'ขยายจอ 2 เต็มจอ';
+    btn.title = d.isFS ? 'ย่อจอ 2' : 'ขยายจอ 2 เต็มจอ'; btn.setAttribute('aria-label', btn.title);
   }
 }
 
