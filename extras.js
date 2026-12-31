@@ -198,7 +198,7 @@ var AUTO = [
 ];
 var AUTO_BAD = /concert|คอนเสิร์[ตท]|\blive\b|ไลฟ์|แสดงสด|ร้องสด|เล่นสด|ถ่ายทอดสด|บันทึกการแสดง|festival|เฟสติวัล|เวทีเพลง|ประกวด|24\s*(ชม|ชั่วโมง|hr|hours?|\/\s*7)|🔴|reaction|รีแอค|สอน(ร้อง|กีตาร์|เล่น)|tutorial|teaser|ทีเซอร์|trailer|#?shorts\b|เบื้องหลัง|interview|สัมภาษณ์/i;      // คอนเสิร์ต ไลฟ์ และคลิปที่ไม่ใช่เพลง
 // เล่นเพลงต่อเนื่องเล่นเฉพาะเพลงที่มีเสียงร้อง ไม่ว่าจะเปิดโหมดคาราโอเกะอยู่หรือไม่
-var AUTO_KAR = /karaoke|คาราโอเก|คาราโอะเก|backing track|instrumental|minus ?one|ตัดเสียงร้อง|ดนตรีล้วน/i;
+var AUTO_KAR = /karaoke|カラオケ|ｶﾗｵｹ|노래방|가라오케|卡拉\s*ok|伴奏|คาราโอเก|คาราโอะเก|backing track|instrumental|minus ?one|ตัดเสียงร้อง|ดนตรีล้วน/i;
 var AUTO_COVER = /\bcover(ed|s)?\b|คัฟเวอร์|โคฟเวอร์|คัพเวอร์/i;      // เอาแต่ต้นฉบับ (เว้นแต่ผู้ใช้พิมพ์คำว่า cover เอง)
 // คลิปเพิ่งลง แต่เป็นเพลงเก่านำมาลงใหม่ หรือรวมเพลงที่ไม่รู้ว่าข้างในใหม่จริงไหม → ไม่นับเป็นเพลงใหม่
 function autoOld(t) {
@@ -912,7 +912,7 @@ function isMv(x) { var v = x.v, t = v.title; return MV_YES.test(t) && !MV_NO.tes
 var AUD_YES = /official\s*(audio|master)|original\s*master|ต้นฉบับ/i, AUD_NO = /รวมเพลง|รวมฮิต|long\s*play|playlist|medley|เมดเล่ย์|highlight|instrumental|บรรเลง|backing track|preview|ตัวอย่าง|\bcover\b/i;
 function isAud(x) { var v = x.v, t = v.title; return AUD_YES.test(t) && !AUD_NO.test(t) && !AUTO_BAD.test(t) && !KAR_T.test(t) && !isMv(x) && v.sec >= 90 && v.sec <= 15*60; }
 // คาราโอเกะ: ชื่อคลิป (รวมที่พิมพ์ผิดบ่อย) หรือเป็นช่องคาราโอเกะที่ไม่ได้เขียนไว้ในชื่อคลิป
-var KAR_T = /k+a+r?a*o+k+e|คารา?โอ?เก|ฝึกร้อง|sing[\s-]?along/i, KAR_NO = /teaser|ทีเซอร์|trailer|ตัวอย่างเพลง|เบื้องหลัง|behind the|#?shorts\b|reaction|รีแอค|interview|สัมภาษณ์/i;
+var KAR_T = /k+a+r?a*o+k+e|คารา?โอ?เก|カラオケ|ｶﾗｵｹ|(tj|태진|금영)\s*노래방|卡拉\s*ok|伴奏|ฝึกร้อง|sing[\s-]?along/i, KAR_NO = /teaser|ทีเซอร์|trailer|ตัวอย่างเพลง|เบื้องหลัง|behind the|#?shorts\b|reaction|รีแอค|interview|สัมภาษณ์/i;
 function isKarV(v, say) { return KAR_T.test(v.title) || KAR_T.test(v.ch || '') && !(say && say[v.ch]) && !MV_YES.test(v.title) && !AUD_YES.test(v.title) && !/lyric|เนื้อเพลง|\bcover\b/i.test(v.title) && !KAR_NO.test(v.title); }
 // ช่องชื่อคาราโอเกะที่เขียนคำว่าคาราโอเกะไว้ในบางคลิป → คลิปที่ไม่ได้เขียนคือเพลงร้องปกติ
 function karSay(a) {
