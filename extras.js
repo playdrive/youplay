@@ -161,7 +161,7 @@ function startFill() {      // สุ่มไม่ซ้ำจนครบท�
   setSt('ok', (autoG ? 'เล่นเพลงต่อเนื่อง ' + l.name : 'เพลงคั่นเวลา') + ': ' + nowItem.title);
   return true;
 }
-function endOrFill() { if (!startFill()) setFinished(); }
+function endOrFill() { runSet = null; if (!startFill()) setFinished(); }
 function setFill(id) {
   fillId = id; lsSet('yp5_fill', id);
   if (autoG) return;                               // เล่นเพลงต่อเนื่องเปิดอยู่ → ใช้ค่านี้หลังปิด
@@ -369,6 +369,7 @@ function autoStale() {
 }
 function autoReset() { autoSrc = {}; autoTag = {}; autoN = 0; autoGen++; autoErr = false; autoBusy = null; autoItems = []; fillBag = []; autoLater = []; autoHave = []; autoMust = false; autoTold = false; autoTopGen = -1; autoQ = autoG ? autoQueries(autoG) : []; }
 async function startAuto(id) {
+  runSet = null;
   autoG = id; lsSet('yp5_auto', id); autoReset(); renderAuto(); renderHome();
   var gen = autoGen, name = autoOf(id).name;
   el('autoDlg').close();
@@ -1845,6 +1846,14 @@ function cenAddAll() {
   var d = cenEd(l.id); d.add = d.add.concat(cleanItems(add)); cenDraft();
 }
 function cenReset() { cenDr = {}; cenDraft(); }
+// เพลงในชุดที่เลือก ตามลำดับและคำค้นที่แสดงอยู่
+function cenShown(l) { var all = l ? cenSorted(l.add).concat(cenSorted(l.items)) : [], q = el('cenQ').value.trim(); return { all:all, hit:q ? all.filter(cenMatch(q)) : all, q:q }; }
+function cenPlayAll() {
+  var l = cenCur(); if (!l || l.drop) return;
+  var x = cenShown(l), off = new Set(l.del), a = x.hit.filter(function(p){ return !off.has(p.id); });
+  if (!a.length || !playAllOk(l.name + (x.q ? ' · ' + x.q : ''), a.length)) return;
+  runSet = { items:a, i:0 }; runPlay(0);
+}
 function renderCen() {
   var l = cenCur(), c = cenCount();
   document.querySelectorAll('.cenb').forEach(function(b){ cenBtnState(b, l); });
@@ -1860,7 +1869,8 @@ function renderCen() {
   el('cenWait').textContent = 'ยังไม่บันทึก: ' + [['ชุดใหม่ ', c.made, ' ชุด'], ['เพิ่ม ', c.add.toLocaleString(), ' เพลง', c.add], ['ลบ ', c.del.toLocaleString(), ' เพลง', c.del], ['เปลี่ยนชื่อ ', c.name, ' ชุด'], ['ลบ ', c.drop, ' ชุด']].filter(function(x){ return x.length > 3 ? x[3] : x[1]; }).map(function(x){ return x.slice(0,3).join(''); }).join(' · ');
   el('cenAll').textContent = '+ เพิ่มทั้งชุด "' + plName + '" (' + playlist.length.toLocaleString() + ')'; el('cenAll').disabled = !!l && l.drop;
   el('cenForget').hidden = !cenKey;
-  var box = el('cenList'), top = box.scrollTop, all = l ? cenSorted(l.add).concat(cenSorted(l.items)) : [], q = el('cenQ').value.trim(), hit = q ? all.filter(cenMatch(q)) : all;
+  var box = el('cenList'), top = box.scrollTop, x = cenShown(l), all = x.all, hit = x.hit;
+  el('cenPlay').disabled = !hit.length || l.drop; el('cenPlay').title = x.q ? 'เล่นเพลงที่หาเจอทั้งหมด ' + hit.length.toLocaleString() + ' เพลง' : 'เล่นชุดนี้ตั้งแต่เพลงแรกจนจบ';
   box.innerHTML = hit.length ? '' : '<div class="pl-empty"><span style="font-size:36px">🎶</span><span>'
     + (all.length ? 'ไม่พบเพลงนี้ในชุดนี้' : 'เพลงในแท็บนี้ทุกคนเห็นร่วมกัน<br>ไปที่แท็บรายการเพลงแล้วกด 🎶 ที่เพลง<br>หรือกดเพิ่มทั้งชุดด้านบน') + '</span></div>';
   hit.slice(0,200).forEach(function(p) {

@@ -60,7 +60,7 @@ body{font-family:'Sarabun',sans-serif;background:var(--bg);color:var(--txt);heig
 .pl-name-txt:hover{color:var(--r);}
 .pl-cnt{font-size:10px;color:var(--txt3);margin-top:1px;}
 .pl-acts{display:flex;gap:4px;}
-#panePl .pl-acts{gap:3px;} #playAllBtn{flex:2 0 auto;padding:7px 5px;font-size:14px;} #panePl .pl-acts .btn-sm{flex:1 0 auto;min-width:29px;padding:7px 3px;} #panePl .pl-acts .btn-sm:first-child{flex:2 0 auto;padding-inline:5px;font-size:14px;} #playAllBtn:disabled{opacity:.45;cursor:default;box-shadow:none;} #playAllBtn:focus-visible{outline:2px solid var(--g);outline-offset:1px;}
+:is(#panePl,#paneC) .pl-acts{gap:3px;} .pl-acts .play-all{flex:2 0 auto;padding:7px 5px;font-size:14px;} :is(#panePl,#paneC) .pl-acts .btn-sm{flex:1 0 auto;min-width:29px;padding:7px 3px;} :is(#panePl,#paneC) .pl-acts .btn-sm:first-child{flex:2 0 auto;padding-inline:5px;font-size:14px;} .play-all:disabled{opacity:.45;cursor:default;box-shadow:none;} .play-all:focus-visible{outline:2px solid var(--g);outline-offset:1px;}
 .pl-list{flex:1;overflow-y:auto;padding:5px;}
 .pl-list::-webkit-scrollbar{width:3px;}
 .pl-list::-webkit-scrollbar-thumb{background:var(--bdr);border-radius:2px;}
@@ -571,6 +571,7 @@ input[type=range].vslider::-webkit-slider-thumb{-webkit-appearance:none;width:12
         <div id="cenNameBox"><select class="pl-select" id="cenSelect" onchange="this.blur();cenOpen(this.value)" aria-label="เลือกชุดเพลง" title="เลือกชุดเพลง"></select></div>
         <div class="pl-acts">
           <button class="btn-sm" onclick="cenName(true)">＋ ชุดใหม่</button>
+          <button class="btn play-all" id="cenPlay" onclick="this.blur();cenPlayAll()">▶ เล่นทั้งหมด</button>
           <button class="btn-sm" id="cenRen" onclick="cenName(false)" title="เปลี่ยนชื่อชุดเพลง" aria-label="เปลี่ยนชื่อชุดเพลง">✏️</button>
           <button class="btn-sm" id="cenCopy" onclick="cenCopy()" title="คัดลอกทั้งชุดมาเป็นรายการเพลงของฉัน" aria-label="คัดลอกทั้งชุดมาเป็นรายการเพลงของฉัน">📥</button>
           <button class="btn-sm" id="cenDel" onclick="cenDropList()"></button>
@@ -601,7 +602,7 @@ input[type=range].vslider::-webkit-slider-thumb{-webkit-appearance:none;width:12
       </div>
       <div class="pl-acts">
         <button class="btn-sm" onclick="newList()">＋ สร้างใหม่</button>
-        <button class="btn" id="playAllBtn" onclick="this.blur();playAll()" title="เล่นรายการเพลงนี้ตั้งแต่เพลงแรกจนจบ">▶ เล่นทั้งหมด</button>
+        <button class="btn play-all" id="playAllBtn" onclick="this.blur();playAll()" title="เล่นรายการเพลงนี้ตั้งแต่เพลงแรกจนจบ">▶ เล่นทั้งหมด</button>
         <button class="btn-sm" onclick="editPlName()" title="เปลี่ยนชื่อรายการเพลง" aria-label="เปลี่ยนชื่อรายการเพลง">✏️</button>
         <button class="btn-sm" onclick="shufflePl()" title="สุ่มลำดับ" aria-label="สุ่มลำดับ">🔀</button>
         <button class="btn-sm" onclick="clearPl()" title="ล้างเพลงในรายการเพลงนี้" aria-label="ล้างเพลงในรายการเพลงนี้">🧹</button>
@@ -921,7 +922,7 @@ input[type=range].vslider::-webkit-slider-thumb{-webkit-appearance:none;width:12
 <script src="qrcode.js"></script>
 <script src="fx.js?v=5"></script>
 <script src="seg.js?v=2"></script>
-<script src="extras.js?v=47"></script>
+<script src="extras.js?v=48"></script>
 <script>
 // ═══════════════════════════════════════════
 // STATE
@@ -1414,7 +1415,7 @@ function addToPl(item, notify) {
   }
   playlist.push(item);
   // (ระหว่างมีคนร้อง การเพิ่มเพลงเข้าคลังไม่ควรทำให้เพลงนั้นเล่นเองหลังร้องจบ)
-  if (curRemoved && !removedNextId && !nowEntry && !filling) removedNextId = item.id;
+  if (curRemoved && !removedNextId && !nowEntry && !filling && !runSet) removedNextId = item.id;
   saveState(); renderPl();
   var btn = document.getElementById('addbtn_' + item.id);
   if (btn) { btn.textContent='✓'; btn.classList.add('done'); }
@@ -1602,7 +1603,7 @@ function openList(id){
   var live = nowItem && !finished;
   curIdx = live ? playlist.findIndex(function(p){ return p.id===nowItem.id; }) : -1;
   curRemoved = !!live && curIdx<0;
-  if (live && filling) { curIdx = -1; curRemoved = true; removedNextId = null; }
+  if (live && (filling || runSet)) { curIdx = -1; curRemoved = true; removedNextId = null; }
   else if (live && nowEntry) {          // กำลังร้องจากคิว → ไม่ผูกกับเพลงเดียวกันใน playlist
     curIdx = -1; curRemoved = true;
     if (removedNextId) removedNextId = playlist.length ? playlist[0].id : null;
@@ -1810,6 +1811,10 @@ function saveSinger(){
 function stripInfo(){
   var next=null, n;
   if (queue.length) next={ singer:queue[0].singer, title:queue[0].item.title };
+  else if (runSet && !finished && !(repeatMode===2 && !nowEntry)) {
+    n=runNext();
+    if (n>=0) next={ singer:'', title:runSet.items[n].title };
+  }
   else if (!filling && !(repeatMode===2 && nowItem && !nowEntry)) {
     n=nextIdx();
     if (n<0 && repeatMode===1 && playlist.length) n=0;
@@ -1954,7 +1959,7 @@ function hideInline() {
 
 // Fully stop: reset all controller state + hide inline
 function resetPlayerState(msg) {
-  autoOff();
+  autoOff(); runSet = null;
   filling = false; clearFx();
   clearGap();
   clearTimeout(errTimer); errCount = 0;
@@ -2062,18 +2067,27 @@ function playIdx(i, startAt) {
   if (i < 0 || i >= playlist.length) return;
   clearTimeout(errTimer);
   curIdx = i; curRemoved = false; removedNextId = null;
-  nowEntry = null; filling = false;
+  nowEntry = null; filling = false; runSet = null;
   nowItem = playlist[i];
   playNow(startAt);
 }
 
 // เล่นทั้งรายการเพลงที่เลือก ตั้งแต่เพลงแรก
-function playAll() {
-  if (!playlist.length) return;
-  if (nowEntry && !finished && !confirm('กำลังร้องเพลงจากคิวอยู่ หยุดแล้วเล่น "' + plName + '" เลยไหม?')) return;
+function playAll() { if (playlist.length && playAllOk(plName, playlist.length)) playIdx(0); }
+function playAllOk(name, n) {
+  if (nowEntry && !finished && !confirm('กำลังร้องเพลงจากคิวอยู่ หยุดแล้วเล่น "' + name + '" เลยไหม?')) return false;
+  autoOff();                                   // เล่นเพลงต่อเนื่องเปิดอยู่ → จะแทรกตั้งแต่เพลงที่สอง
   while (repeatMode === 2) cycleRepeat();      // เล่นซ้ำเพลงเดียวอยู่ → จะไม่ไปเพลงถัดไป
-  errCount = 0; playIdx(0);
-  toast('เล่น "' + plName + '" ' + playlist.length.toLocaleString() + ' เพลง' + (queue.length ? ' (คิวร้องที่รออยู่จะได้เล่นก่อนเพลงที่สอง)' : ''), 'ok');
+  errCount = 0;
+  toast('เล่น "' + name + '" ' + n.toLocaleString() + ' เพลง' + (queue.length ? ' (คิวร้องที่รออยู่จะได้เล่นก่อนเพลงที่สอง)' : ''), 'ok');
+  return true;
+}
+// เล่นทั้งชุดจากเพลงทั้งหมด โดยไม่ต้องคัดลอกมาเป็นรายการเพลงของตัวเอง
+var runSet = null;       // { items, i } · คิวร้องแทรกได้ แล้วกลับมาเล่นต่อ
+function runNext() { var n = runSet.i + 1; return n < runSet.items.length ? n : repeatMode === 1 ? 0 : -1; }
+function runPlay(i) {
+  curIdx = -1; curRemoved = true; removedNextId = null; nowEntry = null; filling = false;
+  runSet.i = i; nowItem = runSet.items[i]; playNow(0);
 }
 
 // เล่น nowItem — แยกจาก playIdx เพราะเพลงอาจไม่ได้อยู่ใน playlist ที่เปิดอยู่
@@ -2380,7 +2394,7 @@ function doPlayPause() {
         document.getElementById('ppBtn').textContent = '⏸';
         popWin.postMessage({ type:'yp_resume' }, '*');
       } else {
-        playIdx(resumeIdx());
+        replay();
       }
     } else {
       playing = false;
@@ -2393,7 +2407,7 @@ function doPlayPause() {
   // Inline player is hidden → reopen it
   var inlineHidden = document.getElementById('inlinePlayer').classList.contains('hidden');
   if (inlineHidden) {
-    playIdx(resumeIdx());
+    replay();
     return;
   }
 
@@ -2411,6 +2425,7 @@ function doStop() {
 }
 function doPrev() {
   if (nowEntry || filling) { playNow(0); return; }   // กำลังร้อง → เริ่มเพลงใหม่
+  if (runSet) { runPlay(Math.max(0, runSet.i-1)); return; }
   if (curRemoved) { var n = nextIdx(); playIdx((n < 0 ? playlist.length : n) - 1); return; }
   if (curIdx > 0) playIdx(curIdx-1);
 }
@@ -2419,6 +2434,7 @@ function doNext() { playNext(); }
 // เล่นรายการถัดไป: คิวร้องก่อน แล้วจึง playlist — คืน false ถ้าไม่มีอะไรให้เล่น
 function playNext() {
   if (queue.length) { playEntry(queue[0]); return true; }
+  if (runSet) { var r = runNext(); if (r < 0) return false; runPlay(r); return true; }
   if ((filling || autoG) && startFill()) return true;
   var n = nextIdx();
   if (n < 0) return false;
@@ -2432,6 +2448,7 @@ function nextIdx() {
   return curIdx < playlist.length-1 ? curIdx+1 : -1;
 }
 // ตำแหน่งที่ควรเริ่มเล่นเมื่อต้องโหลดวิดีโอใหม่
+function replay() { if (runSet && !finished && !nowEntry) runPlay(runSet.i); else playIdx(resumeIdx()); }
 function resumeIdx() { return curIdx >= 0 ? curIdx : Math.max(0, nextIdx()); }
 
 // วิดีโอเล่นไม่ได้ (ถูกลบ / เป็นส่วนตัว / เจ้าของห้ามฝัง) → แจ้งแล้วข้ามไปเพลงถัดไป
@@ -2453,13 +2470,13 @@ function onPlayError(code) {
     }
   }
   else { turns=turnsBefore(nowEntry); nowEntry.before=null; logDrop(nowEntry); }   // ไม่ได้ร้อง → ไม่นับรอบ
-  if (!queue.length && !(nowEntry && fillList()) && errCount >= (filling && fillList() || {items:playlist}).items.length) {      // ลองครบทุกเพลงแล้ว → หยุด ไม่วนต่อ
+  if (!queue.length && !(nowEntry && fillList()) && errCount >= (runSet || filling && fillList() || {items:playlist}).items.length) {      // ลองครบทุกเพลงแล้ว → หยุด ไม่วนต่อ
     errCount = 0; setFinished();
     return;
   }
   errTimer = setTimeout(function() {
     if (playNext()) return;
-    if (repeatMode === 1 && playlist.length) playIdx(0); else endOrFill();
+    if (repeatMode === 1 && playlist.length && !runSet) playIdx(0); else endOrFill();
   }, 1500);
 }
 
@@ -2470,13 +2487,13 @@ function autoAdvance() {
   if (slp && slp.wait) { slpStop(); return; }  // ครบเวลาปิดเพลง และเพลงนี้จบแล้ว
   if (queue.length) { playNext(); return; }   // มีคนรอร้อง → มาก่อนการเล่นซ้ำ
   // repeat one — รวมกรณีเปิดดู playlist อื่นอยู่ (แต่ไม่ซ้ำเพลงที่ถูกลบไปแล้ว)
-  if (repeatMode === 2 && nowItem && !nowEntry && !filling && lists.some(function(l){
+  if (repeatMode === 2 && nowItem && !nowEntry && !filling && (runSet ? [runSet] : lists).some(function(l){
         return l.items.some(function(p){ return p.id === nowItem.id; }); })) {
     playNow(0);
     return;
   }
   if (playNext()) return;
-  if (repeatMode === 1 && playlist.length) { playIdx(0); return; }   // repeat all → back to start
+  if (repeatMode === 1 && playlist.length && !runSet) { playIdx(0); return; }   // repeat all → back to start
   endOrFill();                            // repeat off at end → stop naturally
 }
 
