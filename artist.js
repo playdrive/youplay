@@ -5,15 +5,22 @@ var B = /[\[【「『(][^\]】」』)]*[\]】」』)]/g, FT = /[\s(\[](?:feat|ft
 var MARK = '\u2063';
 function cut(t) {
   return t.replace(/\s(เพลง(ลูกกรุง|ลูกทุ่ง|ใต้|ใหม่)|official|ost)(\s.*)?$/, '').split(/\s+[-–—_|:：~≠]+\s*|[|:：≠]\s*|[-–—]\s+/).map(function(x){ return x.replace(/\s+/g, ' ').trim(); })
-    .filter(function(x){ return x && !/^(official|karaoke|คาราโอเกะ|mv|m\/v|lyrics?|audio|อัลบั้ม|ชุด|ost)/.test(x); }).slice(0, 2);
+    .filter(function(x){ return x && !/^(official|karaoke|คาราโอเกะ|mv|m\/v|lyrics?|audio|อัลบั้ม|ชุด|ost)/.test(x); });
 }
-// → [ส่วนแรก, ส่วนที่สอง] ตัวพิมพ์เล็ก ตัดวงเล็บและคำบอกชนิดคลิปออก
+// "เพลง คาราโอเกะเพลงคู่ ชาย - หญิง" = ชื่อหลังคำว่าเพลงคู่เป็นศิลปินทั้งคู่
+var DUO = /^(\S.*?)\s*(?:[-–—]\s*)?(?:คาราโอเกะ|karaoke)\s*เพลงคู่\s+(?!สำหรับ|จังหวะ|version|ver\.|ผสาน|ดนตรี|mashup|cover)([^\s\-–—].*)$/;
+// → [ส่วนแรก, ส่วนที่สอง] + .more = ส่วนที่เหลือ เช่น "เพลง - วินัย - ศรีสุดา" · ตัวพิมพ์เล็ก ตัดวงเล็บและคำบอกชนิดคลิปออก
 function split(title) {
   var m = title.indexOf(MARK); if (m >= 0) { var f = [title.slice(0, m), title.slice(m + 1).replace(/^\s*-\s*/, '')].map(function(x){ return am(x.toLowerCase()).replace(B, ' ').replace(/\s+/g, ' ').trim(); }); if (f[0] && f[1]) { f.fix = true; return f; } }
-  var s = am(title.toLowerCase()).replace(/^\s*(dvd\s*)?(karaoke|คาราโอเกะ|mv|official\s*mv)\s*[:：]?\s+/, ''), a = cut(s.replace(B, ' '));
-  return a.length < 2 ? cut(s.replace(B, ' | ')) : a;      // "เพลง (Pleng) ศิลปิน" ไม่มีขีดคั่น
+  var s = am(title.toLowerCase()).replace(/^\s*(dvd\s*)?(karaoke|คาราโอเกะ|mv|official\s*mv)\s*[:：]?\s+/, ''), c = s.replace(B, ' ').replace(/\s+/g, ' ').trim(), a, d = c.match(DUO);
+  if (d) { a = [d[1].trim(), d[2].trim()]; a.fix = a.duo = true; return a; }
+  a = cut(s.replace(B, ' ')); if (a.length < 2) a = cut(s.replace(B, ' | ')).slice(0, 2);
+  var o = a.slice(0, 2); if (a.length > 2) { var q = cut(c.split(/[|:：≠~]/)[0]); if (q.length > 2 && q[0] === a[0] && q[1] === a[1]) o.more = q.slice(2, 6); }      // หลัง | มักเป็นชื่อช่อง ไม่ใช่คนร้อง
+  return o;      // "เพลง (Pleng) ศิลปิน" ไม่มีขีดคั่น
 }
-function names(x) { return x.split(/\s*[,&\/+]\s*|\s+(?:x|และ|feat\.?|ft\.?)\s+/).map(function(n){ return n.trim(); }).filter(Boolean); }
+function names(x) { return x.split(/\s*[,&\/+]\s*|\s+[-–—]\s*|\s*[-–—]\s+|\s+(?:x|และ|กับ|vs\.?)\s+|\s+(?:feat|ft)(?:\.\s*|\s+)/).map(function(n){ return n.trim(); }).filter(Boolean); }
+// ชื่อทุกคนที่ร้องด้วยกัน ตัวพิมพ์เดิม
+function people(s) { var low = s.toLowerCase(), at = 0; return names(low).map(function(n){ var i = low.indexOf(n, at); if (i < 0) return n; at = i + n.length; return s.slice(i, at); }); }
 function feat(title) { var f = title.toLowerCase().match(FT); return f ? f[1].trim() : ''; }
 // ชื่อเดียวกันที่เขียนต่างกันเล็กน้อย → รหัสเดียวกัน (เว้นวรรค, "วง", "อาร์ สยาม")
 function am(s) { return s.replace(/\u0e4d\u0e32/g, '\u0e33'); }      // ํ + า พิมพ์แยก = ำ
@@ -34,7 +41,7 @@ function also(k) { var o = [k]; AL.forEach(function(t, x){ if (t === k) o.push(x
 // รหัสของทุกชื่อที่ปรากฏในชื่อคลิป (ทั้งสองส่วนและ feat.)
 function keys(title) {
   var a = split(title), f = feat(title), o = [];
-  if (a.length > 1 || f) (a.fix ? [a[1]] : a.length > 1 ? a : []).concat(f ? [f] : []).forEach(function(s){ names(s).forEach(function(n){ var k = key(n); if (k && o.indexOf(k) < 0) o.push(k); }); });
+  if (a.length > 1 || f) (a.fix ? [a[1]] : a.length > 1 ? a : []).concat(a.more || [], f ? [f] : []).forEach(function(s){ names(s).forEach(function(n){ var k = key(n); if (k && o.indexOf(k) < 0) o.push(k); }); });
   return o;
 }
 // ทั้งแอปดูคาราโอเกะจากชื่อคลิป → ย้ายหมวดข้ามฝั่งแล้วชื่อต้องตรงกับหมวดใหม่ด้วย · KW = คำใน AUTO_KAR และ KAR_T (extras.js) รวมกัน
@@ -49,12 +56,14 @@ function parts(title, side) {
   var T = am(title), low = T.toLowerCase(), a = split(T), org = function(x){ var i = low.replace(MARK, ' ').indexOf(x); return i < 0 ? x : T.slice(i, i + x.length); };
   var tail = (T.match(new RegExp(B.source, 'g')) || []).filter(function(x){ var y = x.slice(1, -1).toLowerCase().replace(/\s+/g, ' ').trim(); return a.indexOf(y) < 0; }).join(' ');
   if (a.length < 2) return { song:T.replace(B, ' ').replace(/\s+/g, ' ').trim(), artist:'', tail:tail };
-  if (a.fix) side = 1; return { song:org(a[1-side]), artist:org(a[side]), tail:tail };
+  if (a.fix) side = 1; if (a.duo) tail = ('(คาราโอเกะเพลงคู่) ' + tail).trim();
+  var more = (a.more || []).map(org).join(' / ');      // ส่วนที่สามขึ้นไป: เพลงอยู่หน้า → คนร้องคนอื่น · ศิลปินอยู่หน้า → ข้อความท้ายชื่อ
+  return { song:org(a[1-side]), artist:org(a[side]) + (more && side ? ' / ' + more : ''), tail:more && !side ? ('(' + more + ') ' + tail).trim() : tail };
 }
 function compose(p) {
   var c = function(x){ return String(x || '').split(MARK).join('').replace(/\s+/g, ' ').trim(); }, s = c(p.song), a = c(p.artist), t = c(p.tail);
   if (t && t.replace(B, '').trim()) t = '(' + t.replace(/[\[\]()【】]/g, ' ').replace(/\s+/g, ' ').trim() + ')';
   return s + (a ? MARK + ' - ' + a : '') + (t ? ' ' + t : '');
 }
-g.YPA = { raw:raw, alias:alias, also:also, nameOf:function(k){ return NM.get(k) || ''; }, parts:parts, compose:compose, isKar:function(t){ return KW.test(t); },  am:am, split:split, names:names, feat:feat, key:key, keys:keys, retitle:retitle };
+g.YPA = { raw:raw, alias:alias, also:also, nameOf:function(k){ return NM.get(k) || ''; }, parts:parts, compose:compose, isKar:function(t){ return KW.test(t); },  am:am, split:split, names:names, people:people, feat:feat, key:key, keys:keys, retitle:retitle };
 })(globalThis);

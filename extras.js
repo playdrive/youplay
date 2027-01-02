@@ -2650,7 +2650,8 @@ function artBuild() {
   }); });
   if (Object.keys(cenAl).some(function(k){ return !cenAl[k]; })) artN.forEach(function(_, n){ if (!YPA.key(n)) artN.delete(n); });      // ระบุไว้ว่าไม่ใช่ศิลปิน
   all.forEach(function(p) {
-    var a = artSplit(p), x = artScore(a[0]), y = artScore(a[1]); if (x === y || Math.max(x, y) < 3) return;
+    var a = artSplit(p); if (a.fix) return;      // รู้ฝั่งแน่อยู่แล้ว ไม่ได้บอกว่าช่องนี้ปกติเขียนแบบไหน
+    var x = artScore(a[0]), y = artScore(a[1]); if (x === y || Math.max(x, y) < 3) return;
     var c = artPos.get(p.ch); if (!c) artPos.set(p.ch, c = [0, 0]); c[x > y ? 0 : 1]++;
   });
 }
@@ -2681,10 +2682,11 @@ function artList() {
   cenL.concat(lists).forEach(function(l){ if (!/คั่น/.test(l.name)) l.items.forEach(function(p) {
     if (at.has(p.id)) return; at.add(p.id);
     var a = artSplit(p), kar = findIsKar(p) ? 1 : 0, f = YPA.feat(p.title);
-    YPA.keys(p.title).forEach(function(k){ var e = by.get(k); if (!e) by.set(k, e = { k:k, n:0, kar:0, ids:new Set() }); e.n++; e.kar += kar; e.ids.add(p.id); });
+    var side = a.length > 1 ? artSide(p, a, 1) ? 1 : 0 : 1, more = a.more ? [].concat.apply([], a.more.map(artNames)).map(YPA.key) : [], in2 = a.more && [].concat(artNames(a[0]), artNames(a[1])).map(YPA.key);
+    YPA.keys(p.title).forEach(function(k){ var e = by.get(k); if (!e) by.set(k, e = { k:k, n:0, kar:0, ids:new Set() }); if (!(more.indexOf(k) >= 0 && in2.indexOf(k) < 0)) e.n++; e.kar += kar; e.ids.add(p.id); });
     if (a.length < 2 && !f) return;
     var T = YPA.am(p.title), low = T.toLowerCase();
-    (a.length > 1 ? artNames(a[artSide(p, a, 1) ? 1 : 0]) : []).concat(f ? artNames(f) : []).forEach(function(n) {
+    (a.length > 1 ? artNames(a[side]) : []).concat(f ? artNames(f) : []).forEach(function(n) {
       var k = YPA.key(n); if (!k) return; var i = low.indexOf(n), t = i < 0 ? n : T.slice(i, i + n.length), c = pick.get(k); if (!c) pick.set(k, c = { n:0, as:{}, ex:p });
       c.n++; c.as[t] = (c.as[t] || 0) + 1;
     });
@@ -2692,6 +2694,7 @@ function artList() {
   artL = []; artEvery = []; artLSig = artSig;
   pick.forEach(function(c, k) {
     var e = by.get(k); var fix = YPA.nameOf(k); if (!e || (!fix && c.n * 2 < e.n) || k.length < 2) return;      // ส่วนใหญ่เป็นชื่อเพลง → ไม่ใช่ศิลปิน
+    e.n = e.ids.size;
     e.ex = c.ex; e.name = fix || Object.keys(c.as).sort(function(x, y){ return c.as[y] - c.as[x]; })[0].replace(/(\s*(อาร์\s*สยาม|rsiam)|\s+(karaoke|คาราโอเกะ|ต้นฉบับเดิม|original|music video|mv))+\s*$/i, '');
     if (!fix && (e.name.length > 40 || ART_NO.test(e.name))) return;
     artEvery.push(e); if (fix || c.n >= 3) artL.push(e);
@@ -2892,7 +2895,7 @@ function openMove(p) {
   }
   moveP = cleanItems([p])[0]; moveTo = null; artBuild();
   var at = moveFrom(p.id), a = artSplit(p), x = YPA.parts(p.title, a.length > 1 && artSide(p, a, 0) ? 0 : 1);
-  el('moveSong').textContent = 'ชื่อตอนนี้: ' + p.title; el('nmSong').value = x.song; el('nmArt').value = x.artist; el('nmTail').value = x.tail; nm0 = JSON.stringify(nmVal());
+  el('moveSong').textContent = 'ชื่อตอนนี้: ' + p.title; el('nmSong').value = x.song; nmArt0 = x.artist; nmSet(YPA.people(x.artist)); nmAt = -1; el('nmTail').value = x.tail; nm0 = JSON.stringify(nmVal());
   el('moveNo').hidden = at.some(function(l){ return l.id === NOT_ID; });
   el('moveNo').onclick = function(){ el('moveDlg').close(); moveSong(moveP, NOT_ID, '🚫 ไม่ใช่เพลง'); };
   renderMove(); nmShow(); el('nmSaveB').disabled = false; el('moveDlg').showModal(); el('moveDlg').scrollTop = 0;
@@ -3074,12 +3077,31 @@ async function artGo(g, a, n) {
 }
 // ═══ ✏️ แก้ชื่อเพลงและศิลปินของคลิปเดียว ═══ ชื่อคลิปแต่ละช่องเขียนไม่เหมือนกัน แอปจึงเดาผิดได้ · ทุกคนแก้ได้ เอากลับได้จากประวัติ
 function nameErr(e) { return e.replace('ย้ายไม่ได้', 'แก้ชื่อไม่ได้').replace('มีการย้าย', 'มีการแก้').replace('มีคนย้าย', 'มีคนแก้').replace(/เพลงยังอยู่หมวด(เดิม|ใหม่)/, 'ชื่อยังเป็นแบบเดิม'); }
-function nmVal() { return { song:el('nmSong').value.trim(), artist:el('nmArt').value.trim(), tail:el('nmTail').value.trim() }; }
-function nmSwap() { var s = el('nmSong').value; el('nmSong').value = el('nmArt').value; el('nmArt').value = s; nmShow(); }
+function nmVal() { return { song:el('nmSong').value.trim(), artist:nmJoin(), tail:el('nmTail').value.trim() }; }
+// ร้องคู่/ร้องหมู่: หนึ่งช่องต่อหนึ่งคน เก็บเป็น "ชาย / หญิง" เพลงจึงอยู่ในชื่อของทุกคน
+var nmArt0 = '', nmAt = -1, NM_MAX = 6;
+function nmIns() { return [].slice.call(el('nmArts').querySelectorAll('input')); }
+function nmJoin() {      // ไม่ได้แก้ใคร → คงตัวคั่นเดิม (LIFT & OIL)
+  var a = nmIns().map(function(i){ return i.value.trim(); }).filter(Boolean); return a.join('\n') === YPA.people(nmArt0).join('\n') ? nmArt0 : a.join(' / ');
+}
+function nmSet(a) {
+  var box = el('nmArts'); box.innerHTML = ''; if (!a.length) a = [''];
+  a.forEach(function(n, i) {
+    var d = document.createElement('div'), inp = document.createElement('input'); d.className = 'nm-one'; inp.value = n; inp.maxLength = 80; inp.autocomplete = 'off'; if (!i) inp.id = 'nmArt';
+    inp.setAttribute('aria-label', a.length > 1 ? 'ศิลปินคนที่ ' + (i + 1) : 'ศิลปิน'); inp.oninput = nmShow; inp.onfocus = function(){ if (nmAt !== i) { nmAt = i; nmShow(); } }; d.appendChild(inp);
+    if (a.length > 1) { var b = document.createElement('button'); b.type = 'button'; b.className = 'btn-sm'; b.textContent = '✕'; b.title = 'เอาคนนี้ออก'; b.setAttribute('aria-label', 'เอาศิลปินคนที่ ' + (i + 1) + ' ออก'); b.onclick = function(){ var v = nmIns().map(function(x){ return x.value; }); v.splice(i, 1); nmAt = -1; nmSet(v); nmShow(); nmIns()[Math.max(0, i - 1)].focus(); }; d.appendChild(b); }
+    box.appendChild(d);
+  });
+  el('nmArtL').textContent = a.length > 1 ? 'ศิลปิน (ร้องด้วยกัน ' + a.length + ' คน)' : 'ศิลปิน'; el('nmArtAdd').hidden = a.length >= NM_MAX;
+}
+function nmAdd() { nmSet(nmIns().map(function(x){ return x.value; }).concat('')); nmShow(); nmIns().pop().focus(); }
+function nmSwap() { var s = el('nmSong').value.trim(), a = nmJoin(); el('nmSong').value = a; nmArt0 = s; nmSet(YPA.people(s)); nmAt = -1; nmShow(); }
 function nmShow() {
-  var v = nmVal(), k = YPA.key(v.artist), box = el('nmHint'), has = k && artList().some(function(e){ return e.k === k; }); el('nmErr').textContent = ''; el('nmNew').textContent = [JSON.stringify(v) !== nm0 ? 'ชื่อใหม่: ' + YPA.compose(v) : '', moveTo ? 'หมวดใหม่: ' + moveTo.name : ''].filter(Boolean).join(' · ');
-  box.innerHTML = ''; if (!k || has) return;
-  artLike(k).slice(0, 4).forEach(function(e){ var b = document.createElement('button'); b.type = 'button'; b.className = 'btn-sm'; b.textContent = e.name; b.onclick = function(){ el('nmArt').value = e.name; nmShow(); el('nmArt').focus(); }; box.appendChild(b); });
+  var v = nmVal(), box = el('nmHint'); el('nmErr').textContent = ''; el('nmNew').textContent = [JSON.stringify(v) !== nm0 ? 'ชื่อใหม่: ' + YPA.compose(v) : '', moveTo ? 'หมวดใหม่: ' + moveTo.name : ''].filter(Boolean).join(' · ');
+  box.innerHTML = ''; var ins = nmIns(), know = new Set(artList().map(function(e){ return e.k; })), i = nmAt, k = i >= 0 && ins[i] ? YPA.key(ins[i].value) : '';
+  if (i < 0) { i = ins.findIndex(function(x){ var q = YPA.key(x.value); return q && !know.has(q); }); k = i < 0 ? '' : YPA.key(ins[i].value); }      // เปิดกล่อง: ช่วยเฉพาะชื่อที่ยังไม่รู้จัก · กำลังพิมพ์: ช่วยช่องนั้น
+  if (!k) return;
+  artLike(k).filter(function(e){ return e.k !== k; }).slice(0, 4).forEach(function(e){ var b = document.createElement('button'); b.type = 'button'; b.className = 'btn-sm'; b.textContent = e.name; b.onclick = function(){ ins[i].value = e.name; nmAt = i; nmShow(); ins[i].focus(); }; box.appendChild(b); });
   if (box.firstChild) box.insertAdjacentHTML('afterbegin', '<span>ชื่อที่มีอยู่แล้ว:</span>');
 }
 // ═══ 👤 แก้ชื่อศิลปิน ═══ คนเดียวกันที่แต่ละช่องเขียนต่างกัน (ชรัม / ชรัมภ์ เทพชัย) → รวมเป็นชื่อเดียว · ชื่อคลิปไม่เปลี่ยน
