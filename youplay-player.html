@@ -340,7 +340,7 @@ document.addEventListener('webkitfullscreenchange',onFSChange);
 document.addEventListener('keydown',function(e){
   if(e.key==='F11'){e.preventDefault();toggleFS();}
   else if(e.key==='Escape')hidePrompt();
-  else if(!e.ctrlKey&&!e.metaKey&&!e.altKey&&/^(Space|KeyM|Arrow(Up|Down|Left|Right))$/.test(e.code)){
+  else if(!e.ctrlKey&&!e.metaKey&&!e.altKey&&/^(Space|KeyM|KeyR|Arrow(Up|Down|Left|Right))$/.test(e.code)){
     e.preventDefault(); sendP('yp_key',{key:e.key,code:e.code});   // คีย์ลัดใช้ได้แม้โฟกัสอยู่จอ 2
   }
 });

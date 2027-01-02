@@ -196,7 +196,7 @@ export class Search extends DurableObject {
 }
 
 // เพลงแนะนำ + รีโมต (ใช้ร่วมกันทุกเส้นทางของห้อง)
-const CMDS = new Set(['toggle', 'play', 'pause', 'next', 'vol', 'mute', 'del', 'move']), CMD_TTL = 15000, SONGS_MAX = 200, ARTS_MAX = 3000, NAMES_MAX = 40;
+const CMDS = new Set(['toggle', 'play', 'pause', 'next', 'vol', 'mute', 'again', 'del', 'move']), CMD_TTL = 15000, SONGS_MAX = 200, ARTS_MAX = 3000, NAMES_MAX = 40;
 function hostExtras(m, d, now) {
   if (typeof d.songsV === 'string') {
     if (!d.songsV) { m.songsV = ''; m.songs = []; }

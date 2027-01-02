@@ -462,8 +462,9 @@ input[type=range].vslider::-webkit-slider-thumb{-webkit-appearance:none;width:12
 .t-lbl{font-size:14px;}
 .cbtn{font-size:16px;width:36px;height:36px;}
 .cbtn.pp{font-size:18px;width:46px;height:46px;}
+@media(max-width:800px){.pbar-inner{gap:8px;padding:8px 10px;} .ctrl-btns{gap:3px;}}
 /* เล่นซ้ำ: ปิด = เทามีขีดฆ่า · เปิด = พื้นเขียว · เพลงเดียว = มีเลข 1 (อีโมจิเปลี่ยนสีไม่ได้ จึงวาดเอง) */
-#repeatBtn{position:relative;} #repeatBtn svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round;} #repeatBtn b{display:none;position:absolute;top:-5px;right:-5px;min-width:18px;height:18px;border-radius:9px;background:#fff;color:#111;font-size:13px;line-height:18px;text-align:center;}
+#againBtn:disabled{opacity:.4;cursor:default;} #repeatBtn{position:relative;} #againBtn svg,#repeatBtn svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round;} #repeatBtn b{display:none;position:absolute;top:-5px;right:-5px;min-width:18px;height:18px;border-radius:9px;background:#fff;color:#111;font-size:13px;line-height:18px;text-align:center;}
 #repeatBtn.on{background:var(--g);border-color:var(--g);color:#08110e;} #repeatBtn.on .rp-off{display:none;} #repeatBtn.one b{display:block;}
 .vol-ico{font-size:18px;}
 .toast{font-size:16px;padding:10px 14px;}
@@ -502,7 +503,7 @@ input[type=range].vslider::-webkit-slider-thumb{-webkit-appearance:none;width:12
   <span>③ คลิกรายการเพื่อเล่น</span><span class="sep">·</span>
   <span>④ กด <kbd class="kb">🖥 ใช้จอ 2</kbd> เพื่อเปิดจอร้อง</span>
   <span class="sep">·</span>
-  <span>⌨️ <kbd class="kb">Space</kbd> เล่น/หยุด · <kbd class="kb">← →</kbd> ก่อน/ถัดไป · <kbd class="kb">↑ ↓</kbd> เพิ่ม/ลดเสียง · <kbd class="kb">M</kbd> ปิดเสียง</span>
+  <span>⌨️ <kbd class="kb">Space</kbd> เล่น/หยุด · <kbd class="kb">← →</kbd> ก่อน/ถัดไป · <kbd class="kb">↑ ↓</kbd> เพิ่ม/ลดเสียง · <kbd class="kb">M</kbd> ปิดเสียง · <kbd class="kb">R</kbd> เริ่มเพลงใหม่</span>
   <span class="scr2-badge" id="scr2Badge" style="display:none">🖥 จอที่ 2 พร้อม</span>
 </div>
 
@@ -686,6 +687,7 @@ input[type=range].vslider::-webkit-slider-thumb{-webkit-appearance:none;width:12
     </div>
     <div class="ctrl-center">
       <div class="ctrl-btns">
+        <button class="cbtn" id="againBtn" onclick="restartSong()" title="เริ่มเพลงนี้ใหม่ตั้งแต่ต้น (R)" aria-label="เริ่มเพลงนี้ใหม่ตั้งแต่ต้น" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4v6h6M3.5 10a9 9 0 1 1-.4 4.5"/></svg></button>
         <button class="cbtn" onclick="doPrev()"  title="ก่อนหน้า">⏮</button>
         <button class="cbtn pp" id="ppBtn" onclick="doPlayPause()">▶</button>
         <button class="cbtn" onclick="doStop()"  title="หยุด">⏹</button>
@@ -1030,7 +1032,7 @@ input[type=range].vslider::-webkit-slider-thumb{-webkit-appearance:none;width:12
 <script src="fx.js?v=5"></script>
 <script src="seg.js?v=2"></script>
 <script src="artist.js?v=2"></script>
-<script src="extras.js?v=67"></script>
+<script src="extras.js?v=68"></script>
 <script src="tip.js?v=1"></script>
 <script>
 // ═══════════════════════════════════════════
@@ -2628,6 +2630,20 @@ function doPrev() {
   if (curIdx > 0) playIdx(curIdx-1);
 }
 function doNext() { playNext(); }
+// เริ่มเพลงเดิมใหม่ตั้งแต่ต้น (เข้าร้องไม่ทัน) · วิดีโอโหลดอยู่แล้วจึงแค่ย้อนเวลา ไม่โหลดใหม่ จะได้เริ่มทันทีและไม่เจอโฆษณาซ้ำ
+function restartSong() {
+  if (!nowItem) return;
+  var pop = isPopped && popWin && !popWin.closed;
+  if (gap || fx || finished || (pop ? !popHasVideo : !inlineReady || !inlinePlayer || document.getElementById('inlinePlayer').classList.contains('hidden'))) { playNow(0); renderQueue(); return; }
+  fxDone = null; pendingSeek = 0; progPct = 0; lastPopTime = 0;
+  document.getElementById('progfill').style.width = '0%'; document.getElementById('tCur').textContent = '0:00';
+  if (pop) popWin.postMessage({ type:'yp_seek', sec:0 }, '*'); else inlinePlayer.seekTo(0, true);
+  if (!playing) {
+    playing = true; document.getElementById('ppBtn').textContent = '⏸';
+    if (pop) popWin.postMessage({ type:'yp_resume' }, '*'); else ytInlineCmd('playVideo');
+  }
+  toast('เริ่มเพลงใหม่ตั้งแต่ต้น');
+}
 
 // เล่นรายการถัดไป: คิวร้องก่อน แล้วจึง playlist — คืน false ถ้าไม่มีอะไรให้เล่น
 function playNext() {
@@ -2731,6 +2747,7 @@ function handleKey(e) {
   else if (e.key === 'ArrowUp')    { setVol(Math.min(100, vol + 5)); document.getElementById('volSlider').value = vol; }
   else if (e.key === 'ArrowDown')  { setVol(Math.max(0, vol - 5)); document.getElementById('volSlider').value = vol; }
   else if (e.code === 'KeyM') { muteToggle(); }
+  else if (e.code === 'KeyR') { restartSong(); }
   else return false;
   return true;
 }

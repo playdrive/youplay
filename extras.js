@@ -469,7 +469,7 @@ function renderAuto() {
 // ── ปุ่มของเพลงที่กำลังเล่น: เก็บเข้า playlist · อยากร้อง · ไม่เอา (เฉพาะเล่นเพลงต่อเนื่อง) ──
 function isKar(p) { return /karaoke|คาราโอเก/i.test(p.title); }
 function renderNowActs() {
-  rateCheck();
+  rateCheck(); el('againBtn').disabled = !nowItem;
   el('nowActs').hidden = !nowItem; if (!nowItem) return;
   var has = playlist.some(function(p){ return p.id === nowItem.id; }), b = el('keepBtn');
   b.textContent = has ? '❤️' : '🤍';
@@ -777,6 +777,7 @@ function runCmds(cmds) {
     else if (x.c === 'play') { if (gap || fx || !playing || finished) doPlayPause(); }
     else if (x.c === 'pause') { if (playing && !gap && !finished) doPlayPause(); }
     else if (x.c === 'next' && x.id && x.id !== nowTok()) return;      // กดย้ำ เพลงนั้นข้ามไปแล้ว
+    else if (x.c === 'again') { if ((x.id || '') === nowTok()) restartSong(); }
     else if (x.c === 'del') { if (e) removeEntry(e); }
     else if (x.c === 'move') { if (e) putEntry(e, x.to); }
     else if (x.c === 'next') { if (gap) playNow(0); else doNext(); }

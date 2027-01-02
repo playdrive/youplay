@@ -294,7 +294,7 @@ const RE_ROOM = /^[a-z0-9]{10}$/, RE_HEX = /^[a-f0-9]{32}$/;
 const RE_VID = /^[A-Za-z0-9_-]{11}(~\d{1,5}-\d{1,5})?$/;      // ~เริ่ม-จบ = เพลงที่เป็นช่วงหนึ่งของคลิป (ดู seg.js)
 const text = (v, n) => (typeof v === 'string' ? v : '').replace(/[\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069]/g, ' ').trim().slice(0, n);
 // เพลงแนะนำ + รีโมต (ใช้ร่วมกันทุกเส้นทางของห้อง)
-const CMDS = new Set(['toggle', 'play', 'pause', 'next', 'vol', 'mute', 'del', 'move']), CMD_TTL = 15000, SONGS_MAX = 200, NAMES_MAX = 40;
+const CMDS = new Set(['toggle', 'play', 'pause', 'next', 'vol', 'mute', 'again', 'del', 'move']), CMD_TTL = 15000, SONGS_MAX = 200, NAMES_MAX = 40;
 function hostExtras(m, d, now) {
   if (typeof d.songsV === 'string') {
     if (!d.songsV) { m.songsV = ''; m.songs = []; }

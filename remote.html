@@ -23,7 +23,7 @@ button{font:inherit;font-weight:600;color:#fff;background:#24244a;border:1px sol
 button:active{background:#3a3a70;} button:disabled{opacity:.5;}
 :focus-visible{outline:3px solid #2dd4bf;outline-offset:2px;}
 .now{padding:14px 0;overflow-wrap:anywhere;} .now b{color:#2dd4bf;font-size:20px;} .muted{color:#a9b6dd;}
-.big{display:grid;grid-template-columns:1fr 1fr;gap:12px;} .big button{min-height:96px;font-size:20px;} #toggle{background:#c81e4a;border-color:#c81e4a;}
+.big{display:grid;grid-template-columns:1fr 1fr;gap:12px;} .big button{min-height:96px;font-size:20px;} .big #again{grid-column:1/-1;min-height:64px;} #toggle{background:#c81e4a;border-color:#c81e4a;}
 .vol{display:grid;grid-template-columns:64px 1fr 64px;gap:12px;align-items:center;margin-top:20px;} .vol button{padding:0;font-size:22px;}
 .vol input{width:100%;height:44px;accent-color:#2dd4bf;} #volN{text-align:center;}
 .line{display:flex;gap:12px;align-items:center;padding:10px 0;border-bottom:1px solid #2a2a55;overflow-wrap:anywhere;} .line b{color:#2dd4bf;} .line>div:first-child{flex:1;min-width:0;} .qb{display:grid;grid-template-columns:48px 48px;gap:6px;flex-shrink:0;} .qb button{min-height:46px;padding:0;border-radius:10px;} .qb [data-a=del]{color:#ff8fa3;} .qb button:disabled{opacity:.3;}
@@ -39,6 +39,7 @@ button:active{background:#3a3a70;} button:disabled{opacity:.5;}
   <div class="big">
     <button id="toggle"></button>
     <button id="next"></button>
+    <button id="again"></button>
   </div>
   <div class="vol">
     <button id="down" aria-label="เบาลง">🔉</button>
@@ -61,6 +62,7 @@ function guess(s, o){
   if (o.c === 'play') { if (!s.gap) s.playing = true; s.gap = false; }
   else if (o.c === 'pause') s.playing = false;
   else if (o.c === 'next') s.busy = true;
+  else if (o.c === 'again') s.again = s.playing = true;
   else if (o.c === 'vol') s.vol = o.v;
   else if (i >= 0) { e = s.queue.splice(i, 1)[0]; if (o.c === 'move') { i = s.queue.findIndex(function(x){ return x.id === o.to; }); s.queue.splice(i < 0 ? s.queue.length : i, 0, e); } }
   return s;
@@ -78,6 +80,8 @@ function draw(){
   $('toggle').textContent = d.gap ? '▶ เริ่มร้องเลย' : d.playing ? '⏸ หยุดชั่วคราว' : '▶ เล่น';
   $('next').textContent = d.busy ? 'กำลังเปลี่ยนเพลง...' : d.queue.length ? '⏭ เรียกคิวถัดไป' : '⏭ เพลงถัดไป';
   $('next').disabled = !!d.gap || !!d.busy;
+  $('again').textContent = d.again ? 'กำลังเริ่มใหม่...' : '↺ เริ่มเพลงนี้ใหม่ตั้งแต่ต้น';
+  $('again').disabled = !(d.now || d.title) || !!d.gap || !!d.busy || !!d.again;
   if (!dragging) { $('vol').value = d.vol; $('volN').textContent = 'เสียง ' + d.vol; }
   var can = d.queue.every(function(e){ return e.id; }), n = d.queue.length;
   h = d.queue.map(function(e,i){
@@ -133,6 +137,7 @@ $('next').onclick = function(){
   if ((d.now || d.title) && !confirm(d.queue.length ? 'จบเพลงนี้แล้วเรียก "' + d.queue[0].singer + '" เลยไหม?' : 'ข้ามเพลงนี้เลยไหม?')) return;
   send('next', { id:d.cur });
 };
+$('again').onclick = function(){ send('again', { id:view().cur }); };
 $('queue').onclick = function(ev){
   var b = ev.target.closest('button'); if (!b) return;
   var q = view().queue, i = q.findIndex(function(e){ return e.id === b.dataset.id; }), a = b.dataset.a; if (i < 0) return;
