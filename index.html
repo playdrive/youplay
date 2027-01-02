@@ -462,6 +462,9 @@ input[type=range].vslider::-webkit-slider-thumb{-webkit-appearance:none;width:12
 .t-lbl{font-size:14px;}
 .cbtn{font-size:16px;width:36px;height:36px;}
 .cbtn.pp{font-size:18px;width:46px;height:46px;}
+/* เล่นซ้ำ: ปิด = เทามีขีดฆ่า · เปิด = พื้นเขียว · เพลงเดียว = มีเลข 1 (อีโมจิเปลี่ยนสีไม่ได้ จึงวาดเอง) */
+#repeatBtn{position:relative;} #repeatBtn svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round;} #repeatBtn b{display:none;position:absolute;top:-5px;right:-5px;min-width:18px;height:18px;border-radius:9px;background:#fff;color:#111;font-size:13px;line-height:18px;text-align:center;}
+#repeatBtn.on{background:var(--g);border-color:var(--g);color:#08110e;} #repeatBtn.on .rp-off{display:none;} #repeatBtn.one b{display:block;}
 .vol-ico{font-size:18px;}
 .toast{font-size:16px;padding:10px 14px;}
 </style>
@@ -687,7 +690,7 @@ input[type=range].vslider::-webkit-slider-thumb{-webkit-appearance:none;width:12
         <button class="cbtn pp" id="ppBtn" onclick="doPlayPause()">▶</button>
         <button class="cbtn" onclick="doStop()"  title="หยุด">⏹</button>
         <button class="cbtn" onclick="doNext()"  title="ถัดไป">⏭</button>
-        <button class="cbtn" id="repeatBtn" onclick="cycleRepeat()" title="เล่นซ้ำ: ปิด">🔁</button>
+        <button class="cbtn" id="repeatBtn" onclick="cycleRepeat()" title="เล่นซ้ำ: ปิด" aria-label="เล่นซ้ำ: ปิด"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M17 2l4 4-4 4M3 11V9a3 3 0 0 1 3-3h15M7 22l-4-4 4-4M21 13v2a3 3 0 0 1-3 3H3"/><path class="rp-off" d="M4 3l16 18"/></svg><b aria-hidden="true">1</b></button>
       </div>
       <div class="prog-row">
         <span class="t-lbl" id="tCur">0:00</span>
@@ -2707,9 +2710,9 @@ function cycleRepeat() {
   repeatMode = (repeatMode + 1) % 3;
   sendStrip();
   var b = document.getElementById('repeatBtn');
-  b.textContent = repeatMode === 2 ? '🔂' : '🔁';
-  b.style.color = repeatMode === 0 ? '' : 'var(--r)';
+  b.classList.toggle('on', repeatMode > 0); b.classList.toggle('one', repeatMode === 2);
   b.title = repeatMode === 0 ? 'เล่นซ้ำ: ปิด' : repeatMode === 1 ? 'เล่นซ้ำ: ทั้งหมด' : 'เล่นซ้ำ: เพลงเดียว';
+  b.setAttribute('aria-label', b.title);
   toast(repeatMode === 0 ? 'เล่นซ้ำ: ปิด' : repeatMode === 1 ? 'เล่นซ้ำ: ทั้งหมด 🔁' : 'เล่นซ้ำ: เพลงเดียว 🔂');
 }
 
