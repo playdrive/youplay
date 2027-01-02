@@ -478,12 +478,13 @@ function renderNowActs() {
   el('noBtn').hidden = !(autoG && filling); el('cutBtn').hidden = !segOf(nowItem.id);
   renderNowCat();
 }
-// หมวดของเพลงที่กำลังเล่น · กดเพื่อย้ายถ้าผิดหมวด
+// หมวดของเพลงที่กำลังเล่น · ปุ่ม 🏷️ ใช้ย้ายถ้าผิดหมวด
 function renderNowCat() {
-  var b = el('moveBtn'); b.hidden = !nowItem || !canSync() || !cenReady; if (b.hidden) return;
+  var b = el('moveBtn'); b.hidden = el('nowCat').hidden = !nowItem || !canSync() || !cenReady; if (b.hidden) return;
   var a = moveFrom(nowItem.id).map(function(l){ return l.name.replace(/^🚫 /, ''); });
+  el('nowCat').title = a.join(', ');
   el('nowCat').textContent = a.length ? a[0] + (a.length > 1 ? ' +' + (a.length - 1) : '') : 'ยังไม่มีหมวด';
-  b.title = a.length ? 'อยู่ในหมวด: ' + a.join(', ') + ' · ถ้าไม่ตรง กดเพื่อย้าย' : 'เพลงนี้ยังไม่อยู่ในเพลงทั้งหมด กดเพื่อเพิ่มเข้าหมวด';
+  b.title = a.length ? 'ย้ายหมวด: ตอนนี้อยู่ใน ' + a.join(', ') : 'เพลงนี้ยังไม่อยู่ในเพลงทั้งหมด กดเพื่อเพิ่มเข้าหมวด';
   b.setAttribute('aria-label', b.title);
 }
 function nowKeep() {
