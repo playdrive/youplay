@@ -456,6 +456,10 @@ input[type=range].vslider::-webkit-slider-thumb{-webkit-appearance:none;width:12
 .now-wrap{width:clamp(300px,32vw,470px);} .now-info{flex:1;} @media(max-width:1100px){.now-wrap .now-thumb{display:none;}} @media(max-width:700px){.now-wrap{width:270px;}}
 .now-acts{display:flex;gap:6px;flex-shrink:0;} .now-acts[hidden],.now-acts [hidden]{display:none;} .now-acts button:focus-visible{outline:2px solid var(--g);outline-offset:1px;}
 .now-title{font-size:16px;}
+.now-sub{display:flex;flex-direction:column;align-items:flex-start;gap:1px;min-width:0;} .now-sub .now-ch{max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.now-cat{display:flex;align-items:center;gap:5px;min-width:0;max-width:100%;height:26px;padding:0 9px;border:1px solid var(--bdr);border-radius:13px;background:var(--s2);color:var(--txt);font-family:inherit;font-size:13px;font-weight:600;cursor:pointer;} .now-cat[hidden]{display:none;}
+.now-cat:hover{background:var(--s3);} .now-cat:focus-visible{outline:2px solid var(--g);outline-offset:1px;} #nowCat{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;line-height:1.6;}
+@media(max-width:700px){.now-cat{padding:0 7px;} .now-cat span[aria-hidden]{display:none;}}
 .now-ch{font-size:14px;}
 .t-lbl{font-size:14px;}
 .cbtn{font-size:16px;width:36px;height:36px;}
@@ -669,13 +673,12 @@ input[type=range].vslider::-webkit-slider-thumb{-webkit-appearance:none;width:12
       <div class="now-thumb"><img id="nowImg" src="" alt="" style="display:none"></div>
       <div class="now-info">
         <div class="now-title" id="nowTitle">ไม่มีวิดีโอที่กำลังเล่น</div>
-        <div class="now-ch"    id="nowCh">—</div>
+        <div class="now-sub"><button type="button" class="now-cat" id="moveBtn" onclick="openMove()" hidden><span aria-hidden="true">🏷️</span><span id="nowCat"></span></button><div class="now-ch" id="nowCh">—</div></div>
       </div>
       <div class="now-acts" id="nowActs" hidden>
         <button class="cbtn" id="keepBtn" onclick="nowKeep()"></button>
         <button class="cbtn" id="singBtn" onclick="nowSing()" title="อยากร้องเพลงนี้: หาฉบับคาราโอเกะ" aria-label="อยากร้องเพลงนี้: หาฉบับคาราโอเกะ">🎤</button>
         <button class="cbtn" id="cutBtn" onclick="openCut()" title="ปรับเวลาเริ่มและจบของเพลงนี้" aria-label="ปรับเวลาเริ่มและจบของเพลงนี้">✂️</button>
-        <button class="cbtn" id="moveBtn" onclick="openMove()" title="ผิดหมวด: ย้ายเพลงนี้ไปหมวดที่ถูก หรือทำเครื่องหมายว่าไม่ใช่เพลง" aria-label="ผิดหมวด: ย้ายเพลงนี้ไปหมวดที่ถูก หรือทำเครื่องหมายว่าไม่ใช่เพลง">🏷️</button>
         <button class="cbtn" id="noBtn" onclick="nowNo()" title="ไม่เอาเพลงนี้: ข้าม และจะไม่สุ่มเจออีก" aria-label="ไม่เอาเพลงนี้: ข้าม และจะไม่สุ่มเจออีก">🚫</button>
       </div>
     </div>
@@ -1025,7 +1028,7 @@ input[type=range].vslider::-webkit-slider-thumb{-webkit-appearance:none;width:12
 <script src="fx.js?v=5"></script>
 <script src="seg.js?v=2"></script>
 <script src="artist.js?v=2"></script>
-<script src="extras.js?v=65"></script>
+<script src="extras.js?v=66"></script>
 <script src="tip.js?v=1"></script>
 <script>
 // ═══════════════════════════════════════════

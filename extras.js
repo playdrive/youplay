@@ -475,7 +475,16 @@ function renderNowActs() {
   b.textContent = has ? '❤️' : '🤍';
   b.title = has ? 'อยู่ใน "' + plName + '" แล้ว' : 'เก็บเพลงนี้เข้า "' + plName + '"';
   b.setAttribute('aria-label', b.title);
-  el('noBtn').hidden = !(autoG && filling); el('cutBtn').hidden = !segOf(nowItem.id); el('moveBtn').hidden = !canSync() || !cenReady;
+  el('noBtn').hidden = !(autoG && filling); el('cutBtn').hidden = !segOf(nowItem.id);
+  renderNowCat();
+}
+// หมวดของเพลงที่กำลังเล่น · กดเพื่อย้ายถ้าผิดหมวด
+function renderNowCat() {
+  var b = el('moveBtn'); b.hidden = !nowItem || !canSync() || !cenReady; if (b.hidden) return;
+  var a = moveFrom(nowItem.id).map(function(l){ return l.name.replace(/^🚫 /, ''); });
+  el('nowCat').textContent = a.length ? a[0] + (a.length > 1 ? ' +' + (a.length - 1) : '') : 'ยังไม่มีหมวด';
+  b.title = a.length ? 'อยู่ในหมวด: ' + a.join(', ') + ' · ถ้าไม่ตรง กดเพื่อย้าย' : 'เพลงนี้ยังไม่อยู่ในเพลงทั้งหมด กดเพื่อเพิ่มเข้าหมวด';
+  b.setAttribute('aria-label', b.title);
 }
 function nowKeep() {
   if (!nowItem) return;
@@ -2776,6 +2785,7 @@ function cenPlayAll() {
 function renderCen() {
   var l = cenCur(), c = cenCount();
   document.querySelectorAll('.cenb').forEach(function(b){ cenBtnState(b, l); });
+  renderNowCat();
   el('tabC').hidden = !cenReady;
   el('tabC').innerHTML = '<span class="ti">🎶 </span>เพลงทั้งหมด' + (c.n ? ' •' + c.n : '');
   if (el('paneC').hidden) return;
