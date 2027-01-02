@@ -191,7 +191,7 @@ option,optgroup{background:var(--s2);color:var(--txt);}
 .dlg-col{display:flex;flex-direction:column;gap:8px;margin:12px 0;}
 .ann-fest{max-height:max(120px,calc(92vh - 370px));overflow-y:auto;padding:2px;} .ann-pre .btn-sm{color:var(--txt);} .ann-pre .btn-sm.on{border-color:var(--y);} .ann-pre .btn-sm:focus-visible{outline:2px solid var(--g);} .dlg h4 small{font-weight:400;color:var(--txt2);}
 #singerDlg{width:min(560px,94vw);} #singerDlg label{margin-top:14px;} .pick-t{font-weight:600;margin-top:12px;} .name-pick{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px;max-height:min(232px,34vh);overflow-y:auto;} .name-pick .btn-sm{color:var(--txt);font-size:16px;min-height:44px;padding:8px 14px;max-width:100%;overflow:hidden;text-overflow:ellipsis;} .name-pick .on{border-color:var(--p);background:var(--s3);} .btn-sm:focus-visible{outline:2px solid var(--g);outline-offset:1px;}
-#moveDlg,#mlogDlg{width:min(680px,94vw);} #mlogList{margin-top:10px;max-height:min(520px,60vh);overflow-y:auto;} #mlogList .btn-sm{color:var(--txt);} #mlogList .btn-sm:disabled{opacity:.6;cursor:default;} #mlogList .q-song{white-space:normal;} #moveNow{color:var(--txt2);margin-top:4px;} #moveList{max-height:min(440px,50vh);overflow-y:auto;} #moveList .btn-sm small{color:var(--txt2);} #moveList .btn-sm:disabled{opacity:.6;cursor:default;} .move-no{width:100%;margin-top:14px;min-height:50px;font-size:16px;color:var(--txt);border-color:var(--r);}
+#moveDlg,#mlogDlg,#artMvDlg{width:min(680px,94vw);} #artMvDlg h5{font-size:16px;font-weight:600;color:var(--txt2);margin:14px 0 6px;} #artMvDlg>p{margin:0;} .art-from{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:2px 16px;} .dlg .art-from .cen-rem{margin:0;min-height:40px;cursor:pointer;} .art-from small{margin-left:auto;color:var(--txt2);font-size:15px;} .art-to{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:8px;} .art-to .btn-sm{color:var(--txt);font-size:17px;min-height:58px;} .art-to small{display:block;color:var(--txt2);font-size:13px;font-weight:400;} .art-to .btn-sm:disabled{opacity:.5;cursor:default;} #mlogList{margin-top:10px;max-height:min(520px,60vh);overflow-y:auto;} #mlogList .btn-sm{color:var(--txt);} #mlogList .btn-sm:disabled{opacity:.6;cursor:default;} #mlogList .q-song{white-space:normal;} #moveNow{color:var(--txt2);margin-top:4px;} #moveList{max-height:min(440px,50vh);overflow-y:auto;} #moveList .btn-sm small{color:var(--txt2);} #moveList .btn-sm:disabled{opacity:.6;cursor:default;} .move-no{width:100%;margin-top:14px;min-height:50px;font-size:16px;color:var(--txt);border-color:var(--r);}
 .ann-pre{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px;}
 .dlg h4{font-size:17px;margin:20px 0 4px;padding-top:16px;border-top:1px solid var(--bdr);}
 .sync-row{display:flex;gap:8px;} .sync-row input{flex:1;min-width:0;}
@@ -547,7 +547,7 @@ input[type=range].vslider::-webkit-slider-thumb{-webkit-appearance:none;width:12
       </div>
       <div class="find-bar" id="findBar" hidden>
         <div role="group" aria-label="แสดงเฉพาะ"><button class="btn-sm" id="fkAll" onclick="setFind('')"></button><button class="btn-sm" id="fkSong" onclick="setFind('song')"></button><button class="btn-sm" id="fkKar" onclick="setFind('kar')"></button><button class="btn-sm" id="fkArt" onclick="setArt(!findArtOn())" title="แสดงเฉพาะเพลงที่คำค้นเป็นชื่อศิลปิน ไม่ใช่ชื่อเพลง ใช้คู่กับเพลงหรือคาราโอเกะได้"></button></div>
-        <div class="find-to"><select class="pl-select" id="findTo" aria-label="เพิ่มเข้ารายการเพลงไหน" onchange="findDest=this.value;renderFindBar()"></select><button class="btn-sm" id="findPlay" onclick="this.blur();findPlay()" title="เล่นทุกเพลงที่กรองอยู่ต่อกัน โดยไม่ต้องเพิ่มเข้ารายการเพลง">▶ เล่นทั้งหมด</button><button class="btn" id="findAdd" onclick="findAddAll()"></button></div>
+        <div class="find-to"><select class="pl-select" id="findTo" aria-label="เพิ่มเข้ารายการเพลงไหน" onchange="findDest=this.value;renderFindBar()"></select><button class="btn-sm" id="findMove" onclick="openArtMove()" title="ย้ายเพลงของศิลปินนี้ไปหมวดที่ถูก ทั้งหมดในครั้งเดียว" hidden>🏷️ ย้ายหมวด</button><button class="btn-sm" id="findPlay" onclick="this.blur();findPlay()" title="เล่นทุกเพลงที่กรองอยู่ต่อกัน โดยไม่ต้องเพิ่มเข้ารายการเพลง">▶ เล่นทั้งหมด</button><button class="btn" id="findAdd" onclick="findAddAll()"></button></div>
       </div>
       <div class="pl-found" id="plFound" tabindex="-1" hidden></div>
       <div class="queue-area" id="searchList"></div>
@@ -731,6 +731,17 @@ input[type=range].vslider::-webkit-slider-thumb{-webkit-appearance:none;width:12
   <div class="auto-list" id="moveList"></div>
   <button type="button" class="btn-sm move-no" id="moveNo">🚫 ไม่ใช่เพลง: ซ่อน และไม่นำเข้าอีก</button>
   <div class="dlg-acts"><button type="button" class="btn-sm" style="margin-right:auto" onclick="openMoveLog()">🕘 ประวัติการย้าย</button><button type="button" class="btn-sm" onclick="document.getElementById('moveDlg').close()">ปิด</button></div>
+</dialog>
+
+<dialog class="dlg" id="artMvDlg" aria-labelledby="artMvT">
+  <h3 id="artMvT">ย้ายหมวดเพลงของศิลปิน</h3>
+  <p id="artMvName"></p>
+  <h5>ย้ายจาก</h5>
+  <div class="art-from" id="artMvFrom"></div>
+  <h5>ไปแนว</h5>
+  <div class="art-to" id="artMvTo"></div>
+  <p id="artMvNone" hidden>เลือกหมวดที่จะย้ายอย่างน้อยหนึ่งหมวด</p>
+  <div class="dlg-acts"><button type="button" class="btn-sm" style="margin-right:auto" onclick="document.getElementById('artMvDlg').close();openMoveLog()">🕘 ประวัติการย้าย</button><button type="button" class="btn-sm" onclick="document.getElementById('artMvDlg').close()">ปิด</button></div>
 </dialog>
 
 <dialog class="dlg" id="mlogDlg" aria-labelledby="mlogT">
@@ -1044,7 +1055,7 @@ input[type=range].vslider::-webkit-slider-thumb{-webkit-appearance:none;width:12
 <script src="seg.js?v=2"></script>
 <script src="artist.js?v=2"></script>
 <script src="ask.js?v=1"></script>
-<script src="extras.js?v=69"></script>
+<script src="extras.js?v=70"></script>
 <script src="tip.js?v=1"></script>
 <script>
 // ═══════════════════════════════════════════
@@ -1402,6 +1413,7 @@ function renderFindBar() {
   sel.innerHTML = '<option value="new">+ สร้างใหม่: ' + esc(uniqueName(findName())) + '</option>' + lists.map(function(l){ return '<option value="' + esc(l.id) + '">' + esc(l.name) + ' (' + l.items.length.toLocaleString() + ')</option>'; }).join('');
   sel.value = findDest === 'new' ? 'new' : findTarget().id;
   var n = findNew().length, fit = all.filter(findFits).length;
+  document.getElementById('findMove').hidden = !on || !canSync() || !cenReady || !artSrc().length;
   document.getElementById('findPlay').disabled = !fit; add.disabled = !n; add.textContent = n ? '+ เพิ่มทั้งหมด ' + n.toLocaleString() + ' เพลง' : fit ? '✓ มีครบแล้ว' : '+ เพิ่มทั้งหมด';
 }
 async function findAddAll() {

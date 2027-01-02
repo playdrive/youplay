@@ -345,7 +345,7 @@ export class Sync extends DurableObject {
 // ── playlist กลาง (มีตัวเดียวทั้งระบบ) ──
 // รหัสแก้ไข:  npx wrangler secret put CENTRAL_KEY · มีได้หลายชุด ส่งมาเป็นรายการแก้ทีละอย่าง (ops) จึงช่วยกันแก้หลายคนได้โดยไม่ทับกัน
 const NOT_SONG = 'notsong';      // ชุด "ไม่ใช่เพลง" — เก็บไว้กันนำเข้าซ้ำ ไม่แสดงให้ใครเลือก
-const MOVE_MAX = 30, MOVE_ALL = 120, MOVE_LOG = 300;      // ย้ายหมวดได้กี่ครั้งต่อนาที ต่อคน / รวมทุกคน · จำนวนประวัติที่เก็บ
+const MOVE_MAX = 30, MOVE_ALL = 120, MOVE_LOG = 300, MOVE_BULK = 6, BULK_MAX = 5000;      // ย้ายหมวดได้กี่ครั้งต่อนาที ต่อคน / รวมทุกคน · จำนวนประวัติที่เก็บ
 const ART_MAX = 400, CENTRAL_MAX = 200000, CENTRAL_LISTS = 50, CENTRAL_PART = 1000, CENTRAL_BODY = 2000000, RE_LIST = /^[a-z0-9]{1,24}$/;
 const sameKey = async (a, b) => {
   const h = async (s) => new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s)));
@@ -449,13 +449,13 @@ export class Central extends DurableObject {
     if (t.length > CENTRAL_BODY) return json({ error: 'big' }, 413);
     let d; try { d = JSON.parse(t); } catch (_) {}
     if (!d || typeof d !== 'object') return json({ error: 'bad' }, 400);
-    return d.move || d.undo ? this.move(d, req.headers.get('CF-Connecting-IP') || '') : this.edit(d);
+    return d.move || d.bulk || d.undo ? this.move(d, req.headers.get('CF-Connecting-IP') || '') : this.edit(d);
   }
   // ── ย้ายหมวด ── ทุกคนทำได้โดยไม่ต้องมีรหัส จึงรับแค่รหัสเพลงที่มีอยู่แล้วกับชุดที่มีอยู่แล้ว ชื่อเพลงเซิร์ฟเวอร์คิดเอง · จดไว้ 300 ครั้งล่าสุด เอากลับได้
   moves = [];
   async log() {
     const i = await this.index(), a = (await this.ctx.storage.get('mv')) || [];
-    return json({ v: i.v, log: a.slice(-60).reverse().map((e) => ({ n: e.n, at: e.at, title: e.old[0].p.title, from: e.old.map((o) => o.l), to: e.to, undone: !!e.undone })) });
+    return json({ v: i.v, log: a.slice(-60).reverse().map((e) => ({ n: e.n, at: e.at, undone: !!e.undone, ...(e.g ? { title: e.title, cnt: e.cnt, from: e.g.map((g) => g.from), to: e.g[0].to, tos: [...new Set(e.g.map((g) => g.to))] } : { title: e.old[0].p.title, from: e.old.map((o) => o.l), to: e.to }) })) });
   }
   async move(d, ip) {
     const now = Date.now(); this.moves = this.moves.filter((x) => now - x.at < 60000);
@@ -468,8 +468,40 @@ export class Central extends DurableObject {
     };
     const run = async (ops, e, item) => {
       const r = await this.apply({ ops, slim: 1 }), b = await r.json(); if (!r.ok) return json(b, r.status);
+      for (const x of log.slice(0, -MOVE_LOG)) if (x.g) await st.delete('mb:' + x.n);
       await st.put('mv', log.slice(-MOVE_LOG)); return json({ v: b.v, n: e.n, item });
     };
+    // หลายเพลงพร้อมกัน (เพลงของศิลปิน) · รายชื่อเพลงเก็บแยกที่ mb:เลขประวัติ เพราะยาวเกินจะรวมไว้ในประวัติ
+    const pick = async (l, ids) => { const has = new Set(ids), out = []; for (let j = 0; j < l.c.length; j += 10) for (const t of await this.parts(l.c.slice(j, j + 10))) for (const p of JSON.parse(t)) if (has.has(p.id)) out.push(p); return out; };
+    const list = (id) => i.lists.find((l) => l.id === id);
+    if (d.bulk) {
+      const g = Array.isArray(d.bulk.groups) ? d.bulk.groups.slice(0, CENTRAL_LISTS) : [], kar = (l) => /คาราโอเกะ/.test(l.name), ops = [], add = [], done = [];
+      if (this.moves.filter((x) => x.ip === ip && x.bulk).length >= MOVE_BULK) return json({ error: 'slow' }, 429);
+      let cnt = 0;
+      for (const x of g) {      // ชื่อเพลงไม่เปลี่ยน จึงย้ายได้เฉพาะเพลง→เพลง และคาราโอเกะ→คาราโอเกะ
+        const a = x && list(x.from), b = x && list(x.to);
+        if (!a || !b || a === b || a.id === NOT_SONG || b.id === NOT_SONG || kar(a) !== kar(b) || !Array.isArray(x.ids) || (cnt += x.ids.length) > BULK_MAX) return json({ error: 'bad' }, 400);
+        const items = await pick(a, x.ids); if (!items.length) continue;
+        const ids = items.map((p) => p.id);
+        ops.push({ t: 'del', id: a.id, ids }); add.push({ t: 'add', id: b.id, items });
+        done.push({ from: a.id, to: b.id, ids, had: (await pick(b, ids)).map((p) => p.id) });
+      }
+      if (!done.length) return json({ error: 'gone' }, 409);
+      this.moves[this.moves.length - 1].bulk = true;
+      const e = { n: Math.max(now, log.length ? log[log.length - 1].n + 1 : 0), at: now, title: text(d.bulk.name, 60) || 'ศิลปิน', cnt: new Set(done.flatMap((x) => x.ids)).size, g: done.map(({ from, to }) => ({ from, to })) };
+      log.push(e); await st.put('mb:' + e.n, done);
+      return run(ops.concat(add), e);
+    }
+    const big = d.undo && log.find((x) => x.n === d.undo && x.g);
+    if (big) {      // เอากลับเฉพาะเพลงที่ยังอยู่หมวดที่ย้ายไป
+      const ops = [], add = [];
+      if (!big.undone) for (const x of (await st.get('mb:' + big.n)) || []) {
+        const a = list(x.from), b = list(x.to), items = a && b ? await pick(b, x.ids) : [], had = new Set(x.had); if (!items.length) continue;
+        add.push({ t: 'add', id: a.id, items }); ops.push({ t: 'del', id: b.id, ids: items.map((p) => p.id).filter((id) => !had.has(id)) });
+      }
+      if (!add.length) return json({ error: 'gone' }, 409);
+      big.undone = true; return run(ops.concat(add), big);
+    }
     if (d.undo) {
       const e = log.find((x) => x.n === d.undo && !x.undone), at = e ? await find(e.id) : [], back = e ? e.old.filter((o) => i.lists.some((l) => l.id === o.l)) : [];
       if (!back.length || !at.some((o) => o.l === e.to)) return json({ error: 'gone' }, 409);
