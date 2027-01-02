@@ -2687,7 +2687,7 @@ function artList() {
     if (a.length < 2 && !f) return;
     var T = YPA.am(p.title), low = T.toLowerCase();
     (a.length > 1 ? artNames(a[side]) : []).concat(f ? artNames(f) : []).forEach(function(n) {
-      var k = YPA.key(n); if (!k) return; var i = low.indexOf(n), t = i < 0 ? n : T.slice(i, i + n.length), c = pick.get(k); if (!c) pick.set(k, c = { n:0, as:{}, ex:p });
+      var k = YPA.key(n); if (!k) return; var i = low.indexOf(n), t = YPA.bare(i < 0 ? n : T.slice(i, i + n.length)), c = pick.get(k); if (!c) pick.set(k, c = { n:0, as:{}, ex:p });
       c.n++; c.as[t] = (c.as[t] || 0) + 1;
     });
   }); });

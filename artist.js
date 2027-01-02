@@ -36,7 +36,11 @@ function alias(o) {
     if (to !== k) AL.set(k, to);
   });
 }
-function key(n) { var k = raw(n), t = AL.get(k); return t === undefined ? k : t; }      // '' = ไม่ใช่ศิลปิน
+// คำที่ติดท้ายชื่อศิลปิน ("ทศพล หิมพานต์ ชุด ปากหวาน", "หนู มิเตอร์ คีย์ G", "สุเทพ วงศ์กำแหง #เพลงดัง") → ตัดตั้งแต่คำนั้นไปจนจบ
+// ใช้กับชื่อเพลงด้วย จึงเลือกเฉพาะคำที่ไม่ใช่เนื้อชื่อเพลง เช่น live ต้องตามด้วย ver และ l / i ต้องอยู่หลังอักษรไทย
+var TAIL = /(\S)(?:\s*[#❤🎤♥【]|\s+ชุด(?:ที่)?\s*\S|\s+(?:l\s+)?คีย์\s*(?:ผู้|ชาย|หญิง|[a-g](?![a-z]{2}))|\s+(?:คาราโอเกะ|karaoke)\s|\s+live\s+ver|\s+cover(?:$|\s+(?:ver|by|โดย|คาราโอเกะ|karaoke|[li]\s))|\s+ลิขสิทธิ์|\s+ต้นฉบับ|\s+(?:official|lyrics?|full hd|hd|4k|master|mv)(?:\s|\]|$)|\s+เพลง(?:ใต้|เพื่อชีวิต|ใหม่|ฮิต)|\s+ลูกทุ่งเพลงฮิต|\s+เสียงคมชัด|\s+(?:มิดี้|midi)(?:\s|$)|\s+backing track).*$/u, SEP = /([ก-๙])\s+[li]\s+\S.*$/;
+function bare(n) { var t = n.replace(MARK, ''), low = t.toLowerCase(), b = low.length === t.length ? low.replace(TAIL, '$1').replace(SEP, '$1').trim() : t; if (b === low.trim() || /^(#|midi|มิดี้|คีย์|ดนตรี|คาราโอเกะ|karaoke|cover|piano|mv|beh|by|ver|[\d(])/.test(b)) return n; b = b.replace(/\s+[li]$/, ''); return raw(b).length >= 2 ? t.slice(0, t.length - t.trimStart().length + b.length).trim() : n; }
+function key(n) { var k = raw(n), t = AL.get(k), b; if (t === undefined && (b = bare(n)) !== n) { k = raw(b); t = AL.get(k); } return t === undefined ? k : t; }      // '' = ไม่ใช่ศิลปิน
 function also(k) { var o = [k]; AL.forEach(function(t, x){ if (t === k) o.push(x); }); return o; }      // ทุกรหัสที่รวมเป็นคนนี้
 // รหัสของทุกชื่อที่ปรากฏในชื่อคลิป (ทั้งสองส่วนและ feat.)
 function keys(title) {
@@ -65,5 +69,5 @@ function compose(p) {
   if (t && t.replace(B, '').trim()) t = '(' + t.replace(/[\[\]()【】]/g, ' ').replace(/\s+/g, ' ').trim() + ')';
   return s + (a ? MARK + ' - ' + a : '') + (t ? ' ' + t : '');
 }
-g.YPA = { raw:raw, alias:alias, also:also, nameOf:function(k){ return NM.get(k) || ''; }, parts:parts, compose:compose, isKar:function(t){ return String(t).search(KW) >= 0; },  am:am, split:split, names:names, people:people, feat:feat, key:key, keys:keys, retitle:retitle };
+g.YPA = { raw:raw, alias:alias, also:also, nameOf:function(k){ return NM.get(k) || ''; }, parts:parts, compose:compose, isKar:function(t){ return String(t).search(KW) >= 0; },  am:am, split:split, names:names, people:people, feat:feat, key:key, bare:bare, keys:keys, retitle:retitle };
 })(globalThis);
