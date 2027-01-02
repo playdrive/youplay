@@ -1873,6 +1873,27 @@ function updLeft() { return srcAll().filter(function(s){ return !s.off && updDon
 function updMark(ids, v) { ids.forEach(function(id){ updDone[id] = v; }); if (updMid() && !updLeft().length) updDone = {}; lsSet('yp5_upd', updDone); srcCount(); }      // ครบทุกช่อง → จบรอบ
 function updAgain() { updDone = {}; lsSet('yp5_upd', updDone); srcShow(); toast('เริ่มรอบใหม่แล้ว ครั้งหน้าจะตรวจครบทุกช่องที่ติดตาม', 'ok'); }
 function updLabel(n) { return updMid() ? '▶ ตรวจต่อ (เหลือ ' + updLeft().length.toLocaleString() + ' ช่อง)' : '🔄 หาเพลงใหม่' + n; }
+// ── เพลงใหม่เข้าหมวดตามศิลปิน ── ศิลปินที่มีอย่างน้อย 5 เพลง และ 80% ขึ้นไปอยู่หมวดเดียว → หมวดนั้น ไม่เข้าเงื่อนไข → หมวดของช่อง
+// แยกฝั่งเพลงกับคาราโอเกะ · ชุดมิดี้ พิณ คั่นรายการ ไม่ใช่แนวเพลง จึงไม่นับและไม่ย้ายออก
+var UPD_MIN = 5, UPD_MOST = .8;
+function updHome() {      // → function(ชื่อคลิป, ชุดของช่อง) คืน { to, by:ชื่อศิลปิน } หรือ null
+  var name = new Map(artList().map(function(e){ return [e.k, e.name]; })), side = {}, by = [new Map(), new Map()];
+  cenAll().forEach(function(l) {
+    if (l.drop || l.id === NOT_ID || /มิดี้|midi|พิณ|คั่น/i.test(l.name)) return;
+    var s = side[l.id] = /คาราโอเกะ/.test(l.name) ? 1 : 0;
+    l.items.forEach(function(p){ YPA.keys(p.title).forEach(function(k) {
+      if (!name.has(k)) return; var e = by[s].get(k); if (!e) by[s].set(k, e = { n:0, at:{} }); e.n++; e.at[l.id] = (e.at[l.id] || 0) + 1;
+    }); });
+  });
+  return function(title, to) {
+    var s = side[to], best = null; if (s === undefined) return null;
+    YPA.keys(title).forEach(function(k) {      // ร้องหลายคน → ดูคนที่มีเพลงมากที่สุด
+      var e = by[s].get(k); if (!e || e.n < UPD_MIN || best && best.n >= e.n) return;
+      var id = Object.keys(e.at).sort(function(a, b){ return e.at[b] - e.at[a]; })[0]; if (e.at[id] >= e.n * UPD_MOST) best = { n:e.n, to:id, by:name.get(k) };
+    });
+    return best && best.to !== to ? best : null;
+  };
+}
 async function openUpd(only) {      // only = รหัสช่องที่จะตรวจ ไม่ใส่ → ทุกช่องที่ติดตาม
   if (!ytOk()) { ytAsk(function(){ openUpd(only); }); return; }
   var seq = ++updSeq, src = only ? srcAll().filter(function(s){ return only.indexOf(s.id) >= 0; }) : updLeft(), row = 0, cut = false, have = new Set(), done = 0, at = 0, bad = [], live = function(){ return seq === updSeq && el('updDlg').open; };
@@ -1901,9 +1922,11 @@ async function openUpd(only) {      // only = รหัสช่องที่�
   await Promise.all([work(), work(), work()]);
   if (!live()) return;
   el('updStop').hidden = true;
+  var home = src.some(function(s){ return s.got && s.got.length; }) ? updHome() : null;
   upd = src.filter(function(s){ return s.got && s.got.length; }).map(function(s) {
     return { s:s, a:s.got.filter(function(x){ return !have.has(x.v.id) && have.add(x.v.id); }).map(function(x) {
-      return { on:true, to:s[x.k], k:x.k, sec:x.v.sec, p:cleanItems([x.k === 'kar' && !isKar(x.v) ? Object.assign({}, x.v, { title:x.v.title + ' (คาราโอเกะ)' }) : x.v])[0] };
+      var h = home(x.v.title, s[x.k]);
+      return { on:true, to:h ? h.to : s[x.k], by:h ? h.by : '', k:x.k, sec:x.v.sec, p:cleanItems([x.k === 'kar' && !isKar(x.v) ? Object.assign({}, x.v, { title:x.v.title + ' (คาราโอเกะ)' }) : x.v])[0] };
     }) };
   }).filter(function(g){ return g.a.length; });
   // เจอแต่เพลงที่ซ้ำกับช่องอื่นในรอบเดียวกัน → ไม่มีอะไรให้เลือก ถือว่าตรวจแล้ว
@@ -1918,7 +1941,7 @@ function updDraw(n, bad, left, cut) {
   el('updList').hidden = el('updGo').hidden = el('updTop').hidden = !all;
   el('updList').innerHTML = upd.map(function(g, i) {
     return '<div class="imp-v" data-g="' + i + '"><label class="imp-h"><input type="checkbox" data-all="1"><span>' + esc(g.s.t) + '</span><small>' + g.a.length.toLocaleString() + ' เพลง</small></label>'
-      + g.a.map(function(x){ return '<label><input type="checkbox"><span>' + esc(x.p.title) + '<small style="display:block">' + SRC_KIND[x.k] + ' → ' + esc(name[x.to] || '') + '</small></span><small>' + fmtSec(x.sec) + '</small></label>'; }).join('') + '</div>';
+      + g.a.map(function(x){ return '<label><input type="checkbox"><span>' + esc(x.p.title) + '<small style="display:block">' + SRC_KIND[x.k] + ' → ' + esc(name[x.to] || '') + (x.by ? ' (ตามศิลปิน ' + esc(x.by) + ')' : '') + '</small></span><small>' + fmtSec(x.sec) + '</small></label>'; }).join('') + '</div>';
   }).join('');
   el('updList').scrollTop = 0; updCount();
 }
