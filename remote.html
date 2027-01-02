@@ -49,6 +49,7 @@ button:active{background:#3a3a70;} button:disabled{opacity:.5;}
   <section><h2>คิวถัดไป</h2><div id="queue"></div></section>
 </main>
 <script src="config.js"></script>
+<script src="ask.js?v=1"></script>
 <script>
 var API = window.YP_API ? window.YP_API.replace(/\/*$/, '/') : '';
 var $ = function(i){ return document.getElementById(i); };
@@ -132,16 +133,16 @@ async function pump(){      // ส่งทีละคำสั่งตาม�
   sending = false;
 }
 $('toggle').onclick = function(){ var d = view(); send(d.playing && !d.gap ? 'pause' : 'play'); };
-$('next').onclick = function(){
+$('next').onclick = async function(){
   var d = view();
-  if ((d.now || d.title) && !confirm(d.queue.length ? 'จบเพลงนี้แล้วเรียก "' + d.queue[0].singer + '" เลยไหม?' : 'ข้ามเพลงนี้เลยไหม?')) return;
+  if ((d.now || d.title) && !await ask((d.queue.length ? 'จบเพลงนี้แล้วเรียก "' + d.queue[0].singer + '"?' : 'ข้ามเพลงนี้?') + '\n' + (d.now ? d.now.singer + ' กำลังร้อง ' + d.now.title : d.title), d.queue.length ? 'เรียกคิวถัดไป' : 'ข้ามเพลง')) return;
   send('next', { id:d.cur });
 };
 $('again').onclick = function(){ send('again', { id:view().cur }); };
-$('queue').onclick = function(ev){
+$('queue').onclick = async function(ev){
   var b = ev.target.closest('button'); if (!b) return;
   var q = view().queue, i = q.findIndex(function(e){ return e.id === b.dataset.id; }), a = b.dataset.a; if (i < 0) return;
-  if (a === 'del') { if (confirm('ลบ "' + q[i].singer + '" ออกจากคิวไหม?\n' + q[i].title)) send('del', { id:q[i].id }); return; }
+  if (a === 'del') { if (await ask('ลบ "' + q[i].singer + '" ออกจากคิว?\n' + q[i].title, 'ลบคิว', true)) send('del', { id:q[i].id }); return; }
   var to = a === 'top' ? q[0] : a === 'up' ? q[i-1] : q[i+2];
   if (a === 'down' ? i < q.length-1 : i > 0) send('move', { id:q[i].id, to:to ? to.id : '' });
 };

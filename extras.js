@@ -42,9 +42,9 @@ function favPeople() {
 }
 function favCur(ps) { return ps.find(function(p){ return p.key === favKey; }) || ps[0]; }
 function logDay(at) { return new Date(at).toLocaleDateString('th-TH', { day:'numeric', month:'short', year:new Date(at).getFullYear() === new Date().getFullYear() ? undefined : '2-digit' }); }
-function logSing(singer, item) {
+async function logSing(singer, item) {
   var dup = queueDup(item.id);
-  if (dup && !confirm(dup + '\nเพิ่มซ้ำเข้าคิวให้ ' + singer + ' หรือไม่?')) return;
+  if (dup && !await ask('เพิ่มเพลงซ้ำเข้าคิวให้ ' + singer + '?\n' + dup, 'เพิ่มซ้ำ')) return;
   el('logDlg').close(); addToQueue({ qid:newId(), singer:singer, item:item });
 }
 // รวมคนที่พิมพ์ชื่อไว้หลายแบบ: ย้ายประวัติ คิว และรอบสลับคิวของ from ไปเป็นของ to
@@ -64,10 +64,10 @@ function mergeSinger(from, to) {
   arrangeQueue(); renderQueue();
   favKey = to.key;
 }
-function favMerge() {
+async function favMerge() {
   var ps = favPeople(), from = favCur(ps), to = ps.find(function(p){ return p.key === el('favTo').value; });
   if (!from || !to || from === to) { toast('เลือกชื่อที่จะรวมเข้าด้วยก่อน'); el('favTo').focus(); return; }
-  if (!confirm('รวม "' + from.name + '" เข้ากับ "' + to.name + '"?\nเพลงทั้งหมดจะเป็นของ "' + to.name + '" และแยกกลับไม่ได้')) return;
+  if (!await ask('รวม "' + from.name + '" เข้ากับ "' + to.name + '"?\nเพลงทั้งหมดจะเป็นของ "' + to.name + '" และแยกกลับไม่ได้', 'รวมชื่อ', true)) return;
   mergeSinger(from, to); logTab('fav');
   toast('รวม "' + from.name + '" เข้ากับ "' + to.name + '" แล้ว', 'ok');
   var o = el('favWho').querySelector('.on'); if (o) o.focus();
@@ -126,8 +126,8 @@ function logToList() {
   addList(fav ? 'เพลงของ ' + fav.name : 'เพลงที่ร้อง ' + new Date().toLocaleDateString('th-TH',{day:'numeric',month:'short'}), items);
   showTab('pl'); toast('สร้าง "' + plName + '" ' + items.length.toLocaleString() + ' เพลงแล้ว', 'ok');
 }
-function clearLog() {
-  if (!confirm('ลบประวัติทั้งหมด ' + songLog.length.toLocaleString() + ' เพลง?')) return;
+async function clearLog() {
+  if (!await ask('ลบประวัติทั้งหมด ' + songLog.length.toLocaleString() + ' เพลง?\nเอากลับไม่ได้', 'ลบประวัติ', true)) return;
   songLog = []; saveLog(); renderLog();
 }
 
@@ -2445,8 +2445,8 @@ async function joinSync() {
   } catch(_) { toast('เชื่อมไม่สำเร็จ ตรวจอินเทอร์เน็ตแล้วลองใหม่', 'err'); }
   b.disabled = false; renderSync();
 }
-function stopSync() {
-  if (!confirm('เลิกซิงก์บนเครื่องนี้? รายการเพลงในเครื่องนี้ยังอยู่ครบ และเครื่องอื่นยังซิงก์กันต่อได้')) return;
+async function stopSync() {
+  if (!await ask('เลิกซิงก์บนเครื่องนี้?\nรายการเพลงในเครื่องนี้ยังอยู่ครบ และเครื่องอื่นยังซิงก์กันต่อได้', 'เลิกซิงก์')) return;
   syncS = null; lsSet('yp5_sync', null); clearTimeout(syncTimer); renderSync();
 }
 function copySync() {
@@ -2757,9 +2757,9 @@ function cenName(isNew) {
   };
   inp.onkeydown = function(e){ if (e.key === 'Enter') inp.blur(); if (e.key === 'Escape') { off = true; inp.blur(); } };
 }
-function cenDropList() {      // ชุดที่บันทึกแล้วจะลบจริงเมื่อกดบันทึก
+async function cenDropList() {      // ชุดที่บันทึกแล้วจะลบจริงเมื่อกดบันทึก
   var l = cenCur(); if (!l) return;
-  if (!cenBase(l.id)) { if (l.add.length && !confirm('ลบชุด "' + l.name + '" ที่ยังไม่บันทึก (' + l.add.length.toLocaleString() + ' เพลง)?')) return; delete cenDr[l.id]; }
+  if (!cenBase(l.id)) { if (l.add.length && !await ask('ลบชุด "' + l.name + '" ที่ยังไม่บันทึก?\n' + l.add.length.toLocaleString() + ' เพลง', 'ลบชุด', true)) return; delete cenDr[l.id]; }
   else if (l.drop) cenDr[l.id].drop = false; else cenEd(l.id).drop = true;
   cenDraft();
 }
@@ -2778,10 +2778,10 @@ function cenAddAll() {
 function cenReset() { cenDr = {}; cenDraft(); }
 // เพลงในชุดที่เลือก ตามลำดับและคำค้นที่แสดงอยู่
 function cenShown(l) { var all = l ? cenSorted(l.add).concat(cenSorted(l.items)) : [], q = el('cenQ').value.trim(); return { all:all, hit:q ? all.filter(cenMatch(q)) : all, q:q }; }
-function cenPlayAll() {
+async function cenPlayAll() {
   var l = cenCur(); if (!l || l.drop) return;
   var x = cenShown(l), off = new Set(l.del), a = x.hit.filter(function(p){ return !off.has(p.id); });
-  if (!a.length || !playAllOk(l.name + (x.q ? ' · ' + x.q : ''), a.length)) return;
+  if (!a.length || !await playAllOk(l.name + (x.q ? ' · ' + x.q : ''), a.length)) return;
   runSet = { id:l.id, items:a, i:0 }; runPlay(0);
 }
 function renderCen() {
@@ -3085,8 +3085,8 @@ function showArt(e) {
   renderFound(); showHave('👤 ' + e.name, e.name); haveRaw = e.name; el('plFound').scrollTop = 0; el('plFound').focus({ preventScroll:true });
 }
 // เล่นทุกเพลงที่กรองอยู่ ต่อกันจนจบ โดยไม่ต้องเพิ่มเข้ารายการเพลงก่อน
-function findPlay() {
-  var a = findAllItems().filter(findFits); if (!a.length || !playAllOk(findText, a.length)) return;
+async function findPlay() {
+  var a = findAllItems().filter(findFits); if (!a.length || !await playAllOk(findText, a.length)) return;
   runSet = { id:'find', name:findText, items:a, i:0 }; runPlay(0);
 }
 
