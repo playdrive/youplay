@@ -65,5 +65,5 @@ function compose(p) {
   if (t && t.replace(B, '').trim()) t = '(' + t.replace(/[\[\]()【】]/g, ' ').replace(/\s+/g, ' ').trim() + ')';
   return s + (a ? MARK + ' - ' + a : '') + (t ? ' ' + t : '');
 }
-g.YPA = { raw:raw, alias:alias, also:also, nameOf:function(k){ return NM.get(k) || ''; }, parts:parts, compose:compose, isKar:function(t){ return KW.test(t); },  am:am, split:split, names:names, people:people, feat:feat, key:key, keys:keys, retitle:retitle };
+g.YPA = { raw:raw, alias:alias, also:also, nameOf:function(k){ return NM.get(k) || ''; }, parts:parts, compose:compose, isKar:function(t){ return String(t).search(KW) >= 0; },  am:am, split:split, names:names, people:people, feat:feat, key:key, keys:keys, retitle:retitle };
 })(globalThis);
