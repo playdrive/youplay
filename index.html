@@ -179,6 +179,8 @@ body{font-family:'Sarabun',sans-serif;background:var(--bg);color:var(--txt);heig
 .dlg select{width:100%;color:var(--txt);}
 .dlg-col{display:flex;flex-direction:column;gap:8px;margin:12px 0;}
 .ann-fest{max-height:max(120px,calc(92vh - 370px));overflow-y:auto;padding:2px;} .ann-pre .btn-sm{color:var(--txt);} .ann-pre .btn-sm.on{border-color:var(--y);} .ann-pre .btn-sm:focus-visible{outline:2px solid var(--g);} .dlg h4 small{font-weight:400;color:var(--txt2);}
+#singerDlg{width:min(560px,94vw);} #singerDlg label{margin-top:14px;} .pick-t{font-weight:600;margin-top:12px;} .name-pick{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px;max-height:min(232px,34vh);overflow-y:auto;} .name-pick .btn-sm{color:var(--txt);font-size:16px;min-height:44px;padding:8px 14px;max-width:100%;overflow:hidden;text-overflow:ellipsis;} .name-pick .on{border-color:var(--p);background:var(--s3);} .btn-sm:focus-visible{outline:2px solid var(--g);outline-offset:1px;}
+#moveDlg,#mlogDlg{width:min(680px,94vw);} #mlogList{margin-top:10px;max-height:min(520px,60vh);overflow-y:auto;} #mlogList .btn-sm{color:var(--txt);} #mlogList .btn-sm:disabled{opacity:.6;cursor:default;} #mlogList .q-song{white-space:normal;} #moveNow{color:var(--txt2);margin-top:4px;} #moveList{max-height:min(440px,50vh);overflow-y:auto;} #moveList .btn-sm small{color:var(--txt2);} #moveList .btn-sm:disabled{opacity:.6;cursor:default;} .move-no{width:100%;margin-top:14px;min-height:50px;font-size:16px;color:var(--txt);border-color:var(--r);}
 .ann-pre{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px;}
 .dlg h4{font-size:17px;margin:20px 0 4px;padding-top:16px;border-top:1px solid var(--bdr);}
 .sync-row{display:flex;gap:8px;} .sync-row input{flex:1;min-width:0;}
@@ -451,7 +453,7 @@ input[type=range].vslider::-webkit-slider-thumb{-webkit-appearance:none;width:12
 .ktag{font-size:13px;padding:2px 6px;}
 .spin-wrap{font-size:16px;}
 .status-bar{font-size:15px;}
-.now-wrap{width:clamp(270px,30vw,420px);} .now-info{flex:1;}
+.now-wrap{width:clamp(300px,32vw,470px);} .now-info{flex:1;} @media(max-width:1100px){.now-wrap .now-thumb{display:none;}} @media(max-width:700px){.now-wrap{width:270px;}}
 .now-acts{display:flex;gap:6px;flex-shrink:0;} .now-acts[hidden],.now-acts [hidden]{display:none;} .now-acts button:focus-visible{outline:2px solid var(--g);outline-offset:1px;}
 .now-title{font-size:16px;}
 .now-ch{font-size:14px;}
@@ -673,6 +675,7 @@ input[type=range].vslider::-webkit-slider-thumb{-webkit-appearance:none;width:12
         <button class="cbtn" id="keepBtn" onclick="nowKeep()"></button>
         <button class="cbtn" id="singBtn" onclick="nowSing()" title="อยากร้องเพลงนี้: หาฉบับคาราโอเกะ" aria-label="อยากร้องเพลงนี้: หาฉบับคาราโอเกะ">🎤</button>
         <button class="cbtn" id="cutBtn" onclick="openCut()" title="ปรับเวลาเริ่มและจบของเพลงนี้" aria-label="ปรับเวลาเริ่มและจบของเพลงนี้">✂️</button>
+        <button class="cbtn" id="moveBtn" onclick="openMove()" title="ผิดหมวด: ย้ายเพลงนี้ไปหมวดที่ถูก หรือทำเครื่องหมายว่าไม่ใช่เพลง" aria-label="ผิดหมวด: ย้ายเพลงนี้ไปหมวดที่ถูก หรือทำเครื่องหมายว่าไม่ใช่เพลง">🏷️</button>
         <button class="cbtn" id="noBtn" onclick="nowNo()" title="ไม่เอาเพลงนี้: ข้าม และจะไม่สุ่มเจออีก" aria-label="ไม่เอาเพลงนี้: ข้าม และจะไม่สุ่มเจออีก">🚫</button>
       </div>
     </div>
@@ -703,14 +706,31 @@ input[type=range].vslider::-webkit-slider-thumb{-webkit-appearance:none;width:12
   </div>
 </div>
 
+<dialog class="dlg" id="moveDlg" aria-labelledby="moveT">
+  <h3 id="moveT">ย้ายไปหมวดที่ถูก</h3>
+  <p id="moveSong"></p>
+  <p id="moveNow"></p>
+  <div class="auto-list" id="moveList"></div>
+  <button type="button" class="btn-sm move-no" id="moveNo">🚫 ไม่ใช่เพลง: ซ่อน และไม่นำเข้าอีก</button>
+  <div class="dlg-acts"><button type="button" class="btn-sm" style="margin-right:auto" onclick="openMoveLog()">🕘 ประวัติการย้าย</button><button type="button" class="btn-sm" onclick="document.getElementById('moveDlg').close()">ปิด</button></div>
+</dialog>
+
+<dialog class="dlg" id="mlogDlg" aria-labelledby="mlogT">
+  <h3 id="mlogT">ประวัติการย้ายหมวด</h3>
+  <p>ทุกคนย้ายได้ และกดเอากลับได้ถ้าย้ายผิด</p>
+  <div id="mlogList"></div>
+  <div class="dlg-acts"><button type="button" class="btn-sm" onclick="document.getElementById('mlogDlg').close()">ปิด</button></div>
+</dialog>
+
 <dialog class="dlg" id="singerDlg">
   <form method="dialog" onsubmit="saveSinger()">
     <h3 id="singerDlgTitle">เพิ่มเข้าคิวร้อง</h3>
     <p id="singerDlgSong"></p>
     <p class="q-dup" id="singerDup" role="status" hidden></p>
-    <label for="singerInp">ชื่อคนร้อง</label>
-    <input id="singerInp" list="singerNames" maxlength="40" required autocomplete="off" pattern=".*\S.*" title="ใส่ชื่อคนร้อง">
-    <datalist id="singerNames"></datalist>
+    <p class="pick-t" id="singerPickT">กดชื่อเพื่อเลือกได้เลย</p>
+    <div class="name-pick" id="singerPick" role="group" aria-labelledby="singerPickT"></div>
+    <label for="singerInp" id="singerL">ชื่อคนร้อง</label>
+    <input id="singerInp" maxlength="40" required autocomplete="off" pattern=".*\S.*" title="ใส่ชื่อคนร้อง">
     <div class="dlg-acts">
       <button type="button" class="btn-sm" onclick="document.getElementById('singerDlg').close()">ยกเลิก</button>
       <button class="btn" id="singerDlgOk">เพิ่มเข้าคิว</button>
@@ -1004,8 +1024,8 @@ input[type=range].vslider::-webkit-slider-thumb{-webkit-appearance:none;width:12
 <script src="qrcode.js"></script>
 <script src="fx.js?v=5"></script>
 <script src="seg.js?v=2"></script>
-<script src="artist.js?v=1"></script>
-<script src="extras.js?v=64"></script>
+<script src="artist.js?v=2"></script>
+<script src="extras.js?v=65"></script>
 <script src="tip.js?v=1"></script>
 <script>
 // ═══════════════════════════════════════════
@@ -1051,6 +1071,7 @@ var reqErr      = '';
 var artsHave    = null;  // รุ่นของรายชื่อศิลปินที่เซิร์ฟเวอร์มีอยู่ (null = เซิร์ฟเวอร์รุ่นก่อน ไม่ต้องส่ง)
 var songsHave   = null;  // รุ่นของเพลงแนะนำที่เซิร์ฟเวอร์มีอยู่
 var reqTimer = null, reqBusy = false, reqAgain = false;
+var reqWait = '', reqWaitAt = 0, reqRq = 0, reqSent = '', cmdDone = 0;   // ห้องที่กำลังรอเซิร์ฟเวอร์ปลุก · พักรอจนถึงเวลานี้ · จำนวนคำขอที่รู้แล้ว · สถานะที่ส่งล่าสุด · คำสั่งรีโมตล่าสุดที่ทำแล้ว
 var singerTarget = null; // รายการที่กล่องใส่ชื่อกำลังแก้: {item} = เพิ่มใหม่, {entry} = แก้ชื่อ
 var gap         = null;  // ช่วงพักก่อนร้อง: { id, end, timer } — nowEntry คือคนที่กำลังจะร้อง
 var gapSec      = parseInt(localStorage.getItem('yp5_gap'), 10);
@@ -1277,7 +1298,7 @@ async function searchSongs(raw, kar) {
   }
   searchLens = {};
   (items || []).forEach(function(v){ searchLens[v.id] = String(v.len || ''); });
-  searchItems = cleanItems(items);
+  searchItems = cleanItems(items).filter(function(p){ return !isNot(p.id); });
   drawResults(q); list.scrollTop = 0; renderFindBar();
 }
 var searchQ = '';
@@ -1945,18 +1966,37 @@ function askSinger(target){
   document.getElementById('singerDup').textContent = dup ? '⚠ '+dup : '';
   document.getElementById('singerDup').hidden = !dup;
   document.getElementById('singerDlgSong').textContent  = (edit||target).item.title;
-  document.getElementById('singerNames').innerHTML = singerNames().map(function(n){ return '<option value="'+esc(n)+'">'; }).join('');
+  renderSingerPick(edit ? edit.singer : '');
   inp.value = edit ? edit.singer : '';
   document.getElementById('singerDlg').showModal();
   inp.focus(); inp.select();
+}
+// ชื่อให้กดเลือก: ที่ใช้ล่าสุดก่อน แล้วตามด้วยคนในคิวและคนที่เคยร้อง
+function singerPick(){
+  var at={}, out=[];
+  singerNames().concat(nowEntry?[nowEntry.singer]:[], queue.map(function(e){ return e.singer; }), favPeople().map(function(p){ return p.name; })).forEach(function(n){
+    n=String(n||'').trim(); var k=singerKey(n); if (n && !at[k]) { at[k]=1; out.push(n.slice(0,40)); }
+  });
+  return out;
+}
+function keepSinger(name){ try{ localStorage.setItem('yp5_singers',JSON.stringify([name].concat(singerNames().filter(function(n){ return singerKey(n)!==singerKey(name); })).slice(0,50))); }catch(_){} }
+function renderSingerPick(cur){
+  var box=document.getElementById('singerPick'), a=singerPick().slice(0,40);
+  box.hidden=document.getElementById('singerPickT').hidden=!a.length; box.innerHTML='';
+  document.getElementById('singerL').textContent=a.length?'หรือพิมพ์ชื่อใหม่':'ชื่อคนร้อง';
+  a.forEach(function(n){
+    var b=document.createElement('button'); b.type='button'; b.className='btn-sm'+(cur && singerKey(cur)===singerKey(n)?' on':''); b.textContent=n;
+    b.onclick=function(){ document.getElementById('singerInp').value=n; document.getElementById('singerDlg').close(); saveSinger(); };
+    box.appendChild(b);
+  });
+  box.scrollTop=0;
 }
 function saveSinger(){
   var name=document.getElementById('singerInp').value.trim(), t=singerTarget;
   if (!name || !t) return;
   if (t.entry) { t.entry.singer=name; arrangeQueue(); renderQueue(); }
   else addToQueue({ qid:newId(), singer:name, item:t.item });
-  var names=[name].concat(singerNames().filter(function(n){ return n!==name; })).slice(0,50);
-  try{ localStorage.setItem('yp5_singers',JSON.stringify(names)); }catch(_){}
+  keepSinger(name);
 }
 
 // ── แถบบนจอ 2: ใครกำลังร้อง / อะไรถัดไป ──
@@ -2845,6 +2885,28 @@ function makeQr(url) {
   return 'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ' + (n+8) + ' ' + (n+8)
     + '" shape-rendering="crispEdges"><path fill="#fff" d="M0 0h' + (n+8) + 'v' + (n+8) + 'H0z"/><path d="' + d + '"/></svg>').replace(/'/g, '%27');
 }
+// สถานะที่มือถือต้องรู้
+function reqState() {
+  var brief = function(e){ return { singer:e.singer, title:e.item.title, req:e.req||'', id:e.qid }; };
+  return { now: nowEntry && !finished ? brief(nowEntry) : null, queue:queue.slice(0,100).map(brief), names:reqOn ? singerPick().slice(0,40) : [],
+    rs:{ playing:playing && !finished, gap:!!gap, vol:effVol(), title:nowItem && !finished ? nowItem.title : '', cur:nowTok(), done:cmdDone } };
+}
+function nowTok() { return !nowItem || finished ? '' : nowEntry ? nowEntry.qid : nowItem.id; }      // เพลงไหนกำลังเล่น — คำสั่งข้ามเพลงที่มาช้าจะได้ไม่ข้ามเพลงถัดไปด้วย
+// รอให้เซิร์ฟเวอร์ปลุกเมื่อมีคำสั่งรีโมตหรือคำขอใหม่ (ไม่เกิน 20 วินาทีต่อครั้ง) → ทำตามได้ทันที ไม่ต้องถามทุกวินาที
+function waitReq(room, key) {
+  if (reqWait === room || Date.now() < reqWaitAt) return;
+  reqWait = room;
+  fetch(apiUrl('api/wait'), { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({ room:room, key:key, rq:reqRq }) }).then(function(r) {
+    if (!r.ok) throw new Error(r.status);
+    return r.json();
+  }).then(function() { if (reqWait === room) { reqWait = ''; if (reqOn || remKey) syncReq(); } }, function(e) {
+    if (reqWait !== room) return;
+    reqWait = ''; reqWaitAt = Date.now() + (e.message === '404' ? 300000 : 4000);      // 404 = เซิร์ฟเวอร์รุ่นก่อน → ถามเป็นระยะแบบเดิม
+    if ((reqOn || remKey) && !reqBusy) { clearTimeout(reqTimer); reqTimer = setTimeout(syncReq, 1500); }
+  });
+}
+// คิว เพลง หรือเสียงที่จอหลักเปลี่ยน → บอกมือถือทันที
+setInterval(function(){ if (reqWait && !reqBusy && (reqOn || remKey) && JSON.stringify(reqState()) !== reqSent) syncReq(); }, 300);
 // แลกข้อมูลกับเซิร์ฟเวอร์: ส่งคิวปัจจุบันและผลการรับ แล้วรับคำขอใหม่
 async function syncReq() {
   if (reqBusy) { reqAgain = true; return; }
@@ -2852,16 +2914,14 @@ async function syncReq() {
   reqBusy = true; reqAgain = false;
   var cred = reqRoom(), sent = reqOutbox.slice(), was = reqErr + reqQr;
   var songs = reqOn ? shareSongs() : [], songsV = songs.length ? hashOf(JSON.stringify(songs)) : '', sendSongs = songsV && songsV !== songsHave, rk = remKey, arts = reqOn && artsHave !== null ? shareArts() : null, sendArts = arts && arts.v !== artsHave;
-  var brief = function(e){ return { singer:e.singer, title:e.item.title, req:e.req||'' }; };
+  var state = reqState(), good = false; reqSent = JSON.stringify(state);
   try {
-    var r = await fetch(apiUrl('api/room'), { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({
+    var r = await fetch(apiUrl('api/room'), { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(Object.assign(state, {
       room:cred.room, key:cred.key, open:reqOn, handled:sent,
-      now: nowEntry && !finished ? brief(nowEntry) : null, queue:queue.slice(0,100).map(brief),
-      songsV:songsV, songs:sendSongs ? songs : undefined, artsV:sendArts ? arts.v : undefined, arts:sendArts ? arts.a : undefined, rk:remKey,
-      rs:{ playing:playing && !finished, gap:!!gap, vol:effVol(), title:nowItem && !finished ? nowItem.title : '' } }) });
+      songsV:songsV, songs:sendSongs ? songs : undefined, artsV:sendArts ? arts.v : undefined, arts:sendArts ? arts.a : undefined, rk:remKey })) });
     if (r.status === 403) { reqRoom(true); reqQr = ''; reqUrl = ''; reqAgain = true; }
     if (!r.ok) throw new Error(r.status);
-    var d = await r.json();
+    var d = await r.json(); good = true; reqRq = d.rq || 0;
     reqOutbox = reqOutbox.filter(function(h){ return sent.indexOf(h) < 0; });
     if (typeof d.songsV === 'string') { songsHave = d.songsV; if (songsV !== songsHave && !sendSongs) reqAgain = true; }
     if (typeof d.artsV === 'string') { if (artsHave === null) reqAgain = reqOn; artsHave = d.artsV; }
@@ -2881,7 +2941,9 @@ async function syncReq() {
   reqBusy = false;
   if (was !== reqErr + reqQr) sendStrip();
   renderReqDlg(); renderRemote();
-  if (reqAgain) syncReq();
+  if (reqAgain) { syncReq(); return; }
+  if (good && (reqOn || remKey)) waitReq(cred.room, cred.key);
+  if (reqWait && good) reqTimer = setTimeout(syncReq, 30000);      // เผื่อสายที่รออยู่เงียบหาย
   else if (remKey) reqTimer = setTimeout(syncReq, 1500);      // รีโมตต้องตอบสนองไว
   else if (reqOn || reqOutbox.length) reqTimer = setTimeout(syncReq, 3000);
 }
@@ -2905,6 +2967,7 @@ function answerReq(r, ok) {
   if (ok) {
     var dup = reqAuto && queueDup(r.item.id);
     if (dup) toast(dup);
+    keepSinger(r.singer);
     addToQueue({ qid:newId(), singer:r.singer, item:r.item, req:r.id });
   }
   renderReqs(); syncReq();

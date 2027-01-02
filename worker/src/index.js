@@ -1,6 +1,6 @@
 // ═══════════════════════════════════════════════════════════
 // YouPlay API สำหรับ Cloudflare Workers — ทำงานเหมือน /api/ ใน server.js
-//   GET  /api/search?q=[&new=1][&keep=1[&page=2|3]]   POST /api/room   GET|POST /api/request   POST /api/remote
+//   GET  /api/search?q=[&new=1][&keep=1[&page=2|3]]   POST /api/room   GET|POST /api/request   POST /api/remote   POST /api/wait
 //   GET  /api/list?list=<playlist>|v=<วิดีโอ>|ch=<ช่อง>  (รายการคลิป + บรรทัดเวลาในคำอธิบาย ใช้แยกคลิปรวมเพลงเป็นรายเพลง)
 //   search และ list ใช้โควตา YouTube → ต้องส่งหัวข้อ X-YP-Key = CENTRAL_KEY
 //   GET|POST /api/central  (playlist กลาง — อ่านได้ทุกคน แก้ได้เมื่อมีรหัส CENTRAL_KEY · มีเฉพาะที่นี่)
@@ -196,7 +196,7 @@ export class Search extends DurableObject {
 }
 
 // เพลงแนะนำ + รีโมต (ใช้ร่วมกันทุกเส้นทางของห้อง)
-const CMDS = new Set(['toggle', 'next', 'vol', 'mute']), CMD_TTL = 15000, SONGS_MAX = 200, ARTS_MAX = 3000;
+const CMDS = new Set(['toggle', 'play', 'pause', 'next', 'vol', 'mute', 'del', 'move']), CMD_TTL = 15000, SONGS_MAX = 200, ARTS_MAX = 3000, NAMES_MAX = 40;
 function hostExtras(m, d, now) {
   if (typeof d.songsV === 'string') {
     if (!d.songsV) { m.songsV = ''; m.songs = []; }
@@ -211,18 +211,38 @@ function hostExtras(m, d, now) {
   }
   m.rk = RE_HEX.test(d.rk) ? d.rk : '';
   const s = d.rs && typeof d.rs === 'object' ? d.rs : {};
-  m.rs = { playing: s.playing === true, gap: s.gap === true, vol: Math.min(100, Math.max(0, Math.round(Number(s.vol)) || 0)), title: text(s.title, 200) };
-  const cmds = m.rk ? (m.cmds || []).filter((x) => now - x.at < CMD_TTL).map(({ c, v }) => ({ c, v })) : [];
+  m.rs = { playing: s.playing === true, gap: s.gap === true, vol: Math.min(100, Math.max(0, Math.round(Number(s.vol)) || 0)), title: text(s.title, 200), cur: text(s.cur, 40), done: Number(s.done) || 0 };
+  m.names = (Array.isArray(d.names) ? d.names : []).slice(0, NAMES_MAX).map((x) => text(x, 40)).filter(Boolean);      // ชื่อคนร้องให้มือถือกดเลือก
+  newState(m);
+  const cmds = m.rk ? (m.cmds || []).filter((x) => now - x.at < CMD_TTL).map(({ at, ...x }) => x) : [];
   m.cmds = [];
-  return { songsV: m.songsV || '', artsV: m.artsV || '', cmds };
+  return { songsV: m.songsV || '', artsV: m.artsV || '', cmds, rq: m.rq || 0 };
 }
 function remote(m, d) {
   if (!m || !m.rk || m.rk !== d.rk || Date.now() - m.seen > ROOM_IDLE) return { on: false };
+  let n = 0;
   if (CMDS.has(d.c)) {
-    m.cmds = (m.cmds || []).filter((x) => d.c !== 'vol' || x.c !== 'vol').slice(-9);
-    m.cmds.push({ c: d.c, v: Math.min(100, Math.max(0, Math.round(Number(d.v)) || 0)), at: Date.now() });
+    m.cmds = (m.cmds || []).filter((x) => d.c !== 'vol' || x.c !== 'vol').slice(-29);
+    n = m.cn = Math.max((m.cn || 0) + 1, Date.now());                          // เลขคำสั่ง ไม่ถอยหลังแม้เซิร์ฟเวอร์เริ่มใหม่
+    m.cmds.push({ n, c: d.c, v: Math.min(100, Math.max(0, Math.round(Number(d.v)) || 0)), id: text(d.id, 40), to: text(d.to, 40), at: Date.now() });
+    wake(m.hostW);
   }
-  return { on: true, now: m.now, queue: m.queue, ...m.rs };
+  return { on: true, now: m.now, queue: m.queue, ...m.rs, sv: m.sv, ...(n ? { n } : {}) };
+}
+// ── รอจนมีเรื่องใหม่ ── จอหลักรอคำสั่งหรือคำขอ รีโมตรอสถานะใหม่ → ถึงกันทันที ไม่ต้องถามซ้ำทุกวินาที
+const HOLD_MS = 20000, HOLD_MAX = 40;
+const wake = (set) => { for (const f of [...(set || [])]) f(); };
+const hold = (m, k) => new Promise((ok) => {
+  const set = m[k] = m[k] || new Set(), f = () => { clearTimeout(t); set.delete(f); ok(); }, t = setTimeout(f, HOLD_MS);
+  set.add(f); if (set.size > HOLD_MAX) [...set][0]();
+});
+const hasNews = (m, d) => !m || !m.seen || (m.rq || 0) !== d.rq || (!!m.rk && (m.cmds || []).some((x) => Date.now() - x.at < CMD_TTL));
+const sameState = (m, d) => !CMDS.has(d.c) && d.hold === 1 && !!m && !!m.rk && m.rk === d.rk && d.sv === m.sv && Date.now() - m.seen < ROOM_IDLE;
+// จอหลักส่งสถานะมา → ต่างจากเดิมจึงนับเป็นรุ่นใหม่และปลุกรีโมตที่รออยู่
+function newState(m) {
+  const s = JSON.stringify([m.now, m.queue, m.rs, m.rk]);
+  if (s === m.sig) return;
+  m.sig = s; m.sv = Math.max((m.sv || 0) + 1, Date.now()); wake(m.remW);
 }
 
 // ── ห้องขอเพลง (1 ห้อง = 1 ตัว) · คำขอเก็บลง storage, คิวเก็บในหน่วยความจำ (จอหลักส่งซ้ำทุก 3 วินาที) ──
@@ -239,7 +259,7 @@ export class Room extends DurableObject {
     let dirty = false;
     if (!this.m) { this.m = { key: d.key, reqs: [] }; dirty = true; }
     const m = this.m, now = Date.now();
-    const entry = (e) => e && typeof e === 'object' ? { singer: text(e.singer, 40), title: text(e.title, 200), req: text(e.req, 32) } : null;
+    const entry = (e) => e && typeof e === 'object' ? { singer: text(e.singer, 40), title: text(e.title, 200), req: text(e.req, 32), id: text(e.id, 40) } : null;
     m.seen = now; m.open = d.open === true;
     m.now = entry(d.now);
     m.queue = (Array.isArray(d.queue) ? d.queue : []).slice(0, 100).map(entry).filter(Boolean);
@@ -257,11 +277,16 @@ export class Room extends DurableObject {
   }
   async alarm() { await this.ctx.storage.deleteAll(); this.m = null; this.alarmAt = 0; }
 
-  remote(d) { return { status: 200, ...remote(this.m, d) }; }
+  async remote(d) { if (sameState(this.m, d)) await hold(this.m, 'remW'); return { status: 200, ...remote(this.m, d) }; }
+  async wait(d) {
+    if (this.m && this.m.key !== d.key) return { status: 403, error: 'key' };
+    if (!hasNews(this.m, d)) await hold(this.m, 'hostW');
+    return { status: 200, wake: hasNews(this.m, d) };
+  }
   state(me, v, arts) {
     if (!this.isOpen()) return { status: 200, open: false };
     const songsV = this.m.songsV || '';
-    return { status: 200, open: true, now: this.m.now, queue: this.m.queue, songsV, artsV: this.m.artsV || '', ...(arts ? { arts: this.m.arts || [] } : {}), ...(v !== songsV ? { songs: this.m.songs || [] } : {}),
+    return { status: 200, open: true, now: this.m.now, queue: this.m.queue, songsV, names: this.m.names || [], artsV: this.m.artsV || '', ...(arts ? { arts: this.m.arts || [] } : {}), ...(v !== songsV ? { songs: this.m.songs || [] } : {}),
       mine: this.m.reqs.filter((x) => x.me === me).slice(-20).map((x) => ({ id: x.id, vid: x.vid, title: x.title, st: x.st })) };
   }
   check(d) {
@@ -289,6 +314,7 @@ export class Room extends DurableObject {
     reqs.push({ id: crypto.randomUUID().replace(/-/g, '').slice(0, 16), me: d.me, singer, vid: d.id, title: title || 'YouTube Video', ch, st: 'wait' });
     if (reqs.length > KEEP_MAX) reqs.splice(reqs.findIndex((x) => x.st !== 'wait'), 1);
     await this.save();
+    this.m.rq = (this.m.rq || 0) + 1; wake(this.m.hostW);
     return { status: 200, ok: true };
   }
 }
@@ -318,6 +344,8 @@ export class Sync extends DurableObject {
 
 // ── playlist กลาง (มีตัวเดียวทั้งระบบ) ──
 // รหัสแก้ไข:  npx wrangler secret put CENTRAL_KEY · มีได้หลายชุด ส่งมาเป็นรายการแก้ทีละอย่าง (ops) จึงช่วยกันแก้หลายคนได้โดยไม่ทับกัน
+const NOT_SONG = 'notsong';      // ชุด "ไม่ใช่เพลง" — เก็บไว้กันนำเข้าซ้ำ ไม่แสดงให้ใครเลือก
+const MOVE_MAX = 30, MOVE_ALL = 120, MOVE_LOG = 300;      // ย้ายหมวดได้กี่ครั้งต่อนาที ต่อคน / รวมทุกคน · จำนวนประวัติที่เก็บ
 const ART_MAX = 400, CENTRAL_MAX = 200000, CENTRAL_LISTS = 50, CENTRAL_PART = 1000, CENTRAL_BODY = 2000000, RE_LIST = /^[a-z0-9]{1,24}$/;
 const sameKey = async (a, b) => {
   const h = async (s) => new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s)));
@@ -388,7 +416,7 @@ export class Central extends DurableObject {
   // ค้นชื่อเพลงให้หน้าขอเพลงบนมือถือ ไม่ต้องโหลดทั้งหมดลงเครื่อง
   async find(i, q, kar) {                                                       // kar = เฉพาะคาราโอเกะ
     const w = q.slice(0, 100).toLowerCase().split(/\s+/).filter(Boolean), quick = w.filter((x) => !/["\\]/.test(x)), seen = new Set(), out = [];
-    const c = i.lists.flatMap((l) => l.c), n = i.lists.reduce((s, l) => s + l.n, 0);
+    const ls = i.lists.filter((l) => l.id !== NOT_SONG), c = ls.flatMap((l) => l.c), n = ls.reduce((s, l) => s + l.n, 0);
     for (let j = 0; j < c.length && out.length < 60; j += 10) for (const t of await this.parts(c.slice(j, j + 10))) {
       const low = t.toLowerCase(); if (!quick.every((x) => low.includes(x))) continue;
       for (const p of JSON.parse(t)) {
@@ -400,7 +428,7 @@ export class Central extends DurableObject {
   }
   async artist(i, name, kar) {                                                  // ทุกเพลงของศิลปินคนเดียว (ชื่อตรงกัน)
     const k = YPA.key(name.slice(0, 60)), seen = new Set(), out = [], flat = (s) => YPA.am(s.toLowerCase()).replace(/[\s."'“”]/g, '');
-    const c = i.lists.filter((l) => !/คั่น/.test(l.name)).flatMap((l) => l.c);
+    const c = i.lists.filter((l) => l.id !== NOT_SONG && !/คั่น/.test(l.name)).flatMap((l) => l.c);
     for (let j = 0; k.length > 1 && j < c.length && out.length < ART_MAX; j += 10) for (const t of await this.parts(c.slice(j, j + 10))) {
       if (!flat(t).includes(k)) continue;
       for (const p of JSON.parse(t)) if (out.length < ART_MAX && !seen.has(p.id) && (!kar || /karaoke|คาราโอเก/i.test(p.title)) && flat(p.title).includes(k) && YPA.keys(p.title).includes(k)) { seen.add(p.id); out.push(p); }
@@ -410,6 +438,7 @@ export class Central extends DurableObject {
   async fetch(req) {
     if (req.method === 'GET') {
       const i = await this.index(), q = new URL(req.url).searchParams;
+      if (q.has('log')) return this.log();
       if (q.has('q')) return this.find(i, q.get('q'), q.get('k') === '1');
       if (q.has('a')) return this.artist(i, q.get('a'), q.get('k') === '1');
       if (q.has('c')) return this.some(i, q.get('c'));
@@ -419,7 +448,41 @@ export class Central extends DurableObject {
     const t = await req.text();
     if (t.length > CENTRAL_BODY) return json({ error: 'big' }, 413);
     let d; try { d = JSON.parse(t); } catch (_) {}
-    return d && typeof d === 'object' ? this.edit(d) : json({ error: 'bad' }, 400);
+    if (!d || typeof d !== 'object') return json({ error: 'bad' }, 400);
+    return d.move || d.undo ? this.move(d, req.headers.get('CF-Connecting-IP') || '') : this.edit(d);
+  }
+  // ── ย้ายหมวด ── ทุกคนทำได้โดยไม่ต้องมีรหัส จึงรับแค่รหัสเพลงที่มีอยู่แล้วกับชุดที่มีอยู่แล้ว ชื่อเพลงเซิร์ฟเวอร์คิดเอง · จดไว้ 300 ครั้งล่าสุด เอากลับได้
+  moves = [];
+  async log() {
+    const i = await this.index(), a = (await this.ctx.storage.get('mv')) || [];
+    return json({ v: i.v, log: a.slice(-60).reverse().map((e) => ({ n: e.n, at: e.at, title: e.old[0].p.title, from: e.old.map((o) => o.l), to: e.to, undone: !!e.undone })) });
+  }
+  async move(d, ip) {
+    const now = Date.now(); this.moves = this.moves.filter((x) => now - x.at < 60000);
+    if (this.moves.length >= MOVE_ALL || this.moves.filter((x) => x.ip === ip).length >= MOVE_MAX) return json({ error: 'slow' }, 429);
+    this.moves.push({ at: now, ip });
+    const st = this.ctx.storage, i = await this.index(), log = (await st.get('mv')) || [], find = async (id) => {
+      const out = [], tag = '{"id":"' + id + '"';
+      for (const l of i.lists) for (let j = 0; j < l.c.length; j += 10) for (const t of await this.parts(l.c.slice(j, j + 10))) if (t.includes(tag) && !out.some((o) => o.l === l.id)) out.push({ l: l.id, p: JSON.parse(t).find((p) => p.id === id) });
+      return out;
+    };
+    const run = async (ops, e, item) => {
+      const r = await this.apply({ ops, slim: 1 }), b = await r.json(); if (!r.ok) return json(b, r.status);
+      await st.put('mv', log.slice(-MOVE_LOG)); return json({ v: b.v, n: e.n, item });
+    };
+    if (d.undo) {
+      const e = log.find((x) => x.n === d.undo && !x.undone), at = e ? await find(e.id) : [], back = e ? e.old.filter((o) => i.lists.some((l) => l.id === o.l)) : [];
+      if (!back.length || !at.some((o) => o.l === e.to)) return json({ error: 'gone' }, 409);
+      e.undone = true;
+      return run(back.map((o) => ({ t: 'add', id: o.l, items: [o.p] })).concat(e.had ? [] : [{ t: 'del', id: e.to, ids: [e.id] }]), e, back[0].p);
+    }
+    const m = d.move, to = m && (m.to === NOT_SONG ? { id: NOT_SONG, name: '🚫 ไม่ใช่เพลง' } : i.lists.find((l) => l.id === m.to));
+    if (!to || !RE_VID.test(m.id)) return json({ error: 'bad' }, 400);
+    const at = await find(m.id), old = at.filter((o) => o.l !== to.id), had = at.length > old.length;
+    if (!old.length) return json({ error: 'gone' }, 409);
+    const p = old[0].p, item = to.id === NOT_SONG ? p : { id: p.id, ...YPA.retitle(p, /คาราโอเกะ/.test(to.name)) }, e = { n: Math.max(now, log.length ? log[log.length - 1].n + 1 : 0), at: now, id: p.id, to: to.id, had, old };
+    log.push(e);
+    return run([{ t: 'add', id: to.id, name: to.name, items: [item] }].concat(old.map((o) => ({ t: 'del', id: o.l, ids: [p.id] }))), e, item);
   }
   // รหัสถูก → null · ไม่ถูก → คำตอบที่ต้องส่งกลับ (ใช้ร่วมกันทั้งบันทึกเพลงและค้น YouTube จึงนับครั้งที่ผิดรวมกัน)
   async deny(key) {
@@ -431,9 +494,11 @@ export class Central extends DurableObject {
     return null;
   }
   async edit(d) {
-    const st = this.ctx.storage, no = await this.deny(d.key);
-    if (no) return json({ error: no.error }, no.status);
-    const c = structuredClone(await this.index()), put = {}, gone = [];
+    const no = await this.deny(d.key);
+    return no ? json({ error: no.error }, no.status) : this.apply(d);
+  }
+  async apply(d) {                                                             // ผู้เรียกตรวจสิทธิ์มาแล้ว
+    const st = this.ctx.storage, c = structuredClone(await this.index()), put = {}, gone = [];
     c.v++;                                                                     // ส่วนที่แก้ในรอบนี้ได้รุ่นใหม่ · ไม่มีอะไรเปลี่ยน → ไม่บันทึก
     const load = async (l) => { const t = l.c.map((x) => put['c:' + x[0]]), miss = l.c.filter((x, k) => !t[k]), m = await this.parts(miss); return t.map((x) => x || m.shift()); };
     const drop = (l) => { for (const x of l.c) { delete put['c:' + x[0]]; gone.push('c:' + x[0]); } l.c = []; l.n = 0; };
@@ -503,12 +568,13 @@ async function route(req, env, url) {
       return RE_ROOM.test(room) ? reply(await one(env.ROOM, room).state(url.searchParams.get('me'), url.searchParams.get('v') || '', url.searchParams.get('arts') === '1')) : json({ open: false });
     }
   }
-  if (req.method === 'POST' && (p === '/api/room' || p === '/api/request' || p === '/api/remote')) {
+  if (req.method === 'POST' && (p === '/api/room' || p === '/api/wait' || p === '/api/request' || p === '/api/remote')) {
     if (Number(req.headers.get('Content-Length') || 0) > BODY_MAX) return json({ error: 'bad' }, 413);
     let d; try { const t = await req.text(); d = t.length <= BODY_MAX && JSON.parse(t); } catch (_) {}
     if (!d || typeof d !== 'object' || !RE_ROOM.test(d.room)) return json({ error: 'bad' }, 400);
     const room = one(env.ROOM, d.room);
     if (p === '/api/room') return RE_HEX.test(d.key) ? reply(await room.host(d)) : json({ error: 'bad' }, 400);
+    if (p === '/api/wait') return RE_HEX.test(d.key) ? reply(await room.wait(d)) : json({ error: 'bad' }, 400);
     if (p === '/api/remote') return RE_HEX.test(d.rk) ? reply(await room.remote(d)) : json({ error: 'bad' }, 400);
     return RE_HEX.test(d.me) && RE_VID.test(d.id) ? reply(await room.ask(d)) : json({ error: 'bad' }, 400);
   }

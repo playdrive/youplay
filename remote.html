@@ -26,7 +26,7 @@ button:active{background:#3a3a70;} button:disabled{opacity:.5;}
 .big{display:grid;grid-template-columns:1fr 1fr;gap:12px;} .big button{min-height:96px;font-size:20px;} #toggle{background:#c81e4a;border-color:#c81e4a;}
 .vol{display:grid;grid-template-columns:64px 1fr 64px;gap:12px;align-items:center;margin-top:20px;} .vol button{padding:0;font-size:22px;}
 .vol input{width:100%;height:44px;accent-color:#2dd4bf;} #volN{text-align:center;}
-.line{padding:10px 0;border-bottom:1px solid #2a2a55;overflow-wrap:anywhere;} .line b{color:#2dd4bf;}
+.line{display:flex;gap:12px;align-items:center;padding:10px 0;border-bottom:1px solid #2a2a55;overflow-wrap:anywhere;} .line b{color:#2dd4bf;} .line>div:first-child{flex:1;min-width:0;} .qb{display:grid;grid-template-columns:48px 48px;gap:6px;flex-shrink:0;} .qb button{min-height:46px;padding:0;border-radius:10px;} .qb [data-a=del]{color:#ff8fa3;} .qb button:disabled{opacity:.3;}
 #msg{margin-top:12px;padding:12px 14px;border-radius:10px;background:#13132a;border:1px solid #3a3a70;}
 [hidden]{display:none!important;}
 </style>
@@ -53,42 +53,101 @@ var API = window.YP_API ? window.YP_API.replace(/\/*$/, '/') : '';
 var $ = function(i){ return document.getElementById(i); };
 var room = new URLSearchParams(location.search).get('r') || '', rk = (/k=([a-f0-9]{32})/.exec(location.hash)||[])[1] || '';
 function esc(s){ return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
-var st = null, volHold = 0, timer, seq = 0;
-function say(t){ $('msg').textContent = t; $('msg').hidden = !t; }
-function render(d){
-  st = d;
-  $('main').hidden = !d.on;
-  if (!d.on) { say('รีโมตปิดอยู่ ถ้าเปิดรีโมตใหม่ที่จอหลัก ให้สแกน QR อีกครั้ง'); return; }
-  say('');
-  $('now').innerHTML = d.now ? (d.gap ? 'กำลังเตรียมร้อง' : 'กำลังร้อง') + '<br><b>' + esc(d.now.singer) + '</b><br>' + esc(d.now.title)
+// st = สถานะล่าสุดจากจอหลัก · ops = คำสั่งที่กดแล้วแต่จอหลักยังไม่ยืนยัน → แสดงผลล่วงหน้าทันที ไม่ต้องกดย้ำ
+var st = null, ops = [], out = [], sending = false, dragging = false, abort = null, timer, seq = 0, qHtml = '', msgTimer;
+function say(t, ms){ clearTimeout(msgTimer); $('msg').textContent = t; $('msg').hidden = !t; if (ms) msgTimer = setTimeout(function(){ say(''); }, ms); }
+function guess(s, o){
+  var i = s.queue.findIndex(function(e){ return e.id === o.id; }), e;
+  if (o.c === 'play') { if (!s.gap) s.playing = true; s.gap = false; }
+  else if (o.c === 'pause') s.playing = false;
+  else if (o.c === 'next') s.busy = true;
+  else if (o.c === 'vol') s.vol = o.v;
+  else if (i >= 0) { e = s.queue.splice(i, 1)[0]; if (o.c === 'move') { i = s.queue.findIndex(function(x){ return x.id === o.to; }); s.queue.splice(i < 0 ? s.queue.length : i, 0, e); } }
+  return s;
+}
+function view(){ return ops.reduce(guess, Object.assign({}, st, { queue:st.queue.slice() })); }
+function draw(){
+  if (!st) return;
+  $('main').hidden = !st.on;
+  if (!st.on) { say('รีโมตปิดอยู่ ถ้าเปิดรีโมตใหม่ที่จอหลัก ให้สแกน QR อีกครั้ง'); return; }
+  ops = ops.filter(function(o){ return Date.now() - o.at < 6000; });
+  var d = view(), h;
+  h = d.now ? (d.gap ? 'กำลังเตรียมร้อง' : 'กำลังร้อง') + '<br><b>' + esc(d.now.singer) + '</b><br>' + esc(d.now.title)
     : d.title ? 'กำลังเล่น<br>' + esc(d.title) : '<span class="muted">ยังไม่มีเพลงเล่น</span>';
+  if ($('now').innerHTML !== h && $('now').dataset.h !== h) { $('now').innerHTML = h; $('now').dataset.h = h; }
   $('toggle').textContent = d.gap ? '▶ เริ่มร้องเลย' : d.playing ? '⏸ หยุดชั่วคราว' : '▶ เล่น';
-  $('next').textContent = d.queue.length ? '⏭ เรียกคิวถัดไป' : '⏭ เพลงถัดไป';
-  $('next').disabled = !!d.gap;
-  if (Date.now() > volHold) { $('vol').value = d.vol; $('volN').textContent = 'เสียง ' + d.vol; }
-  $('queue').innerHTML = d.queue.map(function(e,i){ return '<div class="line">'+(i+1)+'. <b>'+esc(e.singer)+'</b><br>'+esc(e.title)+'</div>'; }).join('') || '<p class="muted">ไม่มีคิว</p>';
+  $('next').textContent = d.busy ? 'กำลังเปลี่ยนเพลง...' : d.queue.length ? '⏭ เรียกคิวถัดไป' : '⏭ เพลงถัดไป';
+  $('next').disabled = !!d.gap || !!d.busy;
+  if (!dragging) { $('vol').value = d.vol; $('volN').textContent = 'เสียง ' + d.vol; }
+  var can = d.queue.every(function(e){ return e.id; }), n = d.queue.length;
+  h = d.queue.map(function(e,i){
+    function b(a, t, l, off){ return '<button data-a="'+a+'" data-id="'+esc(e.id)+'" aria-label="'+l+': '+esc(e.singer)+'"'+(off?' disabled':'')+'>'+t+'</button>'; }
+    return '<div class="line"><div>'+(i+1)+'. <b>'+esc(e.singer)+'</b><br>'+esc(e.title)+'</div>'
+      + (can ? '<div class="qb">'+b('top','⏫','ให้ร้องเป็นคิวแรก',!i)+b('up','▲','เลื่อนขึ้น',!i)+b('del','✕','ลบออกจากคิว')+b('down','▼','เลื่อนลง',i===n-1)+'</div>' : '') + '</div>';
+  }).join('') || '<p class="muted">ไม่มีคิว</p>';
+  if (h !== qHtml) { qHtml = h; $('queue').innerHTML = h; }
 }
-async function call(c, v){
-  clearTimeout(timer); var n = ++seq;
+function take(d, ok){
+  if (!ok || !d.on) { st = { on:false, queue:[] }; ops = []; draw(); return; }
+  if (!st || !st.on) say('');
+  if (st && st.sv && d.sv && d.sv < st.sv) return;       // คำตอบเก่ามาช้ากว่า
+  d.queue = d.queue || []; st = d;
+  ops = ops.filter(function(o){ return !(o.n && o.n <= (d.done || 0)); });
+  draw();
+}
+function post(body, sig){ return fetch(API+'api/remote', { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(Object.assign({ room:room, rk:rk }, body)), signal:sig }).then(function(r){ return r.json().then(function(d){ return { ok:r.ok, d:d }; }); }); }
+// รอสถานะใหม่ค้างไว้: เซิร์ฟเวอร์ตอบทันทีที่จอหลักเปลี่ยน (ไม่เกิน 20 วินาที) แล้วรอต่อ
+async function loop(){
+  clearTimeout(timer); var n = ++seq, wait = 3000, a, kill;
+  if (abort) abort.abort();
+  a = abort = new AbortController(); kill = setTimeout(function(){ a.abort(); }, 30000);
   try {
-    var r = await fetch(API+'api/remote', { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({ room:room, rk:rk, c:c, v:v }) });
-    var d = await r.json();
-    if (n === seq) render(r.ok ? d : { on:false });
+    var r = await post(st && st.on && st.sv ? { hold:1, sv:st.sv } : {}, a.signal);
+    if (n !== seq) return;
+    if (/^เชื่อมต่อ/.test($('msg').textContent) || $('msg').textContent === 'กำลังเชื่อมต่อ...') say('');
+    take(r.d, r.ok); wait = !st.on ? 3000 : r.d.sv ? 50 : 1500;
   } catch(_) { if (n === seq) say('เชื่อมต่อไม่ได้ กำลังลองใหม่'); }
-  if (n === seq) timer = setTimeout(function(){ if (!document.hidden) call(); }, c ? 1800 : 3000);
+  clearTimeout(kill);
+  if (n === seq && !document.hidden) timer = setTimeout(loop, wait);
 }
-$('toggle').onclick = function(){ call('toggle'); };
+function send(c, o){
+  if (!st || !st.on) return;
+  o = Object.assign({ c:c, at:Date.now() }, o);
+  if (c === 'vol') { ops = ops.filter(function(x){ return x.c !== 'vol'; }); out = out.filter(function(x){ return x.c !== 'vol'; }); }
+  else if (navigator.vibrate) navigator.vibrate(15);
+  ops.push(o); out.push(o); draw(); setTimeout(draw, 6100); pump();
+}
+async function pump(){      // ส่งทีละคำสั่งตามลำดับที่กด
+  if (sending) return; sending = true;
+  while (out.length) {
+    var o = out.shift(), r = null;
+    for (var i = 0; i < 2 && !r; i++) try { r = await post({ c:o.c, v:o.v, id:o.id, to:o.to }); } catch(_) {}
+    if (!r) { ops = ops.filter(function(x){ return x !== o; }); draw(); say('ส่งคำสั่งไม่ได้ ตรวจอินเทอร์เน็ตแล้วกดอีกครั้ง', 4000); continue; }
+    o.n = r.d.n || 0; take(r.d, r.ok);
+  }
+  sending = false;
+}
+$('toggle').onclick = function(){ var d = view(); send(d.playing && !d.gap ? 'pause' : 'play'); };
 $('next').onclick = function(){
-  if (st && (st.now || st.title) && !confirm(st.queue.length ? 'จบเพลงนี้แล้วเรียก "' + st.queue[0].singer + '" เลยไหม?' : 'ข้ามเพลงนี้เลยไหม?')) return;
-  call('next');
+  var d = view();
+  if ((d.now || d.title) && !confirm(d.queue.length ? 'จบเพลงนี้แล้วเรียก "' + d.queue[0].singer + '" เลยไหม?' : 'ข้ามเพลงนี้เลยไหม?')) return;
+  send('next', { id:d.cur });
 };
-function setVol(v, send){ v = Math.max(0, Math.min(100, v)); volHold = Date.now()+5000; $('vol').value = v; $('volN').textContent = 'เสียง ' + v; if (send) call('vol', v); }
-$('vol').oninput = function(){ setVol(+this.value); };
-$('vol').onchange = function(){ setVol(+this.value, true); };
-$('down').onclick = function(){ setVol(+$('vol').value-10, true); };
-$('up').onclick = function(){ setVol(+$('vol').value+10, true); };
-document.addEventListener('visibilitychange', function(){ if (!document.hidden) call(); });
-call();
+$('queue').onclick = function(ev){
+  var b = ev.target.closest('button'); if (!b) return;
+  var q = view().queue, i = q.findIndex(function(e){ return e.id === b.dataset.id; }), a = b.dataset.a; if (i < 0) return;
+  if (a === 'del') { if (confirm('ลบ "' + q[i].singer + '" ออกจากคิวไหม?\n' + q[i].title)) send('del', { id:q[i].id }); return; }
+  var to = a === 'top' ? q[0] : a === 'up' ? q[i-1] : q[i+2];
+  if (a === 'down' ? i < q.length-1 : i > 0) send('move', { id:q[i].id, to:to ? to.id : '' });
+};
+var volAt = 0, volT;
+function setVol(v){ v = Math.max(0, Math.min(100, v)); $('vol').value = v; $('volN').textContent = 'เสียง ' + v; return v; }
+$('vol').oninput = function(){ dragging = true; setVol(+this.value); clearTimeout(volT); var me = this; volT = setTimeout(function(){ volAt = Date.now(); send('vol', { v:+me.value }); }, Math.max(0, 200 - (Date.now() - volAt))); };
+$('vol').onchange = function(){ clearTimeout(volT); dragging = false; send('vol', { v:setVol(+this.value) }); };
+$('down').onclick = function(){ send('vol', { v:setVol(+$('vol').value-10) }); };
+$('up').onclick = function(){ send('vol', { v:setVol(+$('vol').value+10) }); };
+document.addEventListener('visibilitychange', function(){ if (!document.hidden) loop(); });
+loop();
 </script>
 </body>
 </html>

@@ -282,6 +282,7 @@ async function handleList(req, res) {
 //   จอหลัก  POST /api/room     { room, key, open, now, queue, handled } → คำขอที่รออยู่ (เรียกทุก 3 วินาที)
 //   มือถือ   GET  /api/request  ?room=&me=   → สถานะห้อง + เพลงที่ตัวเองขอ
 //   มือถือ   POST /api/request  { room, me, singer, id, title, ch }
+//   จอหลัก  POST /api/wait     { room, key, rq } → ตอบเมื่อมีคำสั่งรีโมตหรือคำขอใหม่ (ไม่เกิน 20 วินาที)
 //   รีโมต   POST /api/remote   { room, rk, c, v } → สถานะเครื่องเล่น (rk อยู่ใน QR รีโมตเท่านั้น)
 // จอหลักสร้าง room/key เอง (QR มีแค่ room) · เซิร์ฟเวอร์รีสตาร์ตแล้วห้องกลับมาเองเมื่อจอหลักเรียกครั้งถัดไป
 // ═══════════════════════════════════════════════════════════
@@ -293,7 +294,7 @@ const RE_ROOM = /^[a-z0-9]{10}$/, RE_HEX = /^[a-f0-9]{32}$/;
 const RE_VID = /^[A-Za-z0-9_-]{11}(~\d{1,5}-\d{1,5})?$/;      // ~เริ่ม-จบ = เพลงที่เป็นช่วงหนึ่งของคลิป (ดู seg.js)
 const text = (v, n) => (typeof v === 'string' ? v : '').replace(/[\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069]/g, ' ').trim().slice(0, n);
 // เพลงแนะนำ + รีโมต (ใช้ร่วมกันทุกเส้นทางของห้อง)
-const CMDS = new Set(['toggle', 'next', 'vol', 'mute']), CMD_TTL = 15000, SONGS_MAX = 200;
+const CMDS = new Set(['toggle', 'play', 'pause', 'next', 'vol', 'mute', 'del', 'move']), CMD_TTL = 15000, SONGS_MAX = 200, NAMES_MAX = 40;
 function hostExtras(m, d, now) {
   if (typeof d.songsV === 'string') {
     if (!d.songsV) { m.songsV = ''; m.songs = []; }
@@ -304,18 +305,38 @@ function hostExtras(m, d, now) {
   }
   m.rk = RE_HEX.test(d.rk) ? d.rk : '';
   const s = d.rs && typeof d.rs === 'object' ? d.rs : {};
-  m.rs = { playing: s.playing === true, gap: s.gap === true, vol: Math.min(100, Math.max(0, Math.round(Number(s.vol)) || 0)), title: text(s.title, 200) };
-  const cmds = m.rk ? (m.cmds || []).filter((x) => now - x.at < CMD_TTL).map(({ c, v }) => ({ c, v })) : [];
+  m.rs = { playing: s.playing === true, gap: s.gap === true, vol: Math.min(100, Math.max(0, Math.round(Number(s.vol)) || 0)), title: text(s.title, 200), cur: text(s.cur, 40), done: Number(s.done) || 0 };
+  m.names = (Array.isArray(d.names) ? d.names : []).slice(0, NAMES_MAX).map((x) => text(x, 40)).filter(Boolean);      // ชื่อคนร้องให้มือถือกดเลือก
+  newState(m);
+  const cmds = m.rk ? (m.cmds || []).filter((x) => now - x.at < CMD_TTL).map(({ at, ...x }) => x) : [];
   m.cmds = [];
-  return { songsV: m.songsV || '', cmds };
+  return { songsV: m.songsV || '', cmds, rq: m.rq || 0 };
 }
 function remote(m, d) {
   if (!m || !m.rk || m.rk !== d.rk || Date.now() - m.seen > ROOM_IDLE) return { on: false };
+  let n = 0;
   if (CMDS.has(d.c)) {
-    m.cmds = (m.cmds || []).filter((x) => d.c !== 'vol' || x.c !== 'vol').slice(-9);
-    m.cmds.push({ c: d.c, v: Math.min(100, Math.max(0, Math.round(Number(d.v)) || 0)), at: Date.now() });
+    m.cmds = (m.cmds || []).filter((x) => d.c !== 'vol' || x.c !== 'vol').slice(-29);
+    n = m.cn = Math.max((m.cn || 0) + 1, Date.now());                          // เลขคำสั่ง ไม่ถอยหลังแม้เซิร์ฟเวอร์เริ่มใหม่
+    m.cmds.push({ n, c: d.c, v: Math.min(100, Math.max(0, Math.round(Number(d.v)) || 0)), id: text(d.id, 40), to: text(d.to, 40), at: Date.now() });
+    wake(m.hostW);
   }
-  return { on: true, now: m.now, queue: m.queue, ...m.rs };
+  return { on: true, now: m.now, queue: m.queue, ...m.rs, sv: m.sv, ...(n ? { n } : {}) };
+}
+// ── รอจนมีเรื่องใหม่ ── จอหลักรอคำสั่งหรือคำขอ รีโมตรอสถานะใหม่ → ถึงกันทันที ไม่ต้องถามซ้ำทุกวินาที
+const HOLD_MS = 20000, HOLD_MAX = 40;
+const wake = (set) => { for (const f of [...(set || [])]) f(); };
+const hold = (m, k) => new Promise((ok) => {
+  const set = m[k] = m[k] || new Set(), f = () => { clearTimeout(t); set.delete(f); ok(); }, t = setTimeout(f, HOLD_MS);
+  set.add(f); if (set.size > HOLD_MAX) [...set][0]();
+});
+const hasNews = (m, d) => !m || !m.seen || (m.rq || 0) !== d.rq || (!!m.rk && (m.cmds || []).some((x) => Date.now() - x.at < CMD_TTL));
+const sameState = (m, d) => !CMDS.has(d.c) && d.hold === 1 && !!m && !!m.rk && m.rk === d.rk && d.sv === m.sv && Date.now() - m.seen < ROOM_IDLE;
+// จอหลักส่งสถานะมา → ต่างจากเดิมจึงนับเป็นรุ่นใหม่และปลุกรีโมตที่รออยู่
+function newState(m) {
+  const s = JSON.stringify([m.now, m.queue, m.rs, m.rk]);
+  if (s === m.sig) return;
+  m.sig = s; m.sv = Math.max((m.sv || 0) + 1, Date.now()); wake(m.remW);
 }
 const isOpen = (m) => !!m && m.open && Date.now() - m.seen < ROOM_IDLE;
 
@@ -371,7 +392,7 @@ async function handleRoom(req, res) {
     }
     rooms.set(d.room, m = { key: d.key, reqs: [] });
   }
-  const entry = (e) => e && typeof e === 'object' ? { singer: text(e.singer, 40), title: text(e.title, 200), req: text(e.req, 32) } : null;
+  const entry = (e) => e && typeof e === 'object' ? { singer: text(e.singer, 40), title: text(e.title, 200), req: text(e.req, 32), id: text(e.id, 40) } : null;
   m.seen = now; m.open = d.open === true;
   m.now = entry(d.now);
   m.queue = (Array.isArray(d.queue) ? d.queue : []).slice(0, 100).map(entry).filter(Boolean);
@@ -388,7 +409,7 @@ async function handleRequest(req, res) {
     const p = new URL(req.url, 'http://x').searchParams, m = rooms.get(p.get('room')), me = p.get('me');
     if (!isOpen(m)) return sendJson(res, 200, { open: false });
     const songsV = m.songsV || '';
-    return sendJson(res, 200, { open: true, now: m.now, queue: m.queue, songsV, ...((p.get('v') || '') !== songsV ? { songs: m.songs || [] } : {}),
+    return sendJson(res, 200, { open: true, now: m.now, queue: m.queue, songsV, names: m.names || [], ...((p.get('v') || '') !== songsV ? { songs: m.songs || [] } : {}),
       mine: m.reqs.filter((x) => x.me === me).slice(-20).map((x) => ({ id: x.id, vid: x.vid, title: x.title, st: x.st })) });
   }
   let d; try { d = await readJson(req); } catch (_) { return sendJson(res, 400, { error: 'bad' }); }
@@ -416,13 +437,23 @@ async function handleRequest(req, res) {
   const m = rooms.get(d.room);
   m.reqs.push({ id: crypto.randomBytes(8).toString('hex'), me: d.me, singer, vid: d.id, title: title || 'YouTube Video', ch, st: 'wait' });
   if (m.reqs.length > KEEP_MAX) m.reqs.splice(m.reqs.findIndex((x) => x.st !== 'wait'), 1);
+  m.rq = (m.rq || 0) + 1; wake(m.hostW);
   sendJson(res, 200, { ok: true });
 }
 
 async function handleRemote(req, res) {
   let d; try { d = await readJson(req); } catch (_) { return sendJson(res, 400, { error: 'bad' }); }
   if (!RE_ROOM.test(d.room) || !RE_HEX.test(d.rk)) return sendJson(res, 400, { error: 'bad' });
+  if (sameState(rooms.get(d.room), d)) await hold(rooms.get(d.room), 'remW');
   sendJson(res, 200, remote(rooms.get(d.room), d));
+}
+async function handleWait(req, res) {
+  let d; try { d = await readJson(req); } catch (_) { return sendJson(res, 400, { error: 'bad' }); }
+  if (!RE_ROOM.test(d.room) || !RE_HEX.test(d.key)) return sendJson(res, 400, { error: 'bad' });
+  const m = rooms.get(d.room);
+  if (m && m.key !== d.key) return sendJson(res, 403, { error: 'key' });
+  if (!hasNews(m, d)) await hold(m, 'hostW');
+  sendJson(res, 200, { wake: hasNews(rooms.get(d.room), d) });
 }
 
 const server = http.createServer((req, res) => {
@@ -441,6 +472,7 @@ const server = http.createServer((req, res) => {
   if (urlPath === '/api/room' && req.method === 'POST') return handleRoom(req, res);
   if (urlPath === '/api/request' && (req.method === 'POST' || req.method === 'GET')) return handleRequest(req, res);
 
+  if (urlPath === '/api/wait' && req.method === 'POST') return handleWait(req, res);
   if (urlPath === '/api/remote' && req.method === 'POST') return handleRemote(req, res);
 
   if (urlPath === '/' || urlPath === '') urlPath = '/index.html';

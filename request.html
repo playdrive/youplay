@@ -40,6 +40,7 @@ button:disabled{background:#2a2a55;color:#a9b6dd;cursor:default;}
 #msg.err{border-color:#ff4d6d;} #msg.ok{border-color:#34d399;}
 #artOpen,.ghost{background:transparent;border:1px solid #3a3a70;color:inherit;} #artOpen{width:100%;margin-top:12px;} #artBox{margin-top:16px;} #artBox h2{margin:14px 0 8px;} #artHint{margin-top:8px;}
 .art{display:flex;justify-content:space-between;align-items:center;gap:12px;width:100%;text-align:left;background:transparent;border-bottom:1px solid #2a2a55;border-radius:0;padding:0 4px;font-weight:400;} .art span{min-width:0;overflow-wrap:anywhere;}
+#names{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:10px;max-height:172px;overflow-y:auto;} #names button{background:transparent;border:1px solid #3a3a70;color:inherit;font-weight:400;padding:0 16px;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;} #names button[aria-pressed=true]{background:#14463f;border-color:#2dd4bf;font-weight:600;}
 [hidden]{display:none!important;}
 </style>
 </head>
@@ -47,7 +48,8 @@ button:disabled{background:#2a2a55;color:#a9b6dd;cursor:default;}
 <h1><em>▶ You</em>Play ขอเพลง</h1>
 <div id="msg" role="status" hidden></div>
 <main id="main" hidden>
-  <label for="name">ชื่อคนร้อง</label>
+  <label for="name" id="nameL">ชื่อคนร้อง</label>
+  <div id="names" role="group" aria-label="เลือกชื่อคนร้อง" hidden></div>
   <input type="text" id="name" maxlength="40" autocomplete="nickname">
   <form id="form">
     <label for="q">ชื่อเพลงหรือศิลปิน</label>
@@ -82,7 +84,21 @@ if (!/^[a-f0-9]{32}$/.test(me||'')) {
   store.set('yp5_me', me);
 }
 $('name').value = store.get('yp5_myname') || '';
-$('name').oninput = function(){ store.set('yp5_myname', this.value); };
+$('name').oninput = function(){ store.set('yp5_myname', this.value); nameMark(); };
+// ชื่อให้กดเลือก: ที่เคยใช้ในเครื่องนี้ก่อน แล้วตามด้วยคนที่จอหลักรู้จัก
+var myNames = []; try { myNames = JSON.parse(store.get('yp5_mynames')).filter(function(n){ return typeof n === 'string' && n; }); } catch(_) { myNames = []; }
+var hostNames = [], nameSig = '';
+function nameKey(n){ return n.trim().toLowerCase().replace(/\s+/g, ' '); }
+function renderNames(){
+  var at = {}, a = myNames.concat(hostNames).filter(function(n){ var k = nameKey(n); return k && !at[k] && (at[k] = 1); }).slice(0, 40), sig = a.join('\n');
+  if (sig !== nameSig) {
+    nameSig = sig; $('names').innerHTML = ''; $('names').hidden = !a.length; $('nameL').textContent = a.length ? 'ชื่อคนร้อง: กดเลือก หรือพิมพ์ชื่อใหม่' : 'ชื่อคนร้อง';
+    a.forEach(function(n){ var b = document.createElement('button'); b.type = 'button'; b.textContent = n; b.onclick = function(){ $('name').value = n; store.set('yp5_myname', n); nameMark(); if (/^ใส่ชื่อ|^เลือก/.test($('msg').textContent)) say(''); }; $('names').appendChild(b); });
+  }
+  nameMark();
+}
+function nameMark(){ var k = nameKey($('name').value); [].forEach.call($('names').children, function(b){ b.setAttribute('aria-pressed', nameKey(b.textContent) === k); }); }
+function keepName(n){ myNames = [n].concat(myNames.filter(function(x){ return nameKey(x) !== nameKey(n); })).slice(0, 12); store.set('yp5_mynames', JSON.stringify(myNames)); }
 function esc(s){ return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
 var msgTimer, pinned = false;
 function say(t, type, stay){
@@ -121,6 +137,7 @@ async function refresh(){
   if (pinned) say('');
   if (typeof d.artsV === 'string' && d.artsV !== artsV) { artsV = d.artsV; arts = null; if (artOn && !artOne) artLoad(); }
   $('artOpen').hidden = !artsV || artOn;
+  hostNames = Array.isArray(d.names) ? d.names : []; renderNames();
   if (d.songs) { rec = d.songs; recV = d.songsV; renderRec(); }
   render(d);
 }
@@ -224,7 +241,7 @@ var ERR = {
 };
 async function ask(v, b){
   var name = $('name').value.trim();
-  if (!name) { say('ใส่ชื่อคนร้องก่อน แล้วกดขอเพลงอีกครั้ง', 'err'); $('name').focus(); return; }
+  if (!name) { var has = !$('names').hidden; say((has ? 'เลือกชื่อคนร้องก่อน' : 'ใส่ชื่อคนร้องก่อน') + ' แล้วกดขอเพลงอีกครั้ง', 'err'); if (has) { $('nameL').scrollIntoView(); $('names').firstChild.focus({ preventScroll:true }); } else $('name').focus(); return; }
   b.disabled = true; b.textContent = 'กำลังส่ง';
   var d = {};
   try {
@@ -232,7 +249,7 @@ async function ask(v, b){
       body:JSON.stringify({ room:room, me:me, singer:name, id:v.id, title:v.title, ch:v.ch }) });
     d = await r.json();
   } catch(_) {}
-  if (d.ok) { asked[v.id] = 1; say('ส่งคำขอแล้ว: '+v.title, 'ok'); refresh(); }
+  if (d.ok) { asked[v.id] = 1; keepName(name); say('ส่งคำขอแล้วในชื่อ '+name+': '+v.title, 'ok'); refresh(); setTimeout(refresh, 1500); }
   else say(ERR[d.error] || 'ส่งคำขอไม่สำเร็จ กดขอเพลงอีกครั้ง', 'err');
   btnState(b);
 }

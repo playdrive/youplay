@@ -21,5 +21,12 @@ function keys(title) {
   if (a.length > 1 || f) (a.length > 1 ? a : []).concat(f ? [f] : []).forEach(function(s){ names(s).forEach(function(n){ var k = key(n); if (k && o.indexOf(k) < 0) o.push(k); }); });
   return o;
 }
-g.YPA = { am:am, split:split, names:names, feat:feat, key:key, keys:keys };
+// ทั้งแอปดูคาราโอเกะจากชื่อคลิป → ย้ายหมวดข้ามฝั่งแล้วชื่อต้องตรงกับหมวดใหม่ด้วย · KW = คำใน AUTO_KAR และ KAR_T (extras.js) รวมกัน
+var KW = /(?:karaoke|カラオケ|ｶﾗｵｹ|노래방|가라오케|卡拉\s*ok|伴奏|คาราโอเก|คาราโอะเก|backing track|instrumental|minus ?one|ตัดเสียงร้อง|ดนตรีล้วน|k+a+r?a*o+k+e|คารา?โอ?เก|カラオケ|ｶﾗｵｹ|(tj|태진|금영)\s*노래방|卡拉\s*ok|伴奏|ฝึกร้อง|sing[\s-]?along)ะ?/gi;
+function unkar(s) { return s.replace(KW, ' ').replace(/[\[(【]\s*(official|version|ver\.?|ฉบับ|เวอร์ชั่?น|video|hd|4k)?\s*[\])】]/gi, ' ').replace(/#(?=\s|$)/g, ' ').replace(/([\[(【])\s+/g, '$1').replace(/\s+([\])】])/g, '$1').replace(/\s+/g, ' ').replace(/^[\s\-–—:|]+|[\s\-–—:|]+$/g, ''); }
+function retitle(p, kar) {
+  if (kar) return { title:/karaoke|คาราโอเก/i.test(p.title) ? p.title : p.title.slice(0, 105) + ' (คาราโอเกะ)', ch:p.ch };
+  return { title:unkar(p.title) || p.title, ch:p.ch.search(KW) < 0 ? p.ch : unkar(p.ch) || p.ch };
+}
+g.YPA = { am:am, split:split, names:names, feat:feat, key:key, keys:keys, retitle:retitle };
 })(globalThis);
