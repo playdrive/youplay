@@ -191,7 +191,7 @@ option,optgroup{background:var(--s2);color:var(--txt);}
 .dlg-col{display:flex;flex-direction:column;gap:8px;margin:12px 0;}
 .ann-fest{max-height:max(120px,calc(92vh - 370px));overflow-y:auto;padding:2px;} .ann-pre .btn-sm{color:var(--txt);} .ann-pre .btn-sm.on{border-color:var(--y);} .ann-pre .btn-sm:focus-visible{outline:2px solid var(--g);} .dlg h4 small{font-weight:400;color:var(--txt2);}
 #singerDlg{width:min(560px,94vw);} #singerDlg label{margin-top:14px;} .pick-t{font-weight:600;margin-top:12px;} .name-pick{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px;max-height:min(232px,34vh);overflow-y:auto;} .name-pick .btn-sm{color:var(--txt);font-size:16px;min-height:44px;padding:8px 14px;max-width:100%;overflow:hidden;text-overflow:ellipsis;} .name-pick .on{border-color:var(--p);background:var(--s3);} .btn-sm:focus-visible{outline:2px solid var(--g);outline-offset:1px;}
-#moveDlg,#mlogDlg,#artMvDlg{width:min(680px,94vw);} #artMvDlg h5{font-size:16px;font-weight:600;color:var(--txt2);margin:14px 0 6px;} #artMvDlg>p{margin:0;} .art-from{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:2px 16px;} .dlg .art-from .cen-rem{margin:0;min-height:40px;cursor:pointer;} .art-from small{margin-left:auto;color:var(--txt2);font-size:15px;} .art-to{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:8px;} .art-to .btn-sm{color:var(--txt);font-size:17px;min-height:58px;} .art-to small{display:block;color:var(--txt2);font-size:13px;font-weight:400;} .art-to .btn-sm:disabled{opacity:.5;cursor:default;} #mlogList{margin-top:10px;max-height:min(520px,60vh);overflow-y:auto;} #mlogList .btn-sm{color:var(--txt);} #mlogList .btn-sm:disabled{opacity:.6;cursor:default;} #mlogList .q-song{white-space:normal;} #moveNow{color:var(--txt2);margin-top:4px;} #moveList{max-height:min(440px,50vh);overflow-y:auto;} #moveList .btn-sm small{color:var(--txt2);} #moveList .btn-sm:disabled{opacity:.6;cursor:default;} .move-no{width:100%;margin-top:14px;min-height:50px;font-size:16px;color:var(--txt);border-color:var(--r);}
+#moveDlg,#mlogDlg,#artMvDlg{width:min(680px,94vw);} #artMvDlg h5{font-size:16px;font-weight:600;color:var(--txt2);margin:14px 0 6px;} #artMvDlg>p{margin:0;} .art-from{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:2px 16px;} .dlg .art-from .cen-rem{margin:0;min-height:40px;cursor:pointer;} .art-from small{margin-left:auto;color:var(--txt2);font-size:15px;} #artMvMode{margin-top:12px;color:var(--txt);} #artMvPick{margin-top:10px;} #artMvPick input[type=search]{width:100%;} .art-bar{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:8px 0;font-size:16px;} .art-bar .btn-sm{color:var(--txt);} .art-bar .btn-sm:disabled{opacity:.5;} #artMvSongs{max-height:min(360px,38vh);overflow-y:auto;} .dlg .art-song{display:flex;align-items:center;gap:12px;min-height:54px;margin:0;padding:6px 4px;border-bottom:1px solid var(--bdr);cursor:pointer;content-visibility:auto;contain-intrinsic-size:auto 60px;} .dlg .art-song input{width:20px;height:20px;flex:none;} .art-song span{min-width:0;} .art-song b{display:block;font-weight:500;font-size:16px;overflow-wrap:anywhere;} .art-song small{display:block;color:var(--txt2);font-size:14px;} .art-to{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:8px;} .art-to .btn-sm{color:var(--txt);font-size:17px;min-height:58px;} .art-to small{display:block;color:var(--txt2);font-size:13px;font-weight:400;} .art-to .btn-sm:disabled{opacity:.5;cursor:default;} #mlogList{margin-top:10px;max-height:min(520px,60vh);overflow-y:auto;} #mlogList .btn-sm{color:var(--txt);} #mlogList .btn-sm:disabled{opacity:.6;cursor:default;} #mlogList .q-song{white-space:normal;} #moveNow{color:var(--txt2);margin-top:4px;} #moveList{max-height:min(440px,50vh);overflow-y:auto;} #moveList .btn-sm small{color:var(--txt2);} #moveList .btn-sm:disabled{opacity:.6;cursor:default;} .move-no{width:100%;margin-top:14px;min-height:50px;font-size:16px;color:var(--txt);border-color:var(--r);}
 .ann-pre{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px;}
 .dlg h4{font-size:17px;margin:20px 0 4px;padding-top:16px;border-top:1px solid var(--bdr);}
 .sync-row{display:flex;gap:8px;} .sync-row input{flex:1;min-width:0;}
@@ -738,6 +738,12 @@ input[type=range].vslider::-webkit-slider-thumb{-webkit-appearance:none;width:12
   <p id="artMvName"></p>
   <h5>ย้ายจาก</h5>
   <div class="art-from" id="artMvFrom"></div>
+  <button type="button" class="btn-sm" id="artMvMode" onclick="artPickOn()"></button>
+  <div id="artMvPick" hidden>
+    <input type="search" id="artMvQ" placeholder="พิมพ์หาชื่อเพลง" aria-label="หาชื่อเพลงของศิลปินนี้" autocomplete="off" oninput="renderArtPick()">
+    <div class="art-bar"><span id="artMvCnt" aria-live="polite"></span><button type="button" class="btn-sm" id="artMvAll" onclick="artPickAll()"></button></div>
+    <div id="artMvSongs" onchange="artPickOne(event.target)"></div>
+  </div>
   <h5>ไปแนว</h5>
   <div class="art-to" id="artMvTo"></div>
   <p id="artMvNone" hidden>เลือกหมวดที่จะย้ายอย่างน้อยหนึ่งหมวด</p>
@@ -1055,7 +1061,7 @@ input[type=range].vslider::-webkit-slider-thumb{-webkit-appearance:none;width:12
 <script src="seg.js?v=2"></script>
 <script src="artist.js?v=2"></script>
 <script src="ask.js?v=1"></script>
-<script src="extras.js?v=70"></script>
+<script src="extras.js?v=71"></script>
 <script src="tip.js?v=1"></script>
 <script>
 // ═══════════════════════════════════════════

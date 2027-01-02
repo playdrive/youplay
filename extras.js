@@ -2959,40 +2959,63 @@ async function moveGo(p, to, name) {
 }
 function moveBack(e) { return e.replace('ย้ายไม่ได้', 'เอากลับไม่ได้').replace('หมวดเดิม', 'หมวดใหม่'); }
 // ── ย้ายหมวดเพลงของศิลปินทั้งหมดในครั้งเดียว ── เพลง → เพลงแนวใหม่ · คาราโอเกะ → คาราโอเกะแนวใหม่ · ตามตัวกรองที่เลือกอยู่
-var artMv = null;       // { name, src:[{ l, ids, on }] }
+var artMv = null;       // { name, src:[{ l, items, ids, on }], pick:null = ทั้งหมด | Set ของเพลงที่ติ๊ก }
 function setKind(name) { var m = /^(เพลง|คาราโอเกะ)\s*(.+)$/.exec(name); return { kar:/คาราโอเกะ/.test(name), g:m ? m[2] : name }; }
 function artSrc() {
   var w = YPA.am(findText.toLowerCase()).split(/\s+/).filter(Boolean), art = findArtKey();
   return cenL.map(function(l) {
     var low = art ? null : lowOf(l.items), del = (cenDr[l.id] || {}).del || [];
-    return { l:l, ids:l.items.filter(function(p, i){ return (art ? art.ids.has(p.id) : w.every(function(x){ return low[i].indexOf(x) >= 0; }) && findIsArt(p)) && findFitK(p) && del.indexOf(p.id) < 0; }).map(function(p){ return p.id; }) };
+    var a = l.items.filter(function(p, i){ return (art ? art.ids.has(p.id) : w.every(function(x){ return low[i].indexOf(x) >= 0; }) && findIsArt(p)) && findFitK(p) && del.indexOf(p.id) < 0; });
+    return { l:l, items:a, ids:a.map(function(p){ return p.id; }) };
   }).filter(function(x){ return x.ids.length; });
 }
 function openArtMove() {
   if (!findArtOn() || !cenReady) return;
-  artMv = { name:findText, src:artSrc() };
+  artMv = { name:findText, src:artSrc(), pick:null };
   artMv.src.forEach(function(x){ x.on = !/มิดี้|คั่น/.test(x.l.name); });      // มิดี้เป็นชนิดของไฟล์เสียง ไม่ใช่แนวเพลง
   var k = findKind(), box = el('artMvFrom'); box.innerHTML = '';
   el('artMvName').textContent = '👤 ' + findText + (k === 'kar' ? ' · เฉพาะคาราโอเกะ' : k === 'song' ? ' · เฉพาะเพลง' : '');
   artMv.src.forEach(function(x) {
     var b = document.createElement('label'); b.className = 'cen-rem'; b.innerHTML = '<input type="checkbox"><span>' + esc(x.l.name) + '</span><small>' + x.ids.length.toLocaleString() + ' เพลง</small>';
-    b.firstChild.checked = x.on; b.firstChild.onchange = function(){ x.on = this.checked; renderArtMove(); }; box.appendChild(b);
+    b.firstChild.checked = x.on; b.firstChild.onchange = function(){ x.on = this.checked; renderArtPick(); renderArtMove(); }; box.appendChild(b);
   });
-  renderArtMove(); el('artMvDlg').showModal(); box.scrollTop = 0;
+  el('artMvQ').value = ''; renderArtPick(); renderArtMove(); el('artMvDlg').showModal(); el('artMvDlg').scrollTop = box.scrollTop = 0;
+}
+// ── ติ๊กเลือกทีละเพลง ── ศิลปินที่ร้องหลายแนวย้ายทั้งหมดไม่ได้ · เพลงเดียวกันที่อยู่หลายหมวดเป็นแถวเดียว
+function artPickOn() { artMv.pick = artMv.pick ? null : new Set(); el('artMvQ').value = ''; renderArtPick(); renderArtMove(); if (artMv.pick) el('artMvQ').focus(); }
+function renderArtPick() {
+  var on = !!artMv.pick, box = el('artMvSongs'), at = new Map(), q = YPA.am(el('artMvQ').value.toLowerCase()).split(/\s+/).filter(Boolean);
+  el('artMvPick').hidden = !on; el('artMvMode').textContent = on ? '← กลับไปแบบทั้งศิลปิน' : '☑ เลือกทีละเพลง'; box.innerHTML = ''; if (!on) return;
+  artMv.src.forEach(function(x){ if (x.on) x.items.forEach(function(p){ var e = at.get(p.id); if (e) e.at.push(x.l.name); else at.set(p.id, { p:p, at:[x.l.name] }); }); });
+  artMv.pick.forEach(function(id){ if (!at.has(id)) artMv.pick.delete(id); });      // หมวดที่เอาติ๊กออกแล้ว
+  var a = Array.from(at.values()).filter(function(e){ var t = YPA.am((e.p.title + ' ' + e.p.ch).toLowerCase()); return q.every(function(w){ return t.indexOf(w) >= 0; }); });
+  a.sort(function(x, y){ return x.p.title.localeCompare(y.p.title, 'th'); });
+  box.innerHTML = a.map(function(e){ return '<label class="art-song"><input type="checkbox" value="' + esc(e.p.id) + '"' + (artMv.pick.has(e.p.id) ? ' checked' : '') + '><span><b>' + esc(e.p.title) + '</b><small>' + esc(e.at.join(', ') + ' · ' + e.p.ch) + '</small></span></label>'; }).join('') || '<p class="src-none">ไม่พบเพลงนี้ในรายชื่อ</p>';
+  box.scrollTop = 0; artPickN();
+}
+function artPickN() {
+  var b = el('artMvSongs').querySelectorAll('input'), all = b.length && Array.prototype.every.call(b, function(x){ return x.checked; });
+  el('artMvCnt').textContent = 'เลือกแล้ว ' + artMv.pick.size.toLocaleString() + ' เพลง';
+  el('artMvAll').textContent = all ? 'ไม่เลือกเลย' : 'เลือกที่แสดงทั้งหมด'; el('artMvAll').disabled = !b.length;
+}
+function artPickOne(x) { if (x.checked) artMv.pick.add(x.value); else artMv.pick.delete(x.value); artPickN(); renderArtMove(); }
+function artPickAll() {
+  var b = Array.from(el('artMvSongs').querySelectorAll('input')), on = b.some(function(x){ return !x.checked; });
+  b.forEach(function(x){ x.checked = on; if (on) artMv.pick.add(x.value); else artMv.pick.delete(x.value); }); artPickN(); renderArtMove();
 }
 // เพลงที่จะย้ายถ้าเลือกแนวนี้ · null = แนวนี้ไม่มีชุดที่ต้องใช้
 function artPlan(g) {
   var out = [], ok = true;
   artMv.src.forEach(function(x) {
-    if (!x.on) return;
+    var ids = artMv.pick ? x.ids.filter(function(id){ return artMv.pick.has(id); }) : x.ids; if (!x.on || !ids.length) return;
     var s = setKind(x.l.name), to = cenL.find(function(l){ var t = setKind(l.name); return t.g === g && t.kar === s.kar; });
-    if (!to) ok = false; else if (to !== x.l) out.push({ from:x.l, to:to, ids:x.ids });
+    if (!to) ok = false; else if (to !== x.l) out.push({ from:x.l, to:to, ids:ids });
   });
   return ok ? out : null;
 }
 function planN(a) { var s = new Set(); a.forEach(function(x){ x.ids.forEach(function(id){ s.add(id); }); }); return s.size; }
 function renderArtMove() {
-  var box = el('artMvTo'), seen = [], any = artMv.src.some(function(x){ return x.on; }); box.innerHTML = '';
+  var box = el('artMvTo'), seen = [], sets = artMv.src.some(function(x){ return x.on; }), any = sets && (!artMv.pick || artMv.pick.size > 0); box.innerHTML = '';
   cenL.forEach(function(l) {
     var g = setKind(l.name).g, a; if (seen.indexOf(g) >= 0 || /คั่น/.test(g)) return; seen.push(g);
     a = any ? artPlan(g) : null; if (any && !a) return;
@@ -3000,7 +3023,7 @@ function renderArtMove() {
     b.innerHTML = esc(g) + '<small>' + (n ? 'ย้าย ' + n.toLocaleString() + ' เพลง' : any ? 'อยู่แนวนี้แล้ว' : '') + '</small>';
     b.onclick = function(){ artGo(g, a, n); }; box.appendChild(b);
   });
-  el('artMvNone').hidden = any;
+  el('artMvNone').hidden = any; el('artMvNone').textContent = sets ? 'ติ๊กเพลงที่จะย้ายก่อน แล้วเลือกแนวใหม่' : 'เลือกหมวดที่จะย้ายอย่างน้อยหนึ่งหมวด';
 }
 async function artGo(g, a, n) {
   if (!await ask('ย้าย ' + n.toLocaleString() + ' เพลงของ ' + artMv.name + ' ไปแนว' + g + '?\n' + a.map(function(x){ return x.from.name + ' → ' + x.to.name + ' ' + x.ids.length.toLocaleString() + ' เพลง'; }).join('\n') + '\nทุกเครื่องจะเห็นเหมือนกัน และเอากลับได้', 'ย้ายเลย')) return;
