@@ -345,7 +345,7 @@ export class Sync extends DurableObject {
 // ── playlist กลาง (มีตัวเดียวทั้งระบบ) ──
 // รหัสแก้ไข:  npx wrangler secret put CENTRAL_KEY · มีได้หลายชุด ส่งมาเป็นรายการแก้ทีละอย่าง (ops) จึงช่วยกันแก้หลายคนได้โดยไม่ทับกัน
 const NOT_SONG = 'notsong';      // ชุด "ไม่ใช่เพลง" — เก็บไว้กันนำเข้าซ้ำ ไม่แสดงให้ใครเลือก
-const MOVE_MAX = 30, MOVE_ALL = 120, MOVE_LOG = 300, MOVE_BULK = 6, BULK_MAX = 5000;      // ย้ายหมวดได้กี่ครั้งต่อนาที ต่อคน / รวมทุกคน · จำนวนประวัติที่เก็บ
+const MOVE_MAX = 30, MOVE_ALL = 120, MOVE_LOG = 300, MOVE_BULK = 6, BULK_MAX = 5000, ALIAS_MAX = 5000;      // ย้ายหมวดได้กี่ครั้งต่อนาที ต่อคน / รวมทุกคน · จำนวนประวัติที่เก็บ
 const ART_MAX = 400, CENTRAL_MAX = 200000, CENTRAL_LISTS = 50, CENTRAL_PART = 1000, CENTRAL_BODY = 2000000, RE_LIST = /^[a-z0-9]{1,24}$/;
 const sameKey = async (a, b) => {
   const h = async (s) => new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s)));
@@ -427,11 +427,11 @@ export class Central extends DurableObject {
     return json({ n, items: out });
   }
   async artist(i, name, kar) {                                                  // ทุกเพลงของศิลปินคนเดียว (ชื่อตรงกัน)
-    const k = YPA.key(name.slice(0, 60)), seen = new Set(), out = [], flat = (s) => YPA.am(s.toLowerCase()).replace(/[\s."'“”]/g, '');
+    YPA.alias(i.al); const k = YPA.key(name.slice(0, 60)), all = YPA.also(k), seen = new Set(), out = [], flat = (s) => YPA.am(s.toLowerCase()).replace(/[\s."'“”]/g, '');
     const c = i.lists.filter((l) => l.id !== NOT_SONG && !/คั่น/.test(l.name)).flatMap((l) => l.c);
     for (let j = 0; k.length > 1 && j < c.length && out.length < ART_MAX; j += 10) for (const t of await this.parts(c.slice(j, j + 10))) {
-      if (!flat(t).includes(k)) continue;
-      for (const p of JSON.parse(t)) if (out.length < ART_MAX && !seen.has(p.id) && (!kar || /karaoke|คาราโอเก/i.test(p.title)) && flat(p.title).includes(k) && YPA.keys(p.title).includes(k)) { seen.add(p.id); out.push(p); }
+      const low = flat(t); if (!all.some((x) => low.includes(x))) continue;
+      for (const p of JSON.parse(t)) if (out.length < ART_MAX && !seen.has(p.id) && (!kar || /karaoke|คาราโอเก/i.test(p.title)) && YPA.keys(p.title).includes(k)) { seen.add(p.id); out.push(p); }
     }
     return json({ items: out });
   }
@@ -443,19 +443,19 @@ export class Central extends DurableObject {
       if (q.has('a')) return this.artist(i, q.get('a'), q.get('k') === '1');
       if (q.has('c')) return this.some(i, q.get('c'));
       if (String(i.v) === q.get('v')) return json({ v: i.v });
-      return q.has('i') ? json({ v: i.v, lists: i.lists.map((l) => ({ id: l.id, name: l.name, c: l.c })) }) : this.full(i);
+      return q.has('i') ? json({ v: i.v, al: i.al || {}, lists: i.lists.map((l) => ({ id: l.id, name: l.name, c: l.c })) }) : this.full(i);
     }
     const t = await req.text();
     if (t.length > CENTRAL_BODY) return json({ error: 'big' }, 413);
     let d; try { d = JSON.parse(t); } catch (_) {}
     if (!d || typeof d !== 'object') return json({ error: 'bad' }, 400);
-    return d.move || d.bulk || d.undo ? this.move(d, req.headers.get('CF-Connecting-IP') || '') : this.edit(d);
+    return d.move || d.bulk || d.undo || d.names || d.edit ? this.move(d, req.headers.get('CF-Connecting-IP') || '') : this.edit(d);
   }
   // ── ย้ายหมวด ── ทุกคนทำได้โดยไม่ต้องมีรหัส จึงรับแค่รหัสเพลงที่มีอยู่แล้วกับชุดที่มีอยู่แล้ว ชื่อเพลงเซิร์ฟเวอร์คิดเอง · จดไว้ 300 ครั้งล่าสุด เอากลับได้
   moves = [];
   async log() {
     const i = await this.index(), a = (await this.ctx.storage.get('mv')) || [];
-    return json({ v: i.v, log: a.slice(-60).reverse().map((e) => ({ n: e.n, at: e.at, undone: !!e.undone, ...(e.g ? { title: e.title, cnt: e.cnt, from: e.g.map((g) => g.from), to: e.g[0].to, tos: [...new Set(e.g.map((g) => g.to))] } : { title: e.old[0].p.title, from: e.old.map((o) => o.l), to: e.to }) })) });
+    return json({ v: i.v, log: a.slice(-60).reverse().map((e) => ({ n: e.n, at: e.at, undone: !!e.undone, ...(e.al ? { kind: 'al', how: e.al.how, title: e.title, names: Object.keys(e.al.now), from: [], to: '' } : e.ren ? { kind: 'ren', title: e.ren.was, now: e.ren.now, from: [], to: '' } : e.g ? { title: e.title, cnt: e.cnt, from: e.g.map((g) => g.from), to: e.g[0].to, tos: [...new Set(e.g.map((g) => g.to))] } : { title: e.old[0].p.title, from: e.old.map((o) => o.l), to: e.to }) })) });
   }
   async move(d, ip) {
     const now = Date.now(); this.moves = this.moves.filter((x) => now - x.at < 60000);
@@ -492,6 +492,52 @@ export class Central extends DurableObject {
       log.push(e); await st.put('mb:' + e.n, done);
       return run(ops.concat(add), e);
     }
+    // ── ชื่อศิลปิน ── { to:'ชื่อที่ถูกต้อง', keys:[รหัสที่เป็นคนเดียวกัน], off:[รหัสที่เลิกรวม] } · to ว่าง = ไม่ใช่ศิลปิน · เก็บใน x.al ชื่อคลิปไม่เปลี่ยน
+    const num = () => Math.max(now, log.length ? log[log.length - 1].n + 1 : 0);
+    const keep = async (e, put) => {
+      i.v++; for (const x of log.slice(0, -MOVE_LOG)) if (x.g) await st.delete('mb:' + x.n);
+      await this.write({ ...put, x: i, mv: log.slice(-MOVE_LOG) }); return json({ v: i.v, n: e.n, item: e.item });
+    };
+    const setAl = (o) => { const al = { ...(i.al || {}) }; for (const k in o) if (o[k] === null) delete al[k]; else al[k] = o[k]; i.al = al; return Object.keys(al).length <= ALIAS_MAX; };
+    if (d.names) {
+      const ks = (a) => (Array.isArray(a) ? a.slice(0, 60) : []).filter((k) => typeof k === 'string' && k.length <= 60 && k && YPA.raw(k) === k), to = text(d.names.to, 60).replace(/\s+/g, ' '), rk = YPA.raw(to), set = {}, was = {}, al = i.al || {};
+      for (const k of ks(d.names.off)) if (k in al) set[k] = null;
+      const a = ks(d.names.keys); for (const k of a) set[k] = to;
+      if (to && !rk) return json({ error: 'bad' }, 400);
+      if (to && a.length) set[rk] = to;
+      for (const k in set) { if ((k in al ? al[k] : null) === set[k]) delete set[k]; else was[k] = k in al ? al[k] : null; }
+      if (!Object.keys(set).length) return json({ error: 'same' }, 409);
+      if (!setAl(set)) return json({ error: 'full' }, 409);
+      const e = { n: num(), at: now, title: to || a[0] || Object.keys(set)[0], al: { was, now: set, how: !a.length ? 'off' : to ? 'to' : 'no' } }; log.push(e);
+      return keep(e, {});
+    }
+    // ── ชื่อคลิป ── เซิร์ฟเวอร์ประกอบชื่อเอง คาราโอเกะยังต้องเป็นคาราโอเกะ เพราะทั้งแอปดูจากชื่อ
+    const retitle = async (id, title, only) => {                                // แก้ในทุกชุดที่มีเพลงนี้ · only = เฉพาะที่ยังเป็นชื่อนี้
+      const put = {}, tag = '{"id":"' + id + '"'; let item = null;
+      for (const l of i.lists) for (let j = 0; j < l.c.length; j += 10) { const c = l.c.slice(j, j + 10), t = await this.parts(c); c.forEach((x, k) => {
+        if (!t[k].includes(tag)) return; const a = JSON.parse(t[k]), p = a.find((y) => y.id === id); if (!p || p.title === title || (only && p.title !== only)) return;
+        p.title = title; item = p; x[1] = i.v + 1; put['c:' + x[0]] = JSON.stringify(a);
+      }); }
+      return { put, item };
+    };
+    if (d.edit) {
+      const song = text(d.edit.song, 100), at = song && RE_VID.test(d.edit.id) ? await find(d.edit.id) : null;
+      if (!at) return json({ error: 'bad' }, 400); if (!at.length) return json({ error: 'gone' }, 409);
+      const old = at[0].p, kar = at.some((o) => { const l = i.lists.find((x) => x.id === o.l); return l && /คาราโอเกะ/.test(l.name); });
+      let title = YPA.compose({ song, artist: text(d.edit.artist, 80), tail: text(d.edit.tail, 80) });
+      if (kar || !YPA.isKar(old.title)) title = YPA.retitle({ title, ch: '' }, kar).title;
+      if (title.length > 120) return json({ error: 'long' }, 400);
+      const r = await retitle(old.id, title); if (!r.item) return json({ error: 'same' }, 409);
+      const e = { n: num(), at: now, id: old.id, ren: { was: old.title, now: title }, item: r.item }; log.push(e);
+      return keep(e, r.put);
+    }
+    const nm = d.undo && log.find((x) => x.n === d.undo && (x.al || x.ren) && !x.undone);
+    if (nm && nm.al) {      // เอากลับเฉพาะชื่อที่ยังไม่มีใครแก้ต่อ
+      const al = i.al || {}, o = {}; for (const k in nm.al.now) if ((k in al ? al[k] : null) === nm.al.now[k]) o[k] = nm.al.was[k];
+      if (!Object.keys(o).length) return json({ error: 'gone' }, 409);
+      setAl(o); nm.undone = true; return keep(nm, {});
+    }
+    if (nm) { const r = await retitle(nm.id, nm.ren.was, nm.ren.now); if (!r.item) return json({ error: 'gone' }, 409); nm.undone = true; nm.item = r.item; return keep(nm, r.put); }
     const big = d.undo && log.find((x) => x.n === d.undo && x.g);
     if (big) {      // เอากลับเฉพาะเพลงที่ยังอยู่หมวดที่ย้ายไป
       const ops = [], add = [];
@@ -503,7 +549,7 @@ export class Central extends DurableObject {
       big.undone = true; return run(ops.concat(add), big);
     }
     if (d.undo) {
-      const e = log.find((x) => x.n === d.undo && !x.undone), at = e ? await find(e.id) : [], back = e ? e.old.filter((o) => i.lists.some((l) => l.id === o.l)) : [];
+      const e = log.find((x) => x.n === d.undo && !x.undone && x.old), at = e ? await find(e.id) : [], back = e ? e.old.filter((o) => i.lists.some((l) => l.id === o.l)) : [];
       if (!back.length || !at.some((o) => o.l === e.to)) return json({ error: 'gone' }, 409);
       e.undone = true;
       return run(back.map((o) => ({ t: 'add', id: o.l, items: [o.p] })).concat(e.had ? [] : [{ t: 'del', id: e.to, ids: [e.id] }]), e, back[0].p);

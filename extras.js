@@ -484,7 +484,7 @@ function renderNowCat() {
   var a = moveFrom(nowItem.id).map(function(l){ return l.name.replace(/^🚫 /, ''); });
   el('nowCat').title = a.join(', ');
   el('nowCat').textContent = a.length ? a[0] + (a.length > 1 ? ' +' + (a.length - 1) : '') : 'ยังไม่มีหมวด';
-  b.title = a.length ? 'ย้ายหมวด: ตอนนี้อยู่ใน ' + a.join(', ') : 'เพลงนี้ยังไม่อยู่ในเพลงทั้งหมด กดเพื่อเพิ่มเข้าหมวด';
+  b.title = a.length ? 'แก้หมวดและชื่อ: ตอนนี้อยู่ใน ' + a.join(', ') : 'เพลงนี้ยังไม่อยู่ในเพลงทั้งหมด กดเพื่อเพิ่มเข้าหมวด';
   b.setAttribute('aria-label', b.title);
 }
 function nowKeep() {
@@ -495,6 +495,7 @@ function nowKeep() {
 }
 // ชื่อคลิป → [ชื่อเพลง, ศิลปิน] เช่น "เพลง - ศิลปิน [Official MV]"
 function songParts(p) {
+  var fx = YPA.split(p.title); if (fx.fix) { fx = YPA.parts(p.title, 1); return [fx.song, fx.artist]; }      // คนแก้ชื่อไว้แล้ว ไม่ต้องเดา
   var q = p.title.replace(/【[^】]*】|「[^」]*」|『[^』]*』|\[[^\]]*\]|\([^)]*\)|（[^）]*）/g, ' ').replace(/#\S+/g, ' ')
     .split('|').map(function(x) {
       return x.replace(/\b(official|music video|lyrics?( video)?|video|audio|m\/?v|visuali[sz]er|performance|teaser)\b/gi, ' ').replace(/เนื้อเพลง|\bost\.?.*$|\b(feat|ft)\.?\s.*$/gi, ' ').replace(/['"‘’“”]/g, ' ').replace(/\s+/g, ' ').trim();
@@ -2114,9 +2115,9 @@ function renderHome(again) {
   });
   homePick.forEach(function(h) {
     var p = h.item, d = document.createElement('div'); d.className = 'rcard';
-    d.innerHTML = '<div class="vcard-thumb"><img src="' + p.thumb + '" alt="" loading="lazy"></div><div class="vcard-body"><div class="vcard-title" title="' + esc(p.title) + '">' + esc(p.title) + '</div><div class="vcard-meta">' + esc(h.from) + '</div></div>'
+    d.innerHTML = '<div class="vcard-thumb"><img src="' + p.thumb + '" alt="" loading="lazy"><button class="rplay">▶ เล่น</button></div><div class="vcard-body"><div class="vcard-title" title="' + esc(p.title) + '">' + esc(p.title) + '</div><div class="vcard-meta">' + esc(h.from) + '</div></div>'
       + '<div class="racts"><button class="btn-sm" style="flex:1">🎤 เข้าคิว</button><button class="btn-sm">+ เพิ่ม</button></div>';
-    var b = d.querySelectorAll('button');
+    var b = d.querySelectorAll('.racts button'), pb = d.querySelector('.rplay'); pb.setAttribute('aria-label', 'เล่นทันที: ' + p.title); pb.onclick = function(){ playOne(p); };
     b[0].setAttribute('aria-label', 'เข้าคิวร้อง: ' + p.title); b[0].onclick = function(){ askSinger({ item:p }); };
     b[1].title = 'เพิ่มเข้า "' + plName + '"'; b[1].setAttribute('aria-label', 'เพิ่มเข้ารายการเพลง: ' + p.title);
     b[1].onclick = function(){ if (addToPl(p)) { addQueueCard(p); syncPopOut(); } };
@@ -2548,6 +2549,7 @@ async function cenKeep() {      // เก็บรายการรอบัน
   keepBusy = false;
 }
 function cenClean(a) { return (Array.isArray(a) ? a : []).filter(function(l){ return l && /^[a-z0-9]{1,24}$/.test(l.id); }).map(function(l){ return { id:l.id, name:String(l.name || 'ชุดใหม่'), items:cleanItems(l.items) }; }); }
+var cenAl = {};      // ชื่อศิลปินที่รวมไว้ { รหัส: ชื่อที่ถูกต้อง | '' = ไม่ใช่ศิลปิน }
 var cenReady = false, cenC = new Map();      // cenC = เลขส่วน → { ver, items }
 async function cenInit() {
   var c = lsGet('yp5_cen', null), d = lsGet('yp5_cendraft', null), k = [];      // มีใน localStorage = จากรุ่นก่อน หรือเครื่องที่ใช้ IndexedDB ไม่ได้
@@ -2576,6 +2578,7 @@ function cenShow() { cenDraft(); renderListSelects(); renderHome(); if (!el('sea
 // ประกอบแต่ละชุดจากส่วนย่อย · คืน false ถ้ายังมีส่วนที่ขาด
 function cenBuild(d) {
   if (!d.lists.every(function(l){ return l.c.every(function(p){ var h = cenC.get(p[0]); return h && h.ver === p[1]; }); })) return false;
+  YPA.alias(d.al); cenAl = d.al || {};
   var old = {}; cenL.concat(cenNo || []).forEach(function(l){ if (l.k) old[l.id] = l; });
   cenL = d.lists.map(function(l) {
     var k = JSON.stringify(l.c), o = old[l.id];
@@ -2645,6 +2648,7 @@ function artBuild() {
     if (at.has(p.id)) return; at.add(p.id); var a = artSplit(p); if (a.length < 2) return; all.push(p);
     [0, 1].forEach(function(i){ var k = a[i] + '\n' + a[1-i]; if (seen.has(k)) return; seen.add(k); artNames(a[i]).forEach(function(n){ artN.set(n, (artN.get(n) || 0) + 1); }); });
   }); });
+  if (Object.keys(cenAl).some(function(k){ return !cenAl[k]; })) artN.forEach(function(_, n){ if (!YPA.key(n)) artN.delete(n); });      // ระบุไว้ว่าไม่ใช่ศิลปิน
   all.forEach(function(p) {
     var a = artSplit(p), x = artScore(a[0]), y = artScore(a[1]); if (x === y || Math.max(x, y) < 3) return;
     var c = artPos.get(p.ch); if (!c) artPos.set(p.ch, c = [0, 0]); c[x > y ? 0 : 1]++;
@@ -2652,6 +2656,7 @@ function artBuild() {
 }
 function artScore(x) { return artNames(x).reduce(function(n, k){ return Math.max(n, artN.get(k) || 0); }, 0); }
 function artSide(p, a, me) {      // ส่วนที่ me เป็นศิลปิน (ไม่ใช่ชื่อเพลง) ใช่ไหม
+  if (a.fix) return me === 1;
   var x = artScore(a[me]), y = artScore(a[1-me]), c = artPos.get(p.ch), n = c ? c[0] + c[1] : 0, ch = p.ch.toLowerCase(), u = ch.indexOf(a[me]) >= 0, v = ch.indexOf(a[1-me]) >= 0;
   if (u !== v) return u;
   if (Math.max(x, y) >= 20 && Math.min(x, y) * 5 <= Math.max(x, y)) return x > y;
@@ -2667,6 +2672,7 @@ function artHit(p, w) {      // w = คำค้นแยกคำ ตัวพ�
   return i && j ? true : artSide(p, a, i ? 0 : 1);
 }
 // ── รายชื่อศิลปินทั้งหมด ── [{ k:รหัส, name, n:จำนวนเพลง, kar:คาราโอเกะ }] เรียงตามชื่อ
+var artEvery = [];      // ทุกชื่อที่น่าจะเป็นศิลปิน รวมคนที่มีไม่ถึง 3 เพลง (ใช้ตอนรวมชื่อ)
 var artL = null, artLSig = '';
 var ART_NO = /^[\d\s.]+$|^.$|official|karaoke|คาราโอเก|รวม(ศิลปิน|เพลง|ดาว|นักร้อง|ฮิต)|ศิลปิน|เพลง|อัลบั้ม|ต้นฉบับ|version|เวอร์ชั่?น|\b(mv|ep|live|audio|lyrics?|original|master|cover|remix|teaser|ost|vol|album|full|hd|4k|instrumental|music video|sound|music|records?)\b|ละคร|ซีรีส์|คอนเสิร์ต|ชุดที่|ซาวด์|ดนตรี|คีย์|ตอนที่|#/i;
 function artList() {
@@ -2679,14 +2685,16 @@ function artList() {
     if (a.length < 2 && !f) return;
     var T = YPA.am(p.title), low = T.toLowerCase();
     (a.length > 1 ? artNames(a[artSide(p, a, 1) ? 1 : 0]) : []).concat(f ? artNames(f) : []).forEach(function(n) {
-      var k = YPA.key(n), i = low.indexOf(n), t = i < 0 ? n : T.slice(i, i + n.length), c = pick.get(k); if (!c) pick.set(k, c = { n:0, as:{} });
+      var k = YPA.key(n); if (!k) return; var i = low.indexOf(n), t = i < 0 ? n : T.slice(i, i + n.length), c = pick.get(k); if (!c) pick.set(k, c = { n:0, as:{}, ex:p });
       c.n++; c.as[t] = (c.as[t] || 0) + 1;
     });
   }); });
-  artL = []; artLSig = artSig;
+  artL = []; artEvery = []; artLSig = artSig;
   pick.forEach(function(c, k) {
-    var e = by.get(k); if (!e || c.n < 3 || c.n * 2 < e.n || k.length < 2) return;      // ส่วนใหญ่เป็นชื่อเพลง → ไม่ใช่ศิลปิน
-    e.name = Object.keys(c.as).sort(function(x, y){ return c.as[y] - c.as[x]; })[0].replace(/\s*(อาร์\s*สยาม|rsiam)\s*$/i, ''); if (e.name.length <= 40 && !ART_NO.test(e.name)) artL.push(e);
+    var e = by.get(k); var fix = YPA.nameOf(k); if (!e || (!fix && c.n * 2 < e.n) || k.length < 2) return;      // ส่วนใหญ่เป็นชื่อเพลง → ไม่ใช่ศิลปิน
+    e.ex = c.ex; e.name = fix || Object.keys(c.as).sort(function(x, y){ return c.as[y] - c.as[x]; })[0].replace(/(\s*(อาร์\s*สยาม|rsiam)|\s+(karaoke|คาราโอเกะ|ต้นฉบับเดิม|original|music video|mv))+\s*$/i, '');
+    if (!fix && (e.name.length > 40 || ART_NO.test(e.name))) return;
+    artEvery.push(e); if (fix || c.n >= 3) artL.push(e);
   });
   sortNames(artL.forEach(function(e){ e.id = e.k; }) || artL);
   return artL;
@@ -2702,8 +2710,9 @@ function findIsArt(p) {
 function cenRow(h) {
   var item = h.item, d = document.createElement('div'), has = playlist.some(function(p){ return p.id === item.id; }); d.className = 'pf-row';
   d.innerHTML = '<img src="' + item.thumb + '" alt="" loading="lazy"><div><div class="q-singer" title="' + esc(item.title) + '">' + esc(item.title) + '</div><div class="q-song">🎶 ' + esc(h.names.join(', ')) + '</div></div>'
-    + '<button class="btn-sm">' + (has ? '✓ เพิ่มแล้ว' : '+ เพิ่ม') + '</button><button class="btn-sm">🎤 เข้าคิว</button>';
-  var b = d.querySelectorAll('button');
+    + '<button class="btn-sm cen-play">▶ เล่น</button><button class="btn-sm">' + (has ? '✓ เพิ่มแล้ว' : '+ เพิ่ม') + '</button><button class="btn-sm">🎤 เข้าคิว</button>' + (canSync() ? '<button class="micbtn nm-b" title="แก้หมวด ชื่อเพลง และศิลปิน">✏️</button>' : '');
+  var b = d.querySelectorAll('button:not(.cen-play)'), pl = d.querySelector('.cen-play'); pl.setAttribute('aria-label', 'เล่นทันที: ' + item.title); pl.onclick = function(){ playOne(item); };
+  if (b[2]) { b[2].setAttribute('aria-label', 'แก้หมวด ชื่อเพลง และศิลปิน: ' + item.title); b[2].onclick = function(){ openMove(item); }; }
   b[0].disabled = has;
   b[0].setAttribute('aria-label', 'เพิ่มเข้ารายการเพลง: ' + item.title); b[1].setAttribute('aria-label', 'เข้าคิวร้อง: ' + item.title);
   b[0].onclick = function(){ if (addToPl(item)) addQueueCard(item); };
@@ -2881,20 +2890,44 @@ function openMove(p) {
   if (!cenKey && !cenL.concat(cenNo || []).some(function(l){ return cenHas(l.items, p.id); })) {      // เพิ่มเพลงใหม่ยังต้องเข้าสู่ระบบ
     toast('เพลงนี้ยังไม่อยู่ในเพลงทั้งหมด เข้าสู่ระบบเพื่อเพิ่มเข้าหมวด'); ytAsk(function(){ openMove(p); }); return;
   }
-  moveP = cleanItems([p])[0];
-  var at = moveFrom(p.id), box = el('moveList'), g = '';
-  el('moveSong').textContent = p.title;
-  el('moveNow').textContent = at.length ? 'ตอนนี้อยู่ใน: ' + at.map(function(l){ return l.name; }).join(', ') : 'ยังไม่อยู่ในเพลงทั้งหมด เลือกหมวดเพื่อเพิ่มเข้าไป';
-  box.innerHTML = '';
-  cenL.filter(function(l){ return !(cenDr[l.id] || {}).drop; }).map(function(l){ return { l:l, kar:/คาราโอเกะ/.test(l.name) }; }).sort(function(a, b){ return a.kar - b.kar; }).forEach(function(x) {
-    var h = x.kar ? 'คาราโอเกะ (ไม่มีเสียงร้อง)' : 'เพลง (มีเสียงร้อง)', b = document.createElement('button'), here = at.some(function(l){ return l.id === x.l.id; });
-    if (h !== g) { var t = document.createElement('h5'); t.textContent = g = h; box.appendChild(t); }
-    b.type = 'button'; b.className = 'btn-sm' + (here ? ' on' : ''); b.textContent = (here ? '✓ ' : '') + x.l.name; b.disabled = here && at.length === 1;
-    b.onclick = function(){ el('moveDlg').close(); moveSong(moveP, x.l.id, x.l.name); }; box.appendChild(b);
-  });
+  moveP = cleanItems([p])[0]; moveTo = null; artBuild();
+  var at = moveFrom(p.id), a = artSplit(p), x = YPA.parts(p.title, a.length > 1 && artSide(p, a, 0) ? 0 : 1);
+  el('moveSong').textContent = 'ชื่อตอนนี้: ' + p.title; el('nmSong').value = x.song; el('nmArt').value = x.artist; el('nmTail').value = x.tail; nm0 = JSON.stringify(nmVal());
   el('moveNo').hidden = at.some(function(l){ return l.id === NOT_ID; });
   el('moveNo').onclick = function(){ el('moveDlg').close(); moveSong(moveP, NOT_ID, '🚫 ไม่ใช่เพลง'); };
-  el('moveDlg').showModal(); box.scrollTop = 0;
+  renderMove(); nmShow(); el('nmSaveB').disabled = false; el('moveDlg').showModal(); el('moveDlg').scrollTop = 0;
+}
+var moveTo = null, nm0 = '';      // หมวดใหม่ที่เลือก (null = อยู่ที่เดิม) · ชื่อตอนเปิดกล่อง
+function renderMove() {
+  var at = moveFrom(moveP.id), box = el('moveList'), g = '', was = document.activeElement && document.activeElement.dataset.to; box.innerHTML = '';
+  el('moveNow').textContent = at.length ? 'หมวดตอนนี้: ' + at.map(function(l){ return l.name; }).join(', ') : 'ยังไม่อยู่ในเพลงทั้งหมด เลือกหมวดเพื่อเพิ่มเข้าไป';
+  cenL.filter(function(l){ return !(cenDr[l.id] || {}).drop; }).map(function(l){ return { l:l, kar:/คาราโอเกะ/.test(l.name) }; }).sort(function(a, b){ return a.kar - b.kar; }).forEach(function(x) {
+    var h = x.kar ? 'คาราโอเกะ (ไม่มีเสียงร้อง)' : 'เพลง (มีเสียงร้อง)', b = document.createElement('button'), here = at.some(function(l){ return l.id === x.l.id; }), on = moveTo ? moveTo.id === x.l.id : here;
+    if (h !== g) { var t = document.createElement('h5'); t.textContent = g = h; box.appendChild(t); }
+    b.type = 'button'; b.className = 'btn-sm' + (on ? ' on' : ''); b.textContent = (on ? '✓ ' : '') + x.l.name; b.dataset.to = x.l.id; b.setAttribute('aria-pressed', on);
+    b.onclick = function(){ moveTo = here && at.length === 1 || moveTo && moveTo.id === x.l.id ? null : { id:x.l.id, name:x.l.name }; renderMove(); nmShow(); }; box.appendChild(b);
+    if (was === x.l.id) b.focus({ preventScroll:true });
+  });
+}
+async function moveSave() {
+  var v = nmVal(), p = moveP, to = moveTo, title = YPA.compose(v), named = JSON.stringify(v) !== nm0, saved = cenL.concat(cenNo || []).some(function(l){ return cenHas(l.items, p.id); });
+  if (!named && !to) { el('moveDlg').close(); return; }
+  if (named && !v.song) { el('nmErr').textContent = 'ใส่ชื่อเพลงก่อน'; el('nmSong').focus(); return; }
+  if (named && title.length > 120) { el('nmErr').textContent = 'ชื่อรวมกันยาวเกิน 120 ตัวอักษร ตัดข้อความท้ายชื่อออกบ้าง'; el('nmTail').focus(); return; }
+  if (!saved && !to) { el('nmErr').textContent = 'เพลงนี้ยังไม่อยู่ในเพลงทั้งหมด เลือกหมวดก่อน'; return; }
+  if (!named || !saved) { el('moveDlg').close(); return moveSong(named ? Object.assign({}, p, { title:title }) : p, to.id, to.name); }
+  el('nmSaveB').disabled = true; v.id = p.id;
+  return moveQ = moveQ.catch(function(){}).then(async function() {      // แก้ชื่อก่อน แล้วย้ายหมวดต่อ · เอากลับทีเดียวได้ทั้งคู่
+    var err = await movePost({ edit:v }), no = moveD.n, same = moveD.error === 'same', item = moveD.item || p; el('nmSaveB').disabled = false;
+    if (err && !(same && to)) { el('nmErr').textContent = same ? 'ชื่อเหมือนเดิม ยังไม่มีอะไรเปลี่ยน' : nameErr(err); return; }
+    el('moveDlg').close(); moveName(item);
+    if (to) { await moveGo(cleanItems([item])[0], to.id, to.name, same ? 0 : no); artReshow(); return; }
+    artReshow(); toast('แก้ชื่อแล้ว: ' + item.title.slice(0, 50), 'ok', function(){ moveQ = moveQ.then(function(){ return nameBack(no); }); });
+  });
+}
+async function nameBack(no) {
+  var e = await movePost({ undo:no }); if (e) { toast(nameErr(moveBack(e)), 'err'); return; }
+  moveName(moveD.item); artReshow(); toast('เอาชื่อเดิมกลับแล้ว', 'ok');
 }
 async function movePost(body) {      // → '' = สำเร็จ
   while (cenBusy) await new Promise(function(ok){ setTimeout(ok, 200); });
@@ -2931,19 +2964,19 @@ function moveSkip(id) {      // ไม่ใช่เพลง → เอาอ�
 // เพลงที่อยู่ในเพลงทั้งหมดแล้ว → ทุกคนย้ายได้ ไม่ต้องใช้รหัส เซิร์ฟเวอร์เป็นคนตั้งชื่อใหม่และจดประวัติไว้ (body = { move:{id,to} } หรือ { undo:เลขประวัติ })
 var moveD = {};      // คำตอบล่าสุดของเซิร์ฟเวอร์
 function moveSong(p, to, name) { return moveQ = moveQ.then(function(){ return moveGo(p, to, name); }, function(){ return moveGo(p, to, name); }); }
-async function moveGo(p, to, name) {
+async function moveGo(p, to, name, pre) {      // pre = เลขประวัติของการแก้ชื่อที่ทำพร้อมกัน
   var no = to === NOT_ID, at = moveFrom(p.id), old = { id:p.id, title:p.title, ch:p.ch }, item = no ? old : Object.assign({ id:p.id }, YPA.retitle(p, /คาราโอเกะ/.test(name)));
   var saved = cenL.concat(cenNo || []).some(function(l){ return cenHas(l.items, p.id); });
   var wait = at.filter(function(l){ return l.id !== to && cenHas(l.add, p.id); }).map(function(l){ return l.id; });
   setSt('ok', 'กำลังย้ายไป "' + name + '"...');
   var err = await movePost(saved ? { move:{ id:p.id, to:to } } : { key:cenKey, ops:[{ t:'add', id:to, name:name, items:[item] }], slim:1 }), n = moveD.n;
-  if (err) { setSt('err', err); toast(err, 'err'); if (!saved && !cenKey) openLogin(); return; }
+  if (err) { if (pre) err = 'แก้ชื่อแล้ว แต่' + err; setSt('err', err); toast(err, 'err'); if (!saved && !cenKey) openLogin(); return; }
   if (saved && moveD.item && !no) item = moveD.item;
   wait.forEach(function(id){ if (cenDr[id]) cenDr[id].add = cenDr[id].add.filter(function(x){ return x.id !== p.id; }); });
   cenDraft();
   var was = no ? moveSkip(p.id) : []; if (no) renderFound(); else { autoDrop(p.id); moveName(item); }
   setSt('ok', nowItem && !finished ? 'กำลังเล่น: ' + nowItem.title : 'ย้ายแล้ว');
-  toast((no ? 'ซ่อนแล้ว และจะไม่นำเข้าอีก: ' : 'ย้ายไป "' + name + '" แล้ว: ') + old.title.slice(0, 40), 'ok', function() {
+  toast((no ? 'ซ่อนแล้ว และจะไม่นำเข้าอีก: ' : (pre ? 'แก้ชื่อและ' : '') + 'ย้ายไป "' + name + '" แล้ว: ') + old.title.slice(0, 40), 'ok', function() {
     moveQ = moveQ.then(async function() {
       var e = await movePost(saved ? { undo:n } : { key:cenKey, ops:[{ t:'del', id:to, ids:[p.id] }], slim:1 });
       if (e) { toast(moveBack(e), 'err'); return; }
@@ -2953,6 +2986,7 @@ async function moveGo(p, to, name) {
         var id = curId(); l.items.splice(Math.min(w.i, l.items.length), 0, w.p); if (l.id === activeId) reindexCur(id);
       });
       if (was.length) { saveState(); renderPl(); } if (!no) moveName(old);
+      if (pre) { await nameBack(pre); return; }
       toast('เอากลับหมวดเดิมแล้ว', 'ok');
     });
   });
@@ -3038,6 +3072,86 @@ async function artGo(g, a, n) {
     });
   });
 }
+// ═══ ✏️ แก้ชื่อเพลงและศิลปินของคลิปเดียว ═══ ชื่อคลิปแต่ละช่องเขียนไม่เหมือนกัน แอปจึงเดาผิดได้ · ทุกคนแก้ได้ เอากลับได้จากประวัติ
+function nameErr(e) { return e.replace('ย้ายไม่ได้', 'แก้ชื่อไม่ได้').replace('มีการย้าย', 'มีการแก้').replace('มีคนย้าย', 'มีคนแก้').replace(/เพลงยังอยู่หมวด(เดิม|ใหม่)/, 'ชื่อยังเป็นแบบเดิม'); }
+function nmVal() { return { song:el('nmSong').value.trim(), artist:el('nmArt').value.trim(), tail:el('nmTail').value.trim() }; }
+function nmSwap() { var s = el('nmSong').value; el('nmSong').value = el('nmArt').value; el('nmArt').value = s; nmShow(); }
+function nmShow() {
+  var v = nmVal(), k = YPA.key(v.artist), box = el('nmHint'), has = k && artList().some(function(e){ return e.k === k; }); el('nmErr').textContent = ''; el('nmNew').textContent = [JSON.stringify(v) !== nm0 ? 'ชื่อใหม่: ' + YPA.compose(v) : '', moveTo ? 'หมวดใหม่: ' + moveTo.name : ''].filter(Boolean).join(' · ');
+  box.innerHTML = ''; if (!k || has) return;
+  artLike(k).slice(0, 4).forEach(function(e){ var b = document.createElement('button'); b.type = 'button'; b.className = 'btn-sm'; b.textContent = e.name; b.onclick = function(){ el('nmArt').value = e.name; nmShow(); el('nmArt').focus(); }; box.appendChild(b); });
+  if (box.firstChild) box.insertAdjacentHTML('afterbegin', '<span>ชื่อที่มีอยู่แล้ว:</span>');
+}
+// ═══ 👤 แก้ชื่อศิลปิน ═══ คนเดียวกันที่แต่ละช่องเขียนต่างกัน (ชรัม / ชรัมภ์ เทพชัย) → รวมเป็นชื่อเดียว · ชื่อคลิปไม่เปลี่ยน
+var anE = null, anOn = new Set(), anWas = [];
+function strDist(a, b, max) {      // จำนวนตัวอักษรที่ต่างกัน เกิน max → หยุด
+  if (Math.abs(a.length - b.length) > max) return max + 1;
+  var p = [], i, j; for (j = 0; j <= b.length; j++) p[j] = j;
+  for (i = 1; i <= a.length; i++) { var q = [i], m = i; for (j = 1; j <= b.length; j++) { q[j] = Math.min(p[j] + 1, q[j-1] + 1, p[j-1] + (a[i-1] === b[j-1] ? 0 : 1)); m = Math.min(m, q[j]); } if (m > max) return max + 1; p = q; }
+  return p[b.length];
+}
+function artLike(k) {      // ชื่อที่คล้ายกัน: ขึ้นต้นเหมือนกัน หรือสะกดต่างกันไม่กี่ตัว
+  artList(); var d = k.length >= 8 ? 2 : k.length >= 5 ? 1 : 0;
+  return artEvery.map(function(e) {
+    var s = e.k === k ? 0 : e.k.indexOf(k) === 0 && k.length >= 3 || k.indexOf(e.k) === 0 && e.k.length >= 3 ? 2 : d && strDist(k, e.k, d) <= d ? 1 : 0; return { e:e, s:s };
+  }).filter(function(x){ return x.s; }).sort(function(x, y){ return x.s - y.s || y.e.n - x.e.n; }).map(function(x){ return x.e; });
+}
+function openArtName() {
+  anE = findArtKey(); if (!anE || !cenReady) { toast('เลือกศิลปินจากปุ่ม 👤 ศิลปิน ก่อน แล้วกดแก้ชื่ออีกครั้ง'); return; }
+  anOn = new Set(); anWas = YPA.also(anE.k).filter(function(k){ return k !== anE.k && typeof cenAl[k] === 'string'; }); anWas.forEach(function(k){ anOn.add(k); });
+  el('anName').value = anE.name; el('anQ').value = ''; el('anErr').textContent = ''; renderArtName(); el('anDlg').showModal(); el('anDlg').scrollTop = 0;
+}
+function renderArtName() {
+  var q = YPA.raw(el('anQ').value), box = el('anList'), at = {}, rows = anWas.filter(function(k){ return !q || k.indexOf(q) >= 0; }).map(function(k){ return { k:k, name:k, sub:'รวมไว้แล้ว เอาติ๊กออกเพื่อแยก' }; });
+  artEvery.forEach(function(e){ at[e.k] = e; });
+  var more = q ? artEvery.filter(function(e){ return e.k.indexOf(q) >= 0; }).sort(function(a, b){ return b.n - a.n; }) : artLike(anE.k);
+  Array.from(anOn).map(function(k){ return at[k]; }).concat(more).forEach(function(e) {      // ที่ติ๊กไว้อยู่บนสุดเสมอ
+    if (!e || e.k === anE.k || rows.length >= 60 || rows.some(function(r){ return r.k === e.k; })) return; rows.push({ k:e.k, name:e.name, sub:e.n.toLocaleString() + ' เพลง · เช่น ' + e.ex.title });
+  });
+  box.innerHTML = rows.map(function(r){ return '<label class="art-song"><input type="checkbox" value="' + esc(r.k) + '"' + (anOn.has(r.k) ? ' checked' : '') + '><span><b>' + esc(r.name) + '</b><small>' + esc(r.sub) + '</small></span></label>'; }).join('') || '<p class="src-none">' + (q ? 'ไม่พบชื่อนี้' : 'ไม่พบชื่อที่คล้ายกัน พิมพ์หาชื่ออื่นได้') + '</p>';
+  box.scrollTop = 0;
+}
+function anTick(x) { if (x.checked) anOn.add(x.value); else anOn.delete(x.value); el('anErr').textContent = ''; }
+function anSave() {
+  var to = el('anName').value.replace(/\s+/g, ' ').trim(), rk = YPA.raw(to), keys = Array.from(anOn).filter(function(k){ return anWas.indexOf(k) < 0; }), off = anWas.filter(function(k){ return !anOn.has(k); });
+  if (!rk) { el('anErr').textContent = 'ใส่ชื่อศิลปินก่อน'; el('anName').focus(); return; }
+  if (to !== anE.name || rk !== anE.k) keys = keys.concat(anE.k, anWas.filter(function(k){ return anOn.has(k); }));
+  if (!keys.length && !off.length) { el('anDlg').close(); return; }
+  return anPost({ to:to, keys:keys, off:off }, rk, 'บันทึกชื่อศิลปินแล้ว: ' + to);
+}
+async function anNot() {
+  if (!await ask('"' + anE.name + '" ไม่ใช่ศิลปิน?\nชื่อนี้จะหายจากรายชื่อศิลปินของทุกเครื่อง เพลงยังอยู่ครบ และเอากลับได้\nถ้าเป็นทั้งชื่อเพลงและชื่อศิลปิน ให้กด ✏️ แก้เฉพาะคลิปที่ผิดแทน', 'ไม่ใช่ศิลปิน', true)) return;
+  return anPost({ to:'', keys:YPA.also(anE.k) }, '', '"' + anE.name + '" ไม่อยู่ในรายชื่อศิลปินแล้ว');
+}
+function anPost(names, k, msg) {
+  var was = anE.k; el('anSave').disabled = el('anNo').disabled = true;
+  return moveQ = moveQ.catch(function(){}).then(async function() {
+    var err = await movePost({ names:names }), no = moveD.n; el('anSave').disabled = el('anNo').disabled = false;
+    if (err && moveD.error !== 'same') { el('anErr').textContent = moveD.error === 'full' ? 'รวมชื่อไว้เต็ม 5,000 ชื่อแล้ว' : nameErr(err); return; }
+    el('anDlg').close(); artReshow(k); if (err) return;
+    toast(msg, 'ok', function() {
+      moveQ = moveQ.then(async function(){ var e = await movePost({ undo:no }); if (e) toast(nameErr(moveBack(e)), 'err'); else { artReshow(was); toast('เอาชื่อเดิมกลับแล้ว', 'ok'); } });
+    });
+  });
+}
+function artReshow(k) {      // ชื่อเปลี่ยน → แสดงผลของศิลปินที่เปิดอยู่ใหม่ · k = รหัสใหม่ ('' = ไม่ใช่ศิลปินแล้ว)
+  if (!findArtOn() || !findArtK) { if (!el('searchArea').hidden && !el('searchArea').classList.contains('live')) renderFound(); return; }
+  if (k === undefined) k = YPA.key(findArtK);
+  var e = k && artList().find(function(x){ return x.k === k; }), u = findUser, y = el('plFound').scrollTop; if (!e) { closeSearch(); return; }
+  showArt(e); findUser = u; renderFound(); el('plFound').scrollTop = y;
+}
+// ── ชื่อที่แก้ไว้ทั้งหมด ──
+function openArtAl() {
+  var box = el('anAll'), by = {}; Object.keys(cenAl).forEach(function(k){ var n = cenAl[k]; if (n && YPA.raw(n) === k && !Object.keys(cenAl).some(function(x){ return x !== k && cenAl[x] === n; })) { (by[n] = by[n] || []).push(k); return; } if (!n || YPA.raw(n) !== k) (by[n] = by[n] || []).push(k); });
+  var ns = Object.keys(by).sort(function(a, b){ return !a - !b || thCmp(a, b); }); box.innerHTML = ns.length ? '' : '<p class="src-none">ยังไม่มีชื่อที่แก้ไว้ เลือกศิลปินแล้วกด ✏️ แก้ชื่อศิลปิน</p>';
+  ns.forEach(function(n){ by[n].forEach(function(k) {
+    var r = document.createElement('div'); r.className = 'pf-row'; r.innerHTML = '<div><div class="q-singer">' + esc(k) + '</div><div class="q-song">' + esc(n ? '→ ' + n : '🚫 ไม่ใช่ศิลปิน') + '</div></div><button type="button" class="btn-sm">เลิกใช้</button>';
+    var b = r.querySelector('button'); b.setAttribute('aria-label', 'เลิกใช้ชื่อที่แก้ไว้: ' + k); b.onclick = function() {
+      b.disabled = true; moveQ = moveQ.catch(function(){}).then(function(){ return movePost({ names:{ off:[k] } }); }).then(function(e){ if (e) { toast(nameErr(e), 'err'); b.disabled = false; return; } openArtAl(); if (el('artDlg').open) renderArt(); artReshow(); });
+    }; box.appendChild(r);
+  }); });
+  if (!el('anAllDlg').open) el('anAllDlg').showModal();
+}
 // ── ประวัติการย้าย ── ทุกคนย้ายได้ จึงต้องดูย้อนหลังและเอากลับได้
 async function openMoveLog() {
   var box = el('mlogList'), d; if (el('moveDlg').open) el('moveDlg').close();
@@ -3048,13 +3162,13 @@ async function openMoveLog() {
   var name = {}; cenAll().forEach(function(l){ name[l.id] = l.name; });
   d.forEach(function(x) {
     var r = document.createElement('div'), t = new Date(x.at); r.className = 'pf-row';
-    r.innerHTML = '<div><div class="q-singer">' + esc(x.cnt ? '👤 ' + x.title + ' · ' + x.cnt.toLocaleString() + ' เพลง' : x.title) + '</div><div class="q-song">' + esc(x.from.map(function(i){ return name[i] || 'ชุดที่ลบแล้ว'; }).join(', ')) + ' → ' + esc((x.tos || [x.to]).map(function(i){ return name[i] || (i === NOT_ID ? '🚫 ไม่ใช่เพลง' : 'ชุดที่ลบแล้ว'); }).join(', ')) + ' · ' + t.toLocaleDateString('th-TH', { day:'numeric', month:'short' }) + ' ' + t.toLocaleTimeString('th-TH', { hour:'2-digit', minute:'2-digit' }) + '</div></div><button type="button" class="btn-sm"></button>';
+    r.innerHTML = '<div><div class="q-singer">' + esc(x.kind === 'al' ? '👤 ' + x.names.join(', ') : x.cnt ? '👤 ' + x.title + ' · ' + x.cnt.toLocaleString() + ' เพลง' : x.title) + '</div><div class="q-song">' + (x.kind ? esc(x.kind === 'al' ? (x.how === 'off' ? 'เลิกใช้ชื่อที่แก้ไว้' : x.how === 'no' ? 'ระบุว่าไม่ใช่ศิลปิน' : 'แก้ชื่อศิลปินเป็น: ' + x.title) : 'แก้ชื่อเป็น: ' + x.now) : esc(x.from.map(function(i){ return name[i] || 'ชุดที่ลบแล้ว'; }).join(', ')) + ' → ' + esc((x.tos || [x.to]).map(function(i){ return name[i] || (i === NOT_ID ? '🚫 ไม่ใช่เพลง' : 'ชุดที่ลบแล้ว'); }).join(', '))) + ' · ' + t.toLocaleDateString('th-TH', { day:'numeric', month:'short' }) + ' ' + t.toLocaleTimeString('th-TH', { hour:'2-digit', minute:'2-digit' }) + '</div></div><button type="button" class="btn-sm"></button>';
     var b = r.querySelector('button'); b.textContent = x.undone ? 'เอากลับแล้ว' : '↩ เอากลับ'; b.disabled = x.undone; b.setAttribute('aria-label', b.textContent + ': ' + x.title);
     b.onclick = function() {
       b.disabled = true; b.textContent = 'กำลังเอากลับ...';
       moveQ = moveQ.then(function(){ return movePost({ undo:x.n }); }).then(function(e) {
-        if (e) { toast(moveBack(e), 'err'); b.disabled = false; b.textContent = '↩ เอากลับ'; return; }
-        b.textContent = 'เอากลับแล้ว'; if (moveD.item) moveName(moveD.item);
+        if (e) { toast(x.kind ? nameErr(moveBack(e)) : moveBack(e), 'err'); b.disabled = false; b.textContent = '↩ เอากลับ'; return; }
+        b.textContent = 'เอากลับแล้ว'; if (moveD.item) moveName(moveD.item); if (x.kind === 'al') artReshow();
       });
     };
     box.appendChild(r);
@@ -3141,7 +3255,7 @@ async function openArt() {
   if (el('artDlg').open) renderArt();
 }
 function renderArt(keep) {
-  var all = artList().filter(function(e){ return !artKar || e.kar; }), cnt = function(e){ return artKar ? e.kar : e.n; }, q = YPA.key(el('artQ').value), at = {};
+  var all = artList().filter(function(e){ return !artKar || e.kar; }), cnt = function(e){ return artKar ? e.kar : e.n; }, q = YPA.raw(el('artQ').value), at = {};
   all.forEach(function(e){ at[artLetter(e.name)] = 1; });
   var tabs = ['top'].concat(Object.keys(at).filter(function(c){ return c.length === 1; }).sort(thCmp), at['A-Z'] ? ['A-Z'] : [], at['อื่นๆ'] ? ['อื่นๆ'] : []);
   if (tabs.indexOf(artTab) < 0) artTab = 'top';
@@ -3151,7 +3265,7 @@ function renderArt(keep) {
     b.onclick = function(){ artTab = c; el('artQ').value = ''; renderArt(); el('artTabs').querySelector('.on').focus(); }; el('artTabs').appendChild(b);
   });
   [['artAll', false], ['artK', true]].forEach(function(x){ el(x[0]).classList.toggle('on', artKar === x[1]); el(x[0]).setAttribute('aria-pressed', artKar === x[1]); });
-  var a = q ? all.filter(function(e){ return e.k.indexOf(q) >= 0; }) : artTab === 'top' ? all.slice().sort(function(x, y){ return cnt(y) - cnt(x); }).slice(0, ART_TOP) : all.filter(function(e){ return artLetter(e.name) === artTab; });
+  var a = q ? all.filter(function(e){ return YPA.also(e.k).some(function(k){ return k.indexOf(q) >= 0; }); }) : artTab === 'top' ? all.slice().sort(function(x, y){ return cnt(y) - cnt(x); }).slice(0, ART_TOP) : all.filter(function(e){ return artLetter(e.name) === artTab; });
   el('artSum').textContent = all.length ? all.length.toLocaleString() + ' ศิลปิน' + (q ? ' · พบ ' + a.length.toLocaleString() : '') : '';
   el('artGrid').innerHTML = a.length ? '' : '<p class="src-none">' + (all.length ? 'ไม่พบชื่อนี้ ลองพิมพ์บางส่วนของชื่อ' : 'ยังไม่มีศิลปินที่มีเพลงตั้งแต่ 3 เพลงขึ้นไป') + '</p>';
   a.forEach(function(e) {
@@ -3174,7 +3288,7 @@ async function findPlay() {
 var altBad = new Set(), altN = 0;
 function altKeys(p) {      // → [รหัสชื่อเพลง, [รหัสศิลปิน]] · ไม่รู้ศิลปิน → null
   var a = artSplit(p); if (a.length < 2) return null;
-  var me = artSide(p, a, 1) ? 1 : 0; return [YPA.key(a[1-me]).replace(/[…!?,~*#\-–—()]/g, ''), artNames(a[me]).map(YPA.key)];
+  var me = artSide(p, a, 1) ? 1 : 0; return [YPA.raw(a[1-me]).replace(/[…!?,~*#\-–—()]/g, ''), artNames(a[me]).map(YPA.key).filter(Boolean)];
 }
 function altFor(item) {
   altBad.add(vidOf(item.id)); artBuild();
