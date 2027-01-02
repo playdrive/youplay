@@ -495,12 +495,12 @@ input[type=range].vslider::-webkit-slider-thumb{-webkit-appearance:none;width:12
     <button class="btn-sm" id="findBtn" onclick="handleInput()">🔍 ค้นหา</button>
   </div>
   <div class="top-acts">
+  <button class="btn-sm" id="modeBtn" onclick="toggleMode()" title="ค้นและแสดงเฉพาะคลิปที่ชื่อมีคำว่า คาราโอเกะ / karaoke">🎤 คาราโอเกะ</button>
   <button class="btn-sm" id="artBtn" onclick="openArt()" title="ดูรายชื่อศิลปินทั้งหมด แล้วเลือกฟังหรือร้องทีละคน">👤 ศิลปิน</button>
   <button class="btn-sm" id="autoBtn" onclick="openAuto()" title="สุ่มเพลงจาก YouTube ให้ฟังเรื่อยๆ ไม่ต้องค้นหา">📻 เล่นเพลงต่อเนื่อง</button>
-  <button class="btn-sm" id="modeBtn" onclick="toggleMode()" title="ค้นและแสดงเฉพาะคลิปที่ชื่อมีคำว่า คาราโอเกะ / karaoke">🎤 คาราโอเกะ</button>
-  <button class="btn-sm yt-btn" onclick="openYT()" title="เปิดเว็บ YouTube ในแท็บใหม่"><img src="youtube-logo.svg" alt="เปิดเว็บ YouTube" width="93" height="20"></button>
   <span style="display:inline-flex;gap:10px"><button class="btn-sm" id="scr2Btn" onclick="toggleScreen2()" title="เปิดจอ 2 ไว้ก่อนได้ แม้ยังไม่เริ่มเพลง">🖥 ใช้จอ 2</button>
   <button class="btn-sm" id="fsCtrlBtn" onclick="togglePopFS()" title="ขยายจอ 2 เต็มจอ" aria-label="ขยายจอ 2 เต็มจอ" style="display:none">⛶</button></span>
+  <button class="btn-sm yt-btn" onclick="openYT()" title="เปิดเว็บ YouTube ในแท็บใหม่"><img src="youtube-logo.svg" alt="เปิดเว็บ YouTube" width="93" height="20"></button>
   <button class="btn-sm" onclick="openData()" title="บันทึก สำรอง และซิงก์รายการเพลง" aria-label="บันทึก สำรอง และซิงก์รายการเพลง">💾</button>
   <button class="btn-sm" onclick="document.getElementById('loadFile').click()" title="เปิดไฟล์รายการเพลงหรือไฟล์สำรอง (เพิ่มเป็นชุดใหม่)">📂</button>
   <button class="btn-sm" id="userBtn" onclick="openLogin()" hidden></button>
